@@ -1,169 +1,224 @@
+"""Problem sequencing and submission grading.
+
+Grading runs the learner's code in a separate Node.js process. This is a
+stop-gap until the sandboxed runner from roadmap Phase 1 lands: when the local
+Node supports it, the process is started with Node's permission model, which
+blocks file writes, child processes and worker threads. It does NOT block
+network access and is not a security boundary. Never expose this grader to
+untrusted users without the Phase 1 sandbox.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
 import subprocess
 import tempfile
-import os
-import json
-import random
+from functools import lru_cache
+
 from .problems import PROBLEM_BANK, get_problem
 
+MIN_DIFFICULTY = 1
+MAX_DIFFICULTY = 5
 
-def select_next_problem(solved_ids: set[str], current_load: str | None) -> dict | None:
-    unsolved = [p for p in PROBLEM_BANK if p["id"] not in solved_ids]
+
+# ---------------------------------------------------------------------------
+# Sequencing
+# ---------------------------------------------------------------------------
+
+def target_difficulty(current_difficulty: int | None, load_label: str | None) -> int:
+    """Map the learner's current level and load estimate to a target difficulty.
+
+    HIGH load steps down one level, LOW load steps up one level, anything else
+    stays at the current level. The step is always one level so the learner is
+    never thrown from "sum two numbers" straight to the hardest item.
+    """
+    if current_difficulty is None:
+        # No history yet: an empty telemetry window is not evidence of low load.
+        return MIN_DIFFICULTY
+    level = current_difficulty
+    if load_label == "HIGH":
+        level -= 1
+    elif load_label == "LOW":
+        level += 1
+    return max(MIN_DIFFICULTY, min(MAX_DIFFICULTY, level))
+
+
+def select_next_problem(
+    solved_ids: set[str],
+    current_load: str | None,
+    current_difficulty: int | None = None,
+    exclude_id: str | None = None,
+) -> dict | None:
+    """Pick the unsolved problem closest to the target difficulty.
+
+    Deterministic: ties are broken by preferring the easier side when load is
+    HIGH and the harder side otherwise, then by bank order. Both
+    ``POST /problems/submit`` and ``GET /problems/next`` call this with the
+    same inputs, so they agree on what comes next.
+    """
+    unsolved = [p for p in PROBLEM_BANK if p["id"] not in solved_ids and p["id"] != exclude_id]
     if not unsolved:
         return None
 
-    if current_load == "HIGH":
-        unsolved.sort(key=lambda p: p["difficulty"])
-        return unsolved[0]
-    elif current_load == "LOW":
-        unsolved.sort(key=lambda p: p["difficulty"], reverse=True)
-        candidates = [p for p in unsolved if p["difficulty"] >= 3]
-        return candidates[0] if candidates else unsolved[0]
-    else:
-        random.shuffle(unsolved)
-        return unsolved[0]
+    target = target_difficulty(current_difficulty, current_load)
+    prefer_easier = current_load == "HIGH"
+
+    def rank(item: tuple[int, dict]) -> tuple[int, int, int]:
+        idx, p = item
+        dist = abs(p["difficulty"] - target)
+        below = p["difficulty"] < target
+        side = 0 if below == prefer_easier else 1
+        if dist == 0:
+            side = 0
+        return dist, side, idx
+
+    return min(enumerate(unsolved), key=rank)[1]
+
+
+# ---------------------------------------------------------------------------
+# Grading
+# ---------------------------------------------------------------------------
+
+_HARNESS = r"""
+;(function (__tests, __marker, __grader) {
+  var __results = [];
+  var __fn;
+  try {
+    __fn = __grader.kind === "stack" ? null : eval(__grader.entry);
+  } catch (e) {
+    __fn = undefined;
+  }
+  for (var __i = 0; __i < __tests.length; __i++) {
+    var __tc = __tests[__i];
+    try {
+      var __got;
+      if (__grader.kind === "stack") {
+        var __Cls = eval(__grader.entry);
+        var __s = new __Cls();
+        __got = [];
+        for (var __j = 0; __j < __tc.input.length; __j++) {
+          var __cmd = __tc.input[__j];
+          if (__cmd.indexOf("push:") === 0) __got.push(__s.push(JSON.parse(__cmd.slice(5))));
+          else if (__cmd === "pop") __got.push(__s.pop());
+          else if (__cmd === "peek") __got.push(__s.peek());
+        }
+      } else {
+        if (typeof __fn !== "function") {
+          throw new ReferenceError(__grader.entry + " is not defined as a function");
+        }
+        __got = __fn.apply(null, JSON.parse(JSON.stringify(__tc.input)));
+      }
+      var __gotJson = JSON.stringify(__got === undefined ? null : __got);
+      var __expJson = JSON.stringify(__tc.expected);
+      __results.push({ pass: __gotJson === __expJson, got: __gotJson === undefined ? "undefined" : __gotJson });
+    } catch (e) {
+      __results.push({ pass: false, error: (e && e.name ? e.name + ": " : "") + (e && e.message ? e.message : String(e)) });
+    }
+  }
+  process.stdout.write("\n" + __marker + JSON.stringify(__results));
+})(__ALT_TESTS__, __ALT_MARKER__, __ALT_GRADER__);
+"""
 
 
 def evaluate_submission(problem_id: str, code: str) -> dict:
     problem = get_problem(problem_id)
     if not problem:
         return {"correct": False, "tests_passed": 0, "tests_total": 0, "errors": ["Problem not found"]}
+    return grade(problem, code)
 
+
+def grade(problem: dict, code: str, timeout: float = 5.0) -> dict:
+    """Run every test case of ``problem`` against ``code`` in one Node process."""
     test_cases = problem["test_cases"]
-
-    if problem_id == "stack_impl":
-        return _evaluate_stack(code, test_cases)
-
-    return _evaluate_function(code, test_cases, problem_id)
-
-
-def _evaluate_function(code: str, test_cases: list[dict], problem_id: str) -> dict:
-    func_name = _infer_func_name(problem_id)
-    passed = 0
     total = len(test_cases)
-    errors = []
+    grader = {
+        "entry": problem["function_name"],
+        "kind": "stack" if problem.get("grader") == "stack" else "function",
+    }
+    marker = f"__ALT_RESULT_{secrets.token_hex(8)}__"
+    harness = (
+        _HARNESS.replace("__ALT_TESTS__", json.dumps(test_cases))
+        .replace("__ALT_MARKER__", json.dumps(marker))
+        .replace("__ALT_GRADER__", json.dumps(grader))
+    )
+    js = f"{code}\n{harness}"
 
-    for i, tc in enumerate(test_cases):
-        args_json = json.dumps(tc["input"])
-        expected_json = json.dumps(tc["expected"])
+    ok, stdout, stderr = _run_js(js, timeout=timeout)
+    if marker not in stdout:
+        msg = _first_error_line(stderr) if stderr else (stdout.strip()[:300] or "no output")
+        if not ok and not stderr:
+            msg = stdout[:300]
+        return {"correct": False, "tests_passed": 0, "tests_total": total, "errors": [msg]}
 
-        js_code = f"""
-{code}
-const args = {args_json};
-const expected = {expected_json};
-const result = {func_name}(...args);
-if (JSON.stringify(result) === JSON.stringify(expected)) {{
-    process.stdout.write("PASS");
-}} else {{
-    process.stdout.write("FAIL:" + JSON.stringify(result));
-}}
-"""
-        ok, output = _run_js(js_code)
-        if ok and output.startswith("PASS"):
+    try:
+        results = json.loads(stdout.split(marker, 1)[1])
+    except (json.JSONDecodeError, IndexError):
+        return {"correct": False, "tests_passed": 0, "tests_total": total, "errors": ["Could not read grader output"]}
+
+    passed = 0
+    errors: list[str] = []
+    for i, (tc, r) in enumerate(zip(test_cases, results)):
+        if r.get("pass"):
             passed += 1
+        elif "error" in r:
+            errors.append(f"Test {i + 1}: {r['error']}")
         else:
-            errors.append(f"Test {i+1}: expected {tc['expected']}, got {output}")
+            errors.append(f"Test {i + 1}: expected {json.dumps(tc['expected'])}, got {r.get('got')}")
 
-    return {
-        "correct": passed == total,
-        "tests_passed": passed,
-        "tests_total": total,
-        "errors": errors,
-    }
+    return {"correct": passed == total, "tests_passed": passed, "tests_total": total, "errors": errors}
 
 
-def _evaluate_stack(code: str, test_cases: list[dict]) -> dict:
-    passed = 0
-    total = len(test_cases)
-    errors = []
-
-    for i, tc in enumerate(test_cases):
-        commands = tc["input"]
-        expected = tc["expected"]
-
-        ops_js = ""
-        for cmd in commands:
-            if cmd.startswith("push:"):
-                val = cmd.split(":")[1]
-                ops_js += f"results.push(s.push({val}));\n"
-            elif cmd == "pop":
-                ops_js += "results.push(s.pop());\n"
-            elif cmd == "peek":
-                ops_js += "results.push(s.peek());\n"
-
-        js_code = f"""
-{code}
-const s = new Stack();
-const results = [];
-{ops_js}
-process.stdout.write(JSON.stringify(results));
-"""
-        ok, output = _run_js(js_code)
-        if ok:
-            try:
-                result = json.loads(output)
-                # Compare ignoring undefined -> null difference
-                expected_normalized = [None if x is None else x for x in expected]
-                result_normalized = [None if x is None else x for x in result]
-                if result_normalized == expected_normalized:
-                    passed += 1
-                else:
-                    errors.append(f"Test {i+1}: expected {expected}, got {result}")
-            except json.JSONDecodeError:
-                errors.append(f"Test {i+1}: invalid output: {output}")
-        else:
-            errors.append(f"Test {i+1}: runtime error: {output}")
-
-    return {
-        "correct": passed == total,
-        "tests_passed": passed,
-        "tests_total": total,
-        "errors": errors,
-    }
+def _first_error_line(stderr: str) -> str:
+    """Pull the most useful line (e.g. 'SyntaxError: Unexpected token') out of a Node trace."""
+    for line in stderr.splitlines():
+        stripped = line.strip()
+        if stripped and ("Error" in stripped.split(":")[0] or stripped.startswith("Timeout")):
+            return stripped[:300]
+    return stderr.strip()[:300]
 
 
-def _infer_func_name(problem_id: str) -> str:
-    mapping = {
-        "sum_two": "sum",
-        "max_two": "maxOfTwo",
-        "absolute_val": "absolute",
-        "is_even": "isEven",
-        "reverse_string": "reverseStr",
-        "is_palindrome": "isPalindrome",
-        "count_vowels": "countVowels",
-        "filter_evens": "filterEvens",
-        "array_sum": "arraySum",
-        "find_max": "findMax",
-        "unique_elements": "unique",
-        "factorial": "factorial",
-        "fibonacci": "fib",
-        "power": "power",
-        "two_sum": "twoSum",
-        "flatten_array": "flatten",
-    }
-    return mapping.get(problem_id, problem_id)
+@lru_cache(maxsize=1)
+def _permission_flag() -> str | None:
+    """Return the Node permission-model flag this Node supports, if any."""
+    for flag in ("--permission", "--experimental-permission"):
+        try:
+            r = subprocess.run(["node", flag, "-e", "0"], capture_output=True, timeout=10)
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            return None
+        if r.returncode == 0:
+            return flag
+    return None
 
 
-def _run_js(js_code: str, timeout: int = 5) -> tuple[bool, str]:
+def _run_js(js_code: str, timeout: float = 5.0) -> tuple[bool, str, str]:
+    tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".js", delete=False) as f:
             f.write(js_code)
             tmp_path = f.name
 
+        cmd = ["node", "--max-old-space-size=128"]
+        flag = _permission_flag()
+        if flag:
+            cmd += [flag, f"--allow-fs-read={tmp_path}"]
+        cmd.append(tmp_path)
+
         result = subprocess.run(
-            ["node", tmp_path],
+            cmd,
             capture_output=True,
             text=True,
             timeout=timeout,
+            env={"PATH": os.environ.get("PATH", ""), "NODE_OPTIONS": ""},
         )
-        os.unlink(tmp_path)
-
-        if result.returncode == 0:
-            return True, result.stdout
-        return False, result.stderr[:500]
+        return result.returncode == 0, result.stdout[-20000:], result.stderr[-2000:]
     except subprocess.TimeoutExpired:
-        os.unlink(tmp_path)
-        return False, "Timeout: code took too long to execute"
+        return False, "", "Timeout: code took too long to execute (possible infinite loop)"
     except FileNotFoundError:
-        return False, "Node.js not found — install Node.js to evaluate submissions"
-    except Exception as e:
-        return False, str(e)[:500]
+        return False, "", "Error: Node.js not found; install Node.js to evaluate submissions"
+    except Exception as e:  # pragma: no cover - defensive
+        return False, "", f"Error: {str(e)[:300]}"
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)

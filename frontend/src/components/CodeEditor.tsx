@@ -75,6 +75,7 @@ export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: Code
       spellCheck={false}
       className="w-full min-h-[300px] p-4 bg-slate-950 border border-slate-700 rounded-lg font-mono text-sm text-green-300 resize-y focus:outline-none focus:border-blue-500 transition leading-relaxed"
       placeholder="Write your solution here..."
+      aria-label="Code editor"
     />
   );
 }

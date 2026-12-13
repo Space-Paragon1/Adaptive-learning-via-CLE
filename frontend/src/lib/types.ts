@@ -16,7 +16,7 @@ export interface Problem {
   category: string;
   starter_code: string;
   hints: { id: string; text: string; level: number }[];
-  test_cases: { input: any[]; expected: any }[];
+  test_cases: { input: unknown[]; expected: unknown }[];
   concepts: string[];
 }
 

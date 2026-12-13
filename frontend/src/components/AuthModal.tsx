@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { errorMessage } from "../lib/api";
 
 export default function AuthModal() {
   const { login, register } = useAuth();
@@ -22,8 +23,8 @@ export default function AuthModal() {
       } else {
         await register(email, password, displayName);
       }
-    } catch (err: any) {
-      setError(err.message || "Something went wrong");
+    } catch (err) {
+      setError(errorMessage(err) || "Something went wrong");
     } finally {
       setLoading(false);
     }

@@ -107,3 +107,4 @@ ml/artifacts/plots/*.png
 # Jupyter / experiments
 # =========================
 .ipynb_checkpoints/
+*.tsbuildinfo

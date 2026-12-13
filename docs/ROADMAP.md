@@ -1,0 +1,172 @@
+# Roadmap: From Prototype to World-Class Adaptive Tutor
+
+_Written 2026-12-13 from a full read of the codebase at commit `cedd192`._
+
+## Where the project stands
+
+The architecture is solid for a prototype. It has a FastAPI backend, a Next.js frontend, telemetry ingestion,
+an ML pipeline, a research protocol and CI. The pitch is distinctive: most adaptive tutors adapt to
+**what you know**, and this one adapts to **how hard your brain is working right now**.
+
+But several core claims are not true in the code yet, and two of the problems are security or
+data-integrity failures. Today the system cannot answer any of its own research questions
+(RQ1–RQ3 in `docs/RESEARCH_PROTOCOL.md`). Fix those first. Everything after that is about making
+the science real and then proving it works.
+
+---
+
+## Part 1: What's broken (verified in code)
+
+### 🔴 Critical
+
+| # | Problem | Where | Why it matters |
+|---|---------|-------|----------------|
+| 1 | **Remote code execution.** User code runs with `node` on the API host with full filesystem and network access. `require('child_process').execSync('…')` works. | `backend/app/sequencer.py` `_run_js` | Anyone who can reach the API can take over the server. |
+| 2 | **22 of the 39 problems can never be graded correct.** `_infer_func_name` maps only the first 16 problem IDs. The rest fall back to the snake_case ID (e.g. calling `celsius_to_fahrenheit(...)` when the function is `celsiusToFahrenheit`), which throws a ReferenceError. | `sequencer.py` `_infer_func_name` | Correct solutions are marked wrong. That logs `wrong_answer` events, which inflate the load score. The training data is corrupted. |
+| 3 | **Webcam features are simulated.** Gaze, head motion and blinks come from `Math.random()`. `face_present` only means "the video stream is on". MediaPipe is never loaded. | `frontend/src/lib/faceMeshProcessor.ts` | Every webcam-based result is noise. The README's claims about FaceMesh and EAR blink detection are not accurate yet. |
+| 4 | **A/B testing isn't connected.** `ABEngine.assign_variant` is never called, no `ExperimentAssignment` rows are ever written, and adaptation doesn't depend on a variant. | `ab_testing.py`, `experiments_router.py` | Experiment results are always empty, so RQ3 can't be tested. |
+| 5 | **No authorization on sensitive endpoints.** `/admin/retrain`, `/analytics/*` (including the CSV export of all events), and `/experiments` are open to anyone. Ingestion accepts any `session_id` with no ownership check. The default `SECRET_KEY` is hard-coded. | routers, `settings.py`, `main.py` | Anyone can leak research data or poison it. That likely violates any IRB approval. |
+
+### 🟠 High
+
+| # | Problem | Where |
+|---|---------|-------|
+| 6 | **Docker is broken for grading and ML.** The backend image has no Node, so every submission fails. `MODEL_PATH` resolves to `/ml/artifacts` but the volume is mounted at `/code/ml_artifacts`. Retrain imports matplotlib, seaborn and yaml, which aren't in `backend/requirements.txt`. The production CMD uses `--reload`. | `backend/Dockerfile`, `ml_inference.py`, `admin_router.py` |
+| 7 | **Frontend CI and tests are effectively dead.** `next lint` was removed in Next 16. The pinned `eslint@^4` and `eslint-config-next@^0.2.4` are ancient. Jest and ts-jest aren't installed and there is no `test` script, so the two frontend test files never run. | `frontend/package.json`, `.github/workflows/ci.yml` |
+| 8 | **No migrations exist.** `alembic/versions/` is missing and the schema comes from `create_all()` at startup. | `backend/alembic/`, `main.py` |
+| 9 | **The adaptation logic is inconsistent.** `/problems/next` always uses the heuristic, never the ML model. `submit` computes `next_problem_id` with `load=None` (random), and the UI then calls `/next`, which picks something else. On LOW load the system jumps to the **hardest** unsolved problem (difficulty 5 right after "sum two numbers"). | `problems_router.py`, `sequencer.py` |
+| 10 | **`recommended_action` is display-only.** `DECOMPOSE_TASK` and `WORKED_EXAMPLE` show up as a label in the gauge, but nothing in the UI changes. The only adaptation is which problem comes next. | `LoadGauge.tsx`, `Tutor.tsx` |
+
+### 🟡 Science and ML validity
+
+- **Circular training data.** The synthetic data is generated from the same hypotheses the heuristic encodes, so the cross-validation metrics on it measure nothing. Never report them as results.
+- **Label and window mismatch.** An effort rating describes the last few minutes, but the features come from a 10-second window ending when the user clicks "Rate", which is a moment when they've stopped working.
+- **Leaky cross-validation.** `KFold` mixes the same person's windows across folds. Use `GroupKFold` or leave-one-participant-out.
+- **No per-person normalization.** Typing pause times vary hugely between people. Without baselines, the model learns "who is this" instead of "how loaded are they".
+- **Hand-coded confidence.** The score is mapped to LOW/MED/HIGH with arbitrary thresholds, and the "confidence" values are fixed numbers rather than a calibrated probability.
+- **Untrusted timestamps.** Event `ts_ms` values come from the client clock.
+- **Confounded experiment metric.** `completion_rate` (correct ÷ submissions) is biased: the adaptive arms serve easier problems under high load, so they look better automatically. The primary outcome has to be **pre-test to post-test learning gain** on fixed items.
+- **Session-level assignment.** Assignment hashes `session_id`, which is regenerated on every page load, so the same person can land in different conditions. Assign by **user**.
+- **Protocol steps not built.** The consent form, pre-test, post-test, the 3-minute effort prompts and the SUS survey in the protocol aren't implemented. `consent_telemetry` is hard-coded to `true`.
+
+### ⚪ Engineering hygiene
+
+- N+1 queries in `/analytics/ab_results`, `/experiments/{id}/results` and `/timeline` (one `aggregate_window` query pair per 5 seconds of session).
+- The editor is a `<textarea>`.
+- Problems live as Python dicts with no skill tags, prerequisites or metadata.
+- There is no type checking (mypy/pyright), linting (ruff), E2E tests or dependency updates.
+- The README test matrix covers the backend only.
+
+---
+
+## Part 2: What "world class" means here
+
+The code alone won't make this world class. It needs **evidence that it works** plus engineering
+that others can trust and reuse. Concrete targets:
+
+| Dimension | Target |
+|-----------|--------|
+| **Learning impact** | A preregistered study showing higher pre-to-post learning gains than a non-adaptive control, analyzed with mixed-effects models and reported with the effect size and CI, whatever the result. |
+| **Load measurement** | Leave-one-participant-out evaluation against real labels. Report AUC for HIGH vs LOW, calibration error, and an ablation of telemetry-only vs telemetry plus webcam. |
+| **Adaptivity** | Load *and* mastery drive the choice of instructional move (worked example, faded example, subgoals, hint level, difficulty), not just which problem comes next. |
+| **Safety and privacy** | Sandboxed execution, role-based auth, data minimization, deletion on request, and an on-device-only webcam mode. FERPA/GDPR-ready. |
+| **Engineering** | Deployed public demo, green CI with backend and frontend tests plus E2E, migrations, observability, and p95 grading latency under 1.5 s. |
+| **Openness** | A paper (L@S, AIED, EDM or SIGCSE), an anonymized open dataset with a datasheet, a model card, and reproducible training. |
+
+---
+
+## Part 3: The roadmap
+
+Phases are sequential at the gates (⛔) but overlap inside. Time estimates assume one person
+working part-time.
+
+### Phase 0: Make it true (1–2 weeks)
+
+Goal: everything the README claims actually works.
+
+- [ ] **Grader:** add a `function_name` (or `entry`) field to every problem and delete `_infer_func_name`. Add a parametrized test that runs each problem's reference solution through the grader and asserts it passes. This test would have caught bug #2.
+- [ ] **Docker:** install Node in the backend image (temporary, until Phase 1 sandboxing), fix the model artifact path (make it configurable with an `ML_ARTIFACTS_DIR` setting), split ML dependencies, and remove `--reload`.
+- [ ] **Frontend tooling:** replace `next lint` with ESLint 9 flat config plus `eslint-config-next` matching Next 16, add `jest`, `ts-jest`, `jest-environment-jsdom` and a `test` script, and run the tests in CI.
+- [ ] **Alembic:** generate the baseline migration and stop calling `create_all` outside tests.
+- [ ] **Adaptation:** use one load-estimation path (`predict_load`) everywhere, make `submit` and `/next` agree, and fix the LOW-load jump (go to difficulty +1, not the maximum).
+- [ ] **README:** label the webcam as "simulated, real implementation in progress" until Phase 2 ships.
+
+⛔ **Gate:** CI green on all three jobs. `docker compose up` lets you solve all 39 problems.
+
+### Phase 1: Make it safe and deployable (2–3 weeks)
+
+- [ ] **Sandboxed execution in two layers.**
+  - In the browser: run the learner's code against visible tests in a **Web Worker** with a timeout. Feedback is instant and costs the server nothing.
+  - On the server: re-run against hidden tests in an isolated runner such as Judge0, or a container with gVisor/nsjail, no network, a read-only filesystem, and CPU, memory and PID limits. Never run code in the API process.
+- [ ] **Auth and roles.** Add `student`, `researcher` and `admin` roles. Protect `/admin`, `/analytics` and `/experiments`. Bind sessions to users and reject writes to sessions the caller doesn't own. Fail startup if `SECRET_KEY` is the default outside dev. Move the token from `localStorage` to an httpOnly cookie.
+- [ ] **Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.
+- [ ] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint.
+- [ ] **Deployment.** Host the frontend on Vercel and the backend plus Postgres on Fly.io, Render or Railway. Add preview deploys per PR and manage secrets on the platform.
+- [ ] **Quality gates.** Add ruff, mypy, pre-commit, Dependabot, Playwright E2E for register → solve → rate, and fix the N+1 queries.
+
+⛔ **Gate:** a public demo URL. A security review of the sandbox (try escaping it yourself). No unauthenticated data access.
+
+### Phase 2: Real sensing (3–4 weeks)
+
+- [ ] **Webcam.** Use MediaPipe **Face Landmarker** (`@mediapipe/tasks-vision`) in a worker at about 10–15 fps. Compute real EAR-based blinks with a per-user calibrated threshold, iris-based gaze, head pose from the facial transformation matrix, face presence, and a frame-quality flag. Still send only numbers.
+- [ ] **Richer telemetry.** Capture inter-key interval distributions (bursts vs pauses), edit-distance trajectory, compile and runtime error *types* parsed from messages, run-without-change loops, idle time, tab and visibility switches, scroll-back to the problem text, and time to first keystroke.
+- [ ] **Event schema.** Version the event schema in shared TypeScript and Python types (generate one from the other with OpenAPI), and validate `payload` shapes on the server.
+- [ ] **Consent flow.** Add a real consent screen with separate toggles, a "what we collect" page, and data export and deletion endpoints.
+
+### Phase 3: Real labels and a real model (4–6 weeks, overlaps with the Phase 5 pilot)
+
+- [ ] **Experience sampling.** Prompt a Paas 1–9 mental-effort rating every ~3 minutes and after each problem, and give NASA-TLX at the end. Set the feature window to match what the label covers (for example, the last 60–180 s).
+- [ ] **Objective anchor.** Include a within-session difficulty manipulation (known easy vs hard items) so the model is validated on something other than self-report.
+- [ ] **Features.** Use multi-scale windows (10 s, 60 s, 3 min) with per-user z-scoring against the first few minutes as a baseline.
+- [ ] **Models.** Start with gradient boosting on the window features, then try a small temporal model (GRU or temporal CNN) on event sequences.
+- [ ] **Evaluation.** Use leave-one-participant-out CV, report AUC, MAE and expected calibration error, run a **telemetry-only vs plus-webcam ablation** (a key result for the paper), and add SHAP for interpretability.
+- [ ] **MLOps.** Register model versions (MLflow, or a versioned `artifacts/` with a manifest), turn retraining into a background job instead of a blocking subprocess inside the request, run new models in **shadow mode** before promotion, and log `model_version` on every prediction.
+- [ ] **Synthetic data:** keep it only for smoke tests and never report metrics from it.
+
+### Phase 4: Real adaptivity (4–6 weeks)
+
+- [ ] **Content as data.** Move problems to versioned YAML or JSON with `skills[]`, `prerequisites[]`, `difficulty`, a hidden test set and a reference solution. Grow the bank to 100+ items.
+- [ ] **Item types from cognitive load theory.** Add worked examples, faded examples, completion problems, **Parsons problems**, subgoal-labelled walkthroughs and full problems.
+- [ ] **Learner model.** Track per-skill mastery with Bayesian Knowledge Tracing, or Elo/IRT, which is simpler and works well with little data.
+- [ ] **Policy.** Pick the next instructional move from mastery and load together:
+  - High load + low mastery → worked example or Parsons problem
+  - High load + mid mastery → subgoal decomposition or a level-1 hint
+  - Low load + high mastery → harder item or a new skill
+  - Medium load → stay in the zone and keep going
+
+  Start with explicit rules. Then move to a **contextual bandit** (Thompson sampling) that logs action propensities so you can evaluate policies offline.
+- [ ] **Act on `recommended_action`.** Make the UI actually show the decomposition, worked example or faded version.
+- [ ] **LLM tutor (optional, high impact).** Add a Claude-powered hint and explanation assistant whose scaffolding level depends on load and mastery. Add guardrails so it never outputs a full solution, log every response, and include it as its own experiment arm.
+- [ ] **Editor.** Switch to Monaco or CodeMirror 6 with inline error markers.
+
+### Phase 5: Prove it (8–12 weeks, in parallel with Phase 4 polish)
+
+- [ ] **A/B wiring.** Assign variants at the **user** level, stratified by pre-test score, persisted in `ExperimentAssignment`, and actually used to switch behavior. Add an exposure log.
+- [ ] **Study flow.** Build consent → pre-test (fixed, isomorphic items) → learning phase → post-test → SUS survey, with a delayed retention test if possible.
+- [ ] **Power analysis.** Three arms with 30 people each only reliably detect large effects (around d ≈ 0.6). Either cut to two arms (adaptive vs control) or recruit more people.
+- [ ] **Preregistration.** Preregister on OSF: hypotheses, primary outcome (normalized learning gain), and the analysis plan (mixed-effects with random intercepts per participant).
+- [ ] **IRB.** Get IRB approval before collecting real data. Phase 1's auth and data-protection work is required for that.
+- [ ] **Pilot.** Run a pilot with 8–12 people first to fix UX issues and check the instruments. Then run the main study.
+- [ ] **Researcher dashboard.** Replace `completion_rate` with learning gain, show assignment balance checks, and show per-problem load heatmaps.
+
+### Phase 6: World-class differentiation (ongoing)
+
+- [ ] **Paper.** Write up the load-model validity, the webcam ablation and the RCT outcome. Submit to L@S, AIED, EDM or SIGCSE.
+- [ ] **Open science.** Release an anonymized dataset with a datasheet, a model card, and a reproducible training notebook.
+- [ ] **Instructor view.** Show class-level load hotspots ("problem 14 overloads 60% of students") so instructors can fix the content itself.
+- [ ] **Integration.** Support LTI 1.3 so the tutor can live inside Canvas or Moodle.
+- [ ] **Privacy frontier.** Offer an on-device-only mode (webcam features never leave the browser) and optional federated personalization of the load model.
+- [ ] **More languages.** Add Python via Pyodide in the browser sandbox.
+- [ ] **Accessibility.** Pass a WCAG 2.1 AA audit, support the editor fully from the keyboard, and respect reduced motion.
+
+---
+
+## Suggested order for the next 4 weeks
+
+1. **Week 1:** Fix the grader (#2) with the reference-solution test, Docker (#6) and frontend CI (#7).
+2. **Week 2:** Lock down the endpoints (#5), add the browser Web Worker runner and a server sandbox (#1), and add migrations (#8).
+3. **Week 3:** Implement real MediaPipe webcam features (#3) and the consent flow.
+4. **Week 4:** Wire the A/B assignment by user (#4), build pre/post tests, and start drafting the IRB application and preregistration.
+
+After that, the project is honest, safe and ready to collect real data. Everything in Phases 3–6
+depends on that data.

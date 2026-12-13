@@ -37,6 +37,8 @@ describe('postJSON', () => {
     expect(options.method).toBe('POST');
     expect(options.headers['Content-Type']).toBe('application/json');
     expect(JSON.parse(options.body)).toEqual({ session_id: 's1', events: [] });
+    expect(options.credentials).toBe('include');
+    expect(options.headers.Authorization).toBeUndefined();
     expect(result).toEqual(responseBody);
   });
 });
@@ -69,5 +71,19 @@ describe('error handling', () => {
     });
 
     await expect(getJSON('/bad-endpoint')).rejects.toThrow('Internal Server Error');
+  });
+
+  it('extracts FastAPI detail and status', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      text: async () => JSON.stringify({ detail: 'Requires researcher role' }),
+    });
+
+    await expect(getJSON('/analytics/aggregate')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 403,
+      message: 'Requires researcher role',
+    });
   });
 });

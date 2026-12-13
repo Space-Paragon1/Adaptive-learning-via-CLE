@@ -5,27 +5,43 @@ export function errorMessage(err: unknown): string {
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
-function authHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("alt_token");
-    if (token) headers["Authorization"] = `Bearer ${token}`;
+/** An HTTP error from the API, with its status code. */
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
   }
-  return headers;
 }
 
+async function readError(res: Response): Promise<ApiError> {
+  const text = await res.text();
+  let message = text;
+  try {
+    const body = JSON.parse(text);
+    if (typeof body?.detail === "string") message = body.detail;
+  } catch {
+    // not JSON: keep the raw text
+  }
+  return new ApiError(res.status, message || `HTTP ${res.status}`);
+}
+
+// Auth travels in an httpOnly cookie set by the API, so every request must
+// include credentials. Page scripts never see the token.
 export async function postJSON(path: string, body: unknown) {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
-    headers: authHeaders(),
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) throw await readError(res);
   return res.json();
 }
 
 export async function getJSON(path: string) {
-  const res = await fetch(`${API_BASE}${path}`, { headers: authHeaders() });
-  if (!res.ok) throw new Error(await res.text());
+  const res = await fetch(`${API_BASE}${path}`, { credentials: "include" });
+  if (!res.ok) throw await readError(res);
   return res.json();
 }

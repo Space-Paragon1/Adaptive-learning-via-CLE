@@ -298,6 +298,8 @@ export default function Tutor() {
                     checked={consentWebcam}
                     onChange={(e) => {
                       setConsentWebcam(e.target.checked);
+                      // Withdrawing consent discards anything not yet sent.
+                      if (!e.target.checked) webcamBuf.current = [];
                       tlog("consent_webcam_changed", { enabled: e.target.checked });
                     }}
                     className="accent-blue-500"

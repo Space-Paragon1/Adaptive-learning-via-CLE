@@ -1,10 +1,12 @@
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .. import schemas, crud
+from .. import schemas, crud, models
+from ..auth import get_owned_session, require_user
 from ..db import get_db
+from ..ratelimit import limiter
 from ..features import aggregate_window
 from ..ml_inference import predict_load
 from ..problems import get_problem, get_all_problems
@@ -47,7 +49,12 @@ def _choose_next(db: Session, session_id: str, current_difficulty: int | None) -
 
 
 @router.get("/next/{session_id}", response_model=schemas.ProblemOut)
-def get_next_problem(session_id: str, db: Session = Depends(get_db)):
+def get_next_problem(
+    session_id: str,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_user),
+):
+    get_owned_session(db, session_id, user)
     problem = _choose_next(db, session_id, None)
     if not problem:
         raise HTTPException(status_code=404, detail="All problems solved")
@@ -55,10 +62,17 @@ def get_next_problem(session_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/submit", response_model=schemas.SubmissionOut)
-def submit_solution(payload: schemas.SubmissionIn, db: Session = Depends(get_db)):
+@limiter.limit("30/minute")
+def submit_solution(
+    request: Request,
+    payload: schemas.SubmissionIn,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_user),
+):
     problem = get_problem(payload.problem_id)
     if not problem:
         raise HTTPException(status_code=404, detail="Problem not found")
+    get_owned_session(db, payload.session_id, user)
     result = evaluate_submission(payload.problem_id, payload.code)
 
     crud.add_submission(

@@ -1,31 +1,41 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { API_BASE } from "../lib/api";
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
+import { getJSON, postJSON } from "../lib/api";
 
-interface User {
+export type Role = "student" | "researcher" | "admin";
+
+export interface User {
   id: string;
   email: string;
   display_name: string;
+  role: Role;
 }
 
 interface AuthContextType {
   user: User | null;
-  token: string | null;
+  /** True until the first /auth/me check finishes. */
+  loading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  token: null,
+  loading: true,
   isAuthenticated: false,
   login: async () => {},
   register: async () => {},
-  logout: () => {},
+  logout: async () => {},
 });
+
+const RANK: Record<Role, number> = { student: 0, researcher: 1, admin: 2 };
+
+export function hasRole(user: User | null, role: Role): boolean {
+  return !!user && (RANK[user.role] ?? -1) >= RANK[role];
+}
 
 export function useAuth() {
   return useContext(AuthContext);
@@ -33,67 +43,54 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  // `token` isn't rendered, so reading localStorage during the first client
-  // render can't cause a hydration mismatch.
-  const [token, setToken] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : localStorage.getItem("alt_token")
-  );
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const saved = localStorage.getItem("alt_token");
-    if (saved) fetchMe(saved);
+  const fetchMe = useCallback(async () => {
+    try {
+      setUser(await getJSON("/auth/me"));
+    } catch {
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  async function fetchMe(t: string) {
-    try {
-      const res = await fetch(`${API_BASE}/auth/me`, {
-        headers: { Authorization: `Bearer ${t}` },
+  // The session lives in an httpOnly cookie; ask the API who we are.
+  useEffect(() => {
+    let cancelled = false;
+    getJSON("/auth/me")
+      .then((u: User) => {
+        if (!cancelled) setUser(u);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
-      if (res.ok) {
-        setUser(await res.json());
-      } else {
-        localStorage.removeItem("alt_token");
-        setToken(null);
-      }
-    } catch {
-      // offline — keep token, try later
-    }
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function login(email: string, password: string) {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    const data = await res.json();
-    localStorage.setItem("alt_token", data.access_token);
-    setToken(data.access_token);
-    await fetchMe(data.access_token);
+    await postJSON("/auth/login", { email, password });
+    await fetchMe();
   }
 
   async function register(email: string, password: string, displayName: string) {
-    const res = await fetch(`${API_BASE}/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, display_name: displayName }),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    const data = await res.json();
-    localStorage.setItem("alt_token", data.access_token);
-    setToken(data.access_token);
-    await fetchMe(data.access_token);
+    await postJSON("/auth/register", { email, password, display_name: displayName });
+    await fetchMe();
   }
 
-  function logout() {
-    localStorage.removeItem("alt_token");
-    setToken(null);
-    setUser(null);
+  async function logout() {
+    try {
+      await postJSON("/auth/logout", {});
+    } finally {
+      setUser(null);
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated: !!user, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, isAuthenticated: !!user, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

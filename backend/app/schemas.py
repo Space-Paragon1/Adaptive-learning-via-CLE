@@ -16,6 +16,10 @@ class UserOut(BaseModel):
     id: str
     email: str
     display_name: str
+    role: str = "student"
+
+class RoleUpdate(BaseModel):
+    role: str
 
 class TokenOut(BaseModel):
     access_token: str

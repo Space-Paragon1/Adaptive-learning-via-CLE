@@ -1,6 +1,10 @@
 """
-Admin endpoints — not exposed in production without additional auth hardening.
-POST /admin/retrain  — exports real DB labels → CSV → runs ml/train.py → hot-swaps model.
+Admin endpoints (admin role required).
+
+POST /admin/retrain          export real DB labels -> CSV -> run ml/train.py -> hot-swap model
+GET  /admin/retrain/status   model artifact age
+GET  /admin/users            list users and roles
+PUT  /admin/users/{id}/role  grant or revoke researcher/admin
 """
 
 import os
@@ -11,12 +15,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..auth import ROLES, require_admin
 from ..db import get_db
 from ..settings import settings
-from .. import models
+from .. import models, schemas
 from ..features import aggregate_window
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 ML_DIR = settings.ML_DIR
 TRAIN_SCRIPT = ML_DIR / "train.py"
@@ -116,3 +121,28 @@ def retrain_status():
     mtime = MODEL_PATH.stat().st_mtime
     last_trained = datetime.datetime.fromtimestamp(mtime, tz=datetime.timezone.utc).isoformat()
     return {"model_exists": True, "last_trained": last_trained}
+
+
+@router.get("/users", response_model=list[schemas.UserOut])
+def list_users(db: Session = Depends(get_db)):
+    users = db.execute(select(models.User).order_by(models.User.created_at)).scalars().all()
+    return [{"id": u.id, "email": u.email, "display_name": u.display_name, "role": u.role} for u in users]
+
+
+@router.put("/users/{user_id}/role", response_model=schemas.UserOut)
+def set_user_role(
+    user_id: str,
+    payload: schemas.RoleUpdate,
+    db: Session = Depends(get_db),
+    admin: models.User = Depends(require_admin),
+):
+    if payload.role not in ROLES:
+        raise HTTPException(status_code=400, detail=f"role must be one of {list(ROLES)}")
+    user = db.get(models.User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == admin.id and payload.role != "admin":
+        raise HTTPException(status_code=400, detail="Admins cannot demote themselves")
+    user.role = payload.role
+    db.commit()
+    return {"id": user.id, "email": user.email, "display_name": user.display_name, "role": user.role}

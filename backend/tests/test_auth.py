@@ -41,8 +41,8 @@ def test_login_wrong_password_returns_401(client):
     assert resp.status_code == 401
 
 
-def test_me_without_token_returns_401(client):
-    resp = client.get("/auth/me")
+def test_me_without_token_returns_401(anon_client):
+    resp = anon_client.get("/auth/me")
     assert resp.status_code == 401
 
 

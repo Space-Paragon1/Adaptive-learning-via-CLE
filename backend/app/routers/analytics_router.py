@@ -3,12 +3,14 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from .. import schemas, crud, models
+from ..auth import require_researcher
 from ..db import get_db
 from ..features import aggregate_window, heuristic_load_score
 import csv
 import io
 
-router = APIRouter(prefix="/analytics", tags=["analytics"])
+# Research data: researchers and admins only.
+router = APIRouter(prefix="/analytics", tags=["analytics"], dependencies=[Depends(require_researcher)])
 
 
 @router.get("/sessions", response_model=list[schemas.SessionSummary])

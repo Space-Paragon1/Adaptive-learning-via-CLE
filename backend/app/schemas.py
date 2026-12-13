@@ -44,7 +44,9 @@ class EventIn(BaseModel):
 
 class EventsBatchIn(BaseModel):
     session_id: str
-    events: List[EventIn]
+    events: List[EventIn] = Field(max_length=500)
+    # Client clock when the batch was sent; lets the server correct clock skew.
+    sent_at_ms: Optional[int] = None
 
 # --- Webcam ---
 
@@ -59,7 +61,8 @@ class WebcamFeatureIn(BaseModel):
 
 class WebcamBatchIn(BaseModel):
     session_id: str
-    features: List[WebcamFeatureIn]
+    features: List[WebcamFeatureIn] = Field(max_length=500)
+    sent_at_ms: Optional[int] = None
 
 # --- Labels ---
 
@@ -67,6 +70,7 @@ class EffortLabelIn(BaseModel):
     session_id: str
     ts_ms: int
     rating_1_7: int
+    sent_at_ms: Optional[int] = None
 
 # --- Load ---
 

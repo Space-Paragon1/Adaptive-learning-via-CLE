@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 from . import models
+from .timestamps import ClockCorrection
 
 
 def upsert_session(db: Session, session_id: str, consent_telemetry: bool, consent_webcam: bool, user_id: str | None = None):
@@ -16,18 +17,43 @@ def upsert_session(db: Session, session_id: str, consent_telemetry: bool, consen
     return s
 
 
-def add_events(db: Session, session_id: str, events: list[dict]):
+def add_events(db: Session, session_id: str, events: list[dict], clock: ClockCorrection) -> int:
+    """Store events in server time. Returns how many were kept."""
+    kept = 0
     for e in events:
-        db.add(models.Event(session_id=session_id, ts_ms=e["ts_ms"], name=e["name"], payload=e.get("payload", {})))
+        ts = clock.correct(e["ts_ms"])
+        if ts is None:
+            continue
+        db.add(models.Event(
+            session_id=session_id, ts_ms=ts, client_ts_ms=e["ts_ms"], received_at_ms=clock.received_at_ms,
+            name=e["name"], payload=e.get("payload", {}),
+        ))
+        kept += 1
+    return kept
 
 
-def add_webcam_features(db: Session, session_id: str, feats: list[dict]):
+def add_webcam_features(db: Session, session_id: str, feats: list[dict], clock: ClockCorrection) -> int:
+    kept = 0
     for f in feats:
-        db.add(models.WebcamFeature(session_id=session_id, **f))
+        ts = clock.correct(f["ts_ms"])
+        if ts is None:
+            continue
+        values = {k: v for k, v in f.items() if k != "ts_ms"}
+        db.add(models.WebcamFeature(
+            session_id=session_id, ts_ms=ts, client_ts_ms=f["ts_ms"], received_at_ms=clock.received_at_ms, **values,
+        ))
+        kept += 1
+    return kept
 
 
-def add_effort_label(db: Session, session_id: str, ts_ms: int, rating_1_7: int):
-    db.add(models.EffortLabel(session_id=session_id, ts_ms=ts_ms, rating_1_7=rating_1_7))
+def add_effort_label(db: Session, session_id: str, ts_ms: int, rating_1_7: int, clock: ClockCorrection) -> bool:
+    ts = clock.correct(ts_ms)
+    if ts is None:
+        return False
+    db.add(models.EffortLabel(
+        session_id=session_id, ts_ms=ts, client_ts_ms=ts_ms, received_at_ms=clock.received_at_ms, rating_1_7=rating_1_7,
+    ))
+    return True
 
 
 # --- Auth ---

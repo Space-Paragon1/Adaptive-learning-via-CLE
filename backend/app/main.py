@@ -17,6 +17,7 @@ from .routers.analytics_router import router as analytics_router
 from .routers.admin_router import router as admin_router
 
 from .ratelimit import limiter
+from .timestamps import ClockCorrection, now_ms
 
 
 @asynccontextmanager
@@ -79,9 +80,10 @@ def ingest_events(
     s = get_owned_session(db, payload.session_id, user)
     if not s.consent_telemetry:
         raise HTTPException(status_code=403, detail="Telemetry consent not given for this session")
-    crud.add_events(db, payload.session_id, [e.model_dump() for e in payload.events])
+    clock = ClockCorrection.for_batch(payload.sent_at_ms)
+    kept = crud.add_events(db, payload.session_id, [e.model_dump() for e in payload.events], clock)
     db.commit()
-    return {"ingested": len(payload.events)}
+    return {"ingested": kept, "dropped": len(payload.events) - kept, "clock_offset_ms": clock.offset_ms}
 
 
 @app.post("/webcam/batch")
@@ -95,10 +97,11 @@ def ingest_webcam(
     s = get_owned_session(db, payload.session_id, user)
     if not s.consent_webcam:
         raise HTTPException(status_code=403, detail="Webcam consent not given for this session")
+    clock = ClockCorrection.for_batch(payload.sent_at_ms)
     feats = [f.model_dump() for f in payload.features]
-    crud.add_webcam_features(db, payload.session_id, feats)
+    kept = crud.add_webcam_features(db, payload.session_id, feats, clock)
     db.commit()
-    return {"ingested": len(payload.features)}
+    return {"ingested": kept, "dropped": len(payload.features) - kept}
 
 
 @app.post("/labels/effort")
@@ -112,7 +115,9 @@ def ingest_effort_label(
     if not (1 <= payload.rating_1_7 <= 7):
         raise HTTPException(status_code=400, detail="rating_1_7 must be 1..7")
     get_owned_session(db, payload.session_id, user)
-    crud.add_effort_label(db, payload.session_id, payload.ts_ms, payload.rating_1_7)
+    clock = ClockCorrection.for_batch(payload.sent_at_ms)
+    if not crud.add_effort_label(db, payload.session_id, payload.ts_ms, payload.rating_1_7, clock):
+        raise HTTPException(status_code=400, detail="Label timestamp is too old")
     db.commit()
     return {"ok": True}
 
@@ -120,13 +125,14 @@ def ingest_effort_label(
 @app.get("/load/{session_id}", response_model=schemas.LoadEstimateOut)
 def get_load(
     session_id: str,
-    end_ts_ms: int,
+    end_ts_ms: int | None = None,
     use_ml: bool = True,
     db: DBSession = Depends(get_db),
     user: models.User = Depends(require_user),
 ):
     get_owned_session(db, session_id, user)
-    feat = aggregate_window(db, session_id, end_ts_ms)
+    # Stored events are in server time, so the window defaults to server "now".
+    feat = aggregate_window(db, session_id, end_ts_ms if end_ts_ms is not None else now_ms())
     if use_ml:
         try:
             from .ml_inference import predict_load

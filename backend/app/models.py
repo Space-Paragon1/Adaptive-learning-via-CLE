@@ -47,6 +47,9 @@ class Event(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
     ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Raw client clock and server receive time (see app/timestamps.py); ts_ms is server time.
+    client_ts_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    received_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
@@ -61,6 +64,9 @@ class WebcamFeature(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
     ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Raw client clock and server receive time (see app/timestamps.py); ts_ms is server time.
+    client_ts_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    received_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     face_present: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     gaze_on_screen: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
@@ -80,6 +86,9 @@ class EffortLabel(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
     ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Raw client clock and server receive time (see app/timestamps.py); ts_ms is server time.
+    client_ts_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    received_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     rating_1_7: Mapped[int] = mapped_column(Integer, nullable=False)
 
     session = relationship("Session", back_populates="labels")

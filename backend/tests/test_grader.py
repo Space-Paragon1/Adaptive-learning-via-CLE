@@ -50,6 +50,7 @@ def test_syntax_error_is_reported():
     r = grade(SUM, "function sum(a, b) { return a + b")
     assert not r["correct"]
     assert "SyntaxError" in r["errors"][0]
+    assert r["error_kind"] == "compile"
 
 
 @needs_node
@@ -57,6 +58,7 @@ def test_infinite_loop_times_out():
     r = grade(SUM, "function sum(a, b) { while (true) {} }", timeout=2)
     assert not r["correct"]
     assert "Timeout" in r["errors"][0]
+    assert r["error_kind"] == "timeout"
 
 
 @needs_node
@@ -65,6 +67,7 @@ def test_partial_credit_and_console_output():
     assert r["tests_passed"] == 1  # 0 - 0 == 0
     assert r["tests_total"] == 3
     assert "expected 3" in r["errors"][0]
+    assert r["error_kind"] == "wrong"
 
 
 @needs_node
@@ -72,6 +75,33 @@ def test_runtime_error_per_test():
     r = grade(SUM, "function sum(a, b) { if (a < 0) throw new Error('neg'); return a + b; }")
     assert r["tests_passed"] == 2
     assert any("neg" in e for e in r["errors"])
+    assert r["error_kind"] == "runtime"
+
+
+@needs_node
+def test_missing_function_is_runtime_error():
+    r = grade(SUM, "function add(a, b) { return a + b; }")
+    assert r["error_kind"] == "runtime"
+    assert "sum is not defined" in r["errors"][0]
+
+
+@needs_node
+def test_top_level_throw_is_runtime_error():
+    r = grade(SUM, "throw new TypeError('boom'); function sum(a, b) { return a + b; }")
+    assert r["error_kind"] == "runtime"
+    assert r["errors"][0].startswith("TypeError: boom")
+
+
+@needs_node
+def test_correct_has_no_error_kind():
+    assert grade(SUM, "const sum = (a, b) => a + b;")["error_kind"] is None
+
+
+def test_build_script_rejects_bad_entry_name():
+    bad = {**SUM, "function_name": "sum; process.exit()"}
+    with pytest.raises(ValueError):
+        from app.sequencer import build_script
+        build_script(bad, "", "m")
 
 
 @needs_node

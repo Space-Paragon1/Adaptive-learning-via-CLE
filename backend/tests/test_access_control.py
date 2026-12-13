@@ -191,10 +191,20 @@ def test_production_rejects_short_secret():
 
 
 def test_production_accepts_strong_secret():
-    s = Settings(ENV="production", SECRET_KEY="x" * 40)
+    s = Settings(ENV="production", SECRET_KEY="x" * 40, GRADER_BACKEND="runner", RUNNER_TOKEN="r" * 32)
     s.validate_for_startup()
     assert s.cookie_secure is True
 
 
 def test_development_allows_default_secret():
     Settings(ENV="development").validate_for_startup()
+
+
+def test_production_rejects_local_grader():
+    with pytest.raises(RuntimeError, match="GRADER_BACKEND"):
+        Settings(ENV="production", SECRET_KEY="x" * 40, GRADER_BACKEND="local").validate_for_startup()
+
+
+def test_production_runner_needs_token():
+    with pytest.raises(RuntimeError, match="RUNNER_TOKEN"):
+        Settings(ENV="production", SECRET_KEY="x" * 40, GRADER_BACKEND="runner").validate_for_startup()

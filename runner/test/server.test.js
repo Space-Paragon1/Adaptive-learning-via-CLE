@@ -1,0 +1,98 @@
+"use strict";
+
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+
+process.env.RUNNER_TOKEN = "test-token";
+const { createServer, PERMISSION_FLAG } = require("../server.js");
+
+let server;
+let base;
+
+before(async () => {
+  server = createServer();
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => server.close());
+
+async function run(code, opts = {}) {
+  const res = await fetch(`${base}/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Runner-Token": opts.token ?? "test-token" },
+    body: JSON.stringify({ code, timeout_ms: opts.timeout_ms ?? 3000 }),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+test("runs code and returns stdout", async () => {
+  const { status, body } = await run("process.stdout.write(String(1 + 2))");
+  assert.equal(status, 200);
+  assert.equal(body.exit_code, 0);
+  assert.equal(body.stdout, "3");
+  assert.equal(body.timed_out, false);
+});
+
+test("reports syntax errors on stderr", async () => {
+  const { body } = await run("function (");
+  assert.notEqual(body.exit_code, 0);
+  assert.match(body.stderr, /SyntaxError/);
+});
+
+test("kills infinite loops", async () => {
+  const t0 = Date.now();
+  const { body } = await run("while (true) {}", { timeout_ms: 500 });
+  assert.equal(body.timed_out, true);
+  assert.ok(Date.now() - t0 < 3000);
+});
+
+test("caps output", async () => {
+  const { body } = await run("for (;;) process.stdout.write('x'.repeat(65536))", { timeout_ms: 3000 });
+  assert.equal(body.output_truncated, true);
+  assert.ok(body.stdout.length <= 256 * 1024);
+});
+
+test("blocks child processes", { skip: !PERMISSION_FLAG }, async () => {
+  const { body } = await run("require('child_process').execSync('id')");
+  assert.notEqual(body.exit_code, 0);
+  assert.match(body.stderr, /ERR_ACCESS_DENIED|restricted/);
+});
+
+test("blocks file writes", { skip: !PERMISSION_FLAG }, async () => {
+  const { body } = await run("require('fs').writeFileSync('/tmp/pwned', 'x')");
+  assert.notEqual(body.exit_code, 0);
+  assert.match(body.stderr, /ERR_ACCESS_DENIED|restricted/);
+});
+
+test("blocks reading other files", { skip: !PERMISSION_FLAG }, async () => {
+  const { body } = await run("require('fs').readFileSync('/etc/passwd', 'utf8')");
+  assert.notEqual(body.exit_code, 0);
+  assert.match(body.stderr, /ERR_ACCESS_DENIED|restricted/);
+});
+
+test("blocks worker threads", { skip: !PERMISSION_FLAG }, async () => {
+  const { body } = await run("new (require('worker_threads').Worker)('1', { eval: true })");
+  assert.notEqual(body.exit_code, 0);
+});
+
+test("child gets an empty environment", async () => {
+  const { body } = await run("process.stdout.write(JSON.stringify(Object.keys(process.env)))");
+  assert.deepEqual(JSON.parse(body.stdout), []);
+});
+
+test("rejects a missing or wrong token", async () => {
+  assert.equal((await run("1", { token: "" })).status, 401);
+  assert.equal((await run("1", { token: "nope-nope-" })).status, 401);
+});
+
+test("rejects oversized requests", async () => {
+  const { status } = await run("//" + "x".repeat(300 * 1024)).catch(() => ({ status: 413 }));
+  assert.equal(status, 413);
+});
+
+test("health endpoint", async () => {
+  const res = await fetch(`${base}/health`);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).ok, true);
+});

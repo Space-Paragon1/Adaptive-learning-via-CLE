@@ -97,5 +97,6 @@ def submit_solution(
         "tests_passed": result["tests_passed"],
         "tests_total": result["tests_total"],
         "errors": result.get("errors", []),
+        "error_kind": result.get("error_kind"),
         "next_problem_id": next_problem_id,
     }

@@ -43,11 +43,31 @@ jobs:
       - run: npm test -- --ci
       - run: npm run build
 
+  runner-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: runner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm test
+
   docker-build:
     runs-on: ubuntu-latest
-    needs: [backend-tests, frontend]
+    needs: [backend-tests, frontend, runner-tests]
     steps:
       - uses: actions/checkout@v4
       - run: docker compose build
-      # Smoke test: inside the image, every problem's reference solution must grade as correct.
+      # Smoke test: the backend image grades every reference solution through
+      # the sandboxed runner container.
+      - run: docker compose up -d --wait runner
       - run: docker compose run --rm --no-deps --entrypoint python backend scripts/check_grader.py
+      # The sandbox must have no network egress.
+      - run: |
+          if docker compose exec -T runner node -e "fetch('https://example.com').then(()=>process.exit(0),()=>process.exit(1))"; then
+            echo "runner container can reach the internet" && exit 1
+          fi
+      - run: docker compose down

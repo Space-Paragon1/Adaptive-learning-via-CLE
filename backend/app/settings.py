@@ -33,6 +33,14 @@ class Settings(BaseSettings):
     ML_DIR: Path = _DEFAULT_ML_DIR
     ML_ARTIFACTS_DIR: Path | None = None
 
+    # Code execution. "runner" sends code to the sandboxed runner service;
+    # "local" runs node inside the API process's container (dev/tests only).
+    GRADER_BACKEND: str = "local"
+    RUNNER_URL: str = "http://runner:8080"
+    RUNNER_TOKEN: str = ""
+    ALLOW_LOCAL_GRADER: bool = False  # escape hatch for production; don't
+    HARNESS_PATH: Path = _DEFAULT_ML_DIR.parent / "runner" / "harness.js"
+
     # When true, create tables at startup instead of relying on Alembic.
     # Only meant for quick local experiments; tests build their own schema.
     AUTO_CREATE_TABLES: bool = False
@@ -54,6 +62,10 @@ class Settings(BaseSettings):
             problems.append("SECRET_KEY must be set to a random value of at least 32 characters")
         if self.COOKIE_SAMESITE.lower() == "none" and not self.cookie_secure:
             problems.append("COOKIE_SAMESITE=none requires COOKIE_SECURE=true")
+        if self.GRADER_BACKEND.lower() == "local" and not self.ALLOW_LOCAL_GRADER:
+            problems.append("GRADER_BACKEND=local runs learner code in the API container; use GRADER_BACKEND=runner")
+        if self.GRADER_BACKEND.lower() == "runner" and len(self.RUNNER_TOKEN) < 16:
+            problems.append("RUNNER_TOKEN must be set (16+ characters) when GRADER_BACKEND=runner")
         if problems:
             raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
 

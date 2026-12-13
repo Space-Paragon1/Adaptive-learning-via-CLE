@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_db
 from app.main import app
+from tests.events import ev
 
 
 class FrozenClock:
@@ -146,11 +147,11 @@ def seeded_session(client, sample_session_id):
 
     # Seed some events
     events = [
-        {"ts_ms": 1000, "name": "compile_error", "payload": {}},
-        {"ts_ms": 2000, "name": "run_code", "payload": {}},
-        {"ts_ms": 3000, "name": "keystroke_batch", "payload": {"pause_mean_ms": 200, "deletes": 5, "chars_typed": 50}},
-        {"ts_ms": 4000, "name": "correct_answer", "payload": {}},
-        {"ts_ms": 5000, "name": "hint_open", "payload": {}},
+        ev("compile_error", 1000),
+        ev("run_code", 2000),
+        ev("keystroke_batch", 3000, pause_mean_ms=200, deletes=5, chars_typed=50),
+        ev("correct_answer", 4000),
+        ev("hint_open", 5000),
     ]
     resp = client.post("/events/batch", json={
         "session_id": sample_session_id,

@@ -44,6 +44,10 @@ GRADER_LATENCY = Histogram(
     buckets=(0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10),
 )
 
+EVENTS_REJECTED = Counter(
+    "telemetry_events_rejected_total", "Telemetry events dropped by schema or timestamp checks"
+)
+
 
 def observe_grading(backend: str, outcome: str, seconds: float) -> None:
     GRADER_RUNS.labels(backend=backend, outcome=outcome).inc()

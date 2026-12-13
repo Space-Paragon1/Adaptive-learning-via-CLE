@@ -6,10 +6,11 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.orm import Session as DBSession
 
-from . import crud, models, observability, schemas
+from . import crud, event_schema, models, observability, schemas
 from .auth import get_owned_session, require_user
 from .db import Base, engine, get_db
 from .features import aggregate_window, heuristic_load_score
+from .observability import EVENTS_REJECTED
 from .ratelimit import limiter
 from .routers.admin_router import router as admin_router
 from .routers.analytics_router import router as analytics_router
@@ -99,10 +100,32 @@ def ingest_events(
     s = get_owned_session(db, payload.session_id, user)
     if not s.consent_telemetry:
         raise HTTPException(status_code=403, detail="Telemetry consent not given for this session")
+    if payload.schema_version not in event_schema.SUPPORTED_VERSIONS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unsupported schema_version {payload.schema_version}; "
+                   f"supported: {list(event_schema.SUPPORTED_VERSIONS)}",
+        )
     clock = ClockCorrection.for_batch(payload.sent_at_ms)
-    kept = crud.add_events(db, payload.session_id, [e.model_dump() for e in payload.events], clock)
+    kept, rejected = crud.add_events(
+        db, payload.session_id, [e.model_dump() for e in payload.events], clock, payload.schema_version,
+    )
     db.commit()
-    return {"ingested": kept, "dropped": len(payload.events) - kept, "clock_offset_ms": clock.offset_ms}
+    if rejected:
+        EVENTS_REJECTED.inc(len(rejected))
+    return {
+        "ingested": kept,
+        "dropped": len(rejected),
+        # Capped so a broken client gets useful feedback without a huge response.
+        "rejected": rejected[:20],
+        "clock_offset_ms": clock.offset_ms,
+    }
+
+
+@app.get("/events/schema")
+def get_event_schema():
+    """The telemetry event schema (public: it describes what may be collected)."""
+    return event_schema.describe()
 
 
 @app.post("/webcam/batch")

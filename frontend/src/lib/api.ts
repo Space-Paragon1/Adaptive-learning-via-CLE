@@ -45,3 +45,9 @@ export async function getJSON(path: string) {
   if (!res.ok) throw await readError(res);
   return res.json();
 }
+
+export async function deleteJSON(path: string) {
+  const res = await fetch(`${API_BASE}${path}`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw await readError(res);
+  return res.json();
+}

@@ -15,6 +15,7 @@ from .routers.admin_router import router as admin_router
 from .routers.analytics_router import router as analytics_router
 from .routers.auth_router import router as auth_router
 from .routers.experiments_router import router as experiments_router
+from .routers.privacy_router import router as privacy_router
 from .routers.problems_router import router as problems_router
 from .settings import settings
 from .timestamps import ClockCorrection, now_ms
@@ -50,6 +51,7 @@ app.include_router(problems_router)
 app.include_router(experiments_router)
 app.include_router(analytics_router)
 app.include_router(admin_router)
+app.include_router(privacy_router)
 
 
 @app.get("/health")
@@ -63,13 +65,27 @@ def create_session(
     db: DBSession = Depends(get_db),
     user: models.User = Depends(require_user),
 ):
+    consent = crud.current_consent(db, user.id)
+    if consent is None:
+        raise HTTPException(status_code=403, detail="consent_required")
     existing = db.get(models.Session, payload.session_id)
     if existing is not None and existing.user_id != user.id:
         # Never let one user attach to (or re-consent) another user's session.
         raise HTTPException(status_code=409, detail="Session id already in use")
-    crud.upsert_session(db, payload.session_id, payload.consent_telemetry, payload.consent_webcam, user_id=user.id)
+    # A session can never claim more than the participant consented to.
+    crud.upsert_session(
+        db,
+        payload.session_id,
+        payload.consent_telemetry and consent.telemetry,
+        payload.consent_webcam and consent.webcam,
+        user_id=user.id,
+    )
     db.commit()
-    return {"session_id": payload.session_id}
+    return {
+        "session_id": payload.session_id,
+        "consent_telemetry": payload.consent_telemetry and consent.telemetry,
+        "consent_webcam": payload.consent_webcam and consent.webcam,
+    }
 
 
 @app.post("/events/batch")

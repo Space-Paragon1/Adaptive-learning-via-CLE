@@ -1,4 +1,6 @@
-from sqlalchemy import case, func, select
+from typing import Any
+
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 
 from . import models
@@ -242,4 +244,96 @@ def get_aggregate_stats(db: Session) -> dict:
         "total_events": db.execute(select(func.count()).select_from(models.Event)).scalar(),
         "total_users": db.execute(select(func.count()).select_from(models.User)).scalar(),
         "mean_load_score": mean_load_score,
+    }
+
+
+# --- Consent and data rights ---
+
+
+def latest_consent(db: Session, user_id: str) -> models.ConsentRecord | None:
+    return db.execute(
+        select(models.ConsentRecord)
+        .where(models.ConsentRecord.user_id == user_id)
+        .order_by(models.ConsentRecord.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+
+
+def current_consent(db: Session, user_id: str) -> models.ConsentRecord | None:
+    """The user's consent if it is for the current document and they agreed to take part."""
+    from .consent import CONSENT_VERSION
+
+    rec = latest_consent(db, user_id)
+    if rec is None or rec.consent_version != CONSENT_VERSION or not rec.participate:
+        return None
+    return rec
+
+
+def _user_session_ids(user_id: str):
+    return select(models.Session.id).where(models.Session.user_id == user_id).scalar_subquery()
+
+
+def delete_user_data(db: Session, user_id: str, include_account: bool = False) -> dict:
+    """Delete everything recorded about a user's study sessions (bulk deletes, FK order).
+
+    With ``include_account`` the user row and consent history go too.
+    Returns row counts per table.
+    """
+    sids = _user_session_ids(user_id)
+    counts = {}
+    for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.Submission,
+                  models.ExperimentAssignment):
+        counts[model.__tablename__] = db.execute(
+            delete(model).where(model.session_id.in_(sids)).execution_options(synchronize_session=False)
+        ).rowcount
+    counts["sessions"] = db.execute(
+        delete(models.Session).where(models.Session.user_id == user_id).execution_options(synchronize_session=False)
+    ).rowcount
+    if include_account:
+        counts["consent_records"] = db.execute(
+            delete(models.ConsentRecord).where(models.ConsentRecord.user_id == user_id)
+            .execution_options(synchronize_session=False)
+        ).rowcount
+        counts["users"] = db.execute(
+            delete(models.User).where(models.User.id == user_id).execution_options(synchronize_session=False)
+        ).rowcount
+    db.expire_all()
+    return counts
+
+
+def export_user_data(db: Session, user: models.User) -> dict:
+    """Everything stored about ``user``, as JSON-ready dicts."""
+    def row(obj) -> dict:
+        out = {}
+        for col in obj.__table__.columns:
+            v = getattr(obj, col.name)
+            out[col.name] = v.isoformat() if hasattr(v, "isoformat") else v
+        return out
+
+    sessions = db.execute(
+        select(models.Session).where(models.Session.user_id == user.id).order_by(models.Session.created_at)
+    ).scalars().all()
+    by_session: dict[str, dict] = {s.id: {**row(s), "events": [], "webcam_features": [], "effort_labels": [],
+                                          "submissions": [], "experiment_assignment": None} for s in sessions}
+    sids = _user_session_ids(user.id)
+    per_session: list[tuple[Any, str]] = [
+        (models.Event, "events"), (models.WebcamFeature, "webcam_features"),
+        (models.EffortLabel, "effort_labels"), (models.Submission, "submissions"),
+    ]
+    for model, key in per_session:
+        for obj in db.execute(select(model).where(model.session_id.in_(sids)).order_by(model.id)).scalars():
+            by_session[obj.session_id][key].append(row(obj))
+    for a in db.execute(
+        select(models.ExperimentAssignment).where(models.ExperimentAssignment.session_id.in_(sids))
+    ).scalars():
+        by_session[a.session_id]["experiment_assignment"] = row(a)
+
+    consents = db.execute(
+        select(models.ConsentRecord).where(models.ConsentRecord.user_id == user.id).order_by(models.ConsentRecord.id)
+    ).scalars().all()
+    return {
+        "user": {"id": user.id, "email": user.email, "display_name": user.display_name, "role": user.role,
+                 "created_at": user.created_at.isoformat() if user.created_at else None},
+        "consent_records": [row(c) for c in consents],
+        "sessions": list(by_session.values()),
     }

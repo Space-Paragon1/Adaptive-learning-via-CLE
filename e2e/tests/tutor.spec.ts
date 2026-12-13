@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 const SOLUTIONS: Record<string, string> = {
@@ -16,6 +17,14 @@ async function register(page: Page, email: string) {
   await page.getByPlaceholder("Email").fill(email);
   await page.getByPlaceholder("Password").fill("password123");
   await page.getByRole("button", { name: "Create Account" }).click();
+
+  // Informed consent comes before anything is recorded.
+  const agree = page.getByRole("button", { name: "I agree" });
+  await expect(agree).toBeDisabled();
+  await page.getByLabel("I am 18 or older.").check();
+  await page.getByLabel("I agree to take part in this study.").check();
+  await page.getByLabel("Collect interaction telemetry.").check();
+  await agree.click();
   await expect(page.getByLabel("Code editor")).toBeVisible();
 }
 
@@ -81,4 +90,28 @@ test("auth survives a reload via the httpOnly cookie", async ({ page, context })
   expect(await page.evaluate(() => localStorage.getItem("alt_token"))).toBeNull();
   await page.reload();
   await expect(page.getByLabel("Code editor")).toBeVisible();
+});
+
+test("privacy page: webcam needs consent, data can be exported and deleted", async ({ page }) => {
+  await register(page, `student4-${Date.now()}@example.com`);
+  // Webcam was not consented to, so the toggle is locked.
+  await expect(page.getByLabel("Enable")).toBeDisabled();
+
+  await page.getByRole("link", { name: "Privacy & data" }).click();
+  await page.getByLabel(/Allow webcam features/).check();
+  await page.getByRole("button", { name: "Save my choices" }).click();
+  await expect(page.getByText("Your choices have been saved.")).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download my data" }).click();
+  const exported = JSON.parse(readFileSync((await (await download).path())!, "utf8"));
+  expect(exported.consent_records).toHaveLength(2);
+  expect(exported.consent_records[1].webcam).toBe(true);
+
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Delete my study data" }).click();
+  await expect(page.getByText("Your study data has been deleted.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Adaptive Load Tutor" }).click();
+  await expect(page.getByLabel("Enable")).toBeEnabled();
 });

@@ -26,7 +26,10 @@ graph LR
 - **Admin retraining endpoint** — `POST /admin/retrain` exports real labeled data and hot-swaps the model
 - **A/B testing framework** — deterministic hash-based variant assignment with chi-squared significance testing
 - **Research dashboard** — load timelines, feature correlations, experiment comparisons
-- **JWT authentication** with persistent solved-problem tracking across sessions
+- **Role-based auth** (student / researcher / admin) with an httpOnly-cookie JWT; sessions belong to their user, and research data needs the researcher role
+- **Sandboxed grading** — learner code runs in an isolated `runner` container (no network, read-only, resource-limited), never in the API; visible tests also run instantly in a browser Web Worker
+- **Server-side timestamps** with per-batch clock-skew correction
+- **Observability** — JSON logs with request IDs, Prometheus `/metrics`, optional Sentry
 - **Rate limiting** on all ingestion endpoints (slowapi)
 - **Error boundaries** on frontend to prevent full-page crashes
 - **Docker deployment** — one-command startup with PostgreSQL
@@ -67,6 +70,9 @@ pip install -r requirements.txt
 
 # Create / upgrade the database schema (Alembic manages the schema)
 alembic upgrade head
+
+# (After registering in the UI) make yourself an admin, which includes researcher access:
+python -m app.cli set-role you@example.com admin
 
 # Start the API server (use venv Python explicitly on Windows)
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
@@ -274,6 +280,21 @@ Full interactive docs at **http://localhost:8000/docs**
 | POST | `/admin/retrain` | Export real data → retrain → hot-swap model |
 | GET | `/admin/retrain/status` | Check model artifact age |
 
+## Roles and Security
+
+| Role | Can |
+|------|-----|
+| `student` | Use the tutor; read and write only their own sessions |
+| `researcher` | Everything a student can, plus `/analytics/*` and `/experiments/*` (the dashboard) |
+| `admin` | Everything, plus `/admin/*` (retraining, granting roles via `PUT /admin/users/{id}/role`) |
+
+Registration always creates a student. Create the first admin with
+`python -m app.cli set-role <email> admin`.
+
+Production (`ENV=production`) refuses to start unless `SECRET_KEY` is a random
+value of 32+ characters and grading uses the sandboxed runner
+(`GRADER_BACKEND=runner` with a `RUNNER_TOKEN`). See `.env.example`.
+
 ## Running Tests
 
 ```bash
@@ -282,11 +303,20 @@ cd backend
 pip install -r requirements-dev.txt
 pytest -v
 
+# Backend lint and types
+ruff check . && mypy app
+
 # Frontend
 cd frontend
 npm run lint
 npm run typecheck
 npm test
+
+# Sandboxed runner
+cd runner && npm test
+
+# End-to-end (starts the API and a production frontend build)
+cd e2e && npm install && npx playwright install chromium && npm test
 ```
 
 ## Research Design

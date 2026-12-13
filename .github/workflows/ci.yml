@@ -22,7 +22,7 @@ jobs:
       - run: cd backend && ruff check .
       - run: cd backend && mypy app
       - run: cd backend && python -m pytest --cov=app --cov-report=xml -v
-      - uses: codecov/codecov-action@v4
+      - uses: codecov/codecov-action@v7
         with:
           file: backend/coverage.xml
         continue-on-error: true

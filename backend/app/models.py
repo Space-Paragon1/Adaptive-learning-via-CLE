@@ -1,4 +1,4 @@
-from sqlalchemy import String, Integer, Float, Boolean, DateTime, ForeignKey, JSON, Index, Text
+from sqlalchemy import BigInteger, String, Integer, Float, Boolean, DateTime, ForeignKey, JSON, Index, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime, timezone
 
@@ -16,6 +16,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     display_name: Mapped[str] = mapped_column(String, nullable=False)
     password_hash: Mapped[str] = mapped_column(String, nullable=False)
+    # "student" | "researcher" | "admin" (see app.auth.ROLES)
+    role: Mapped[str] = mapped_column(String, nullable=False, default="student", server_default="student")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
     sessions = relationship("Session", back_populates="user")
@@ -44,7 +46,7 @@ class Event(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
-    ts_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
     name: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
@@ -58,7 +60,7 @@ class WebcamFeature(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
-    ts_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     face_present: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     gaze_on_screen: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
@@ -77,7 +79,7 @@ class EffortLabel(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
-    ts_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
     rating_1_7: Mapped[int] = mapped_column(Integer, nullable=False)
 
     session = relationship("Session", back_populates="labels")

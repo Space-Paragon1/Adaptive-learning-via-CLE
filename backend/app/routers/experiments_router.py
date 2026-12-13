@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from .. import schemas, crud
+from ..auth import require_researcher
 from ..db import get_db
 from ..ab_testing import ABEngine
 
-router = APIRouter(prefix="/experiments", tags=["experiments"])
+router = APIRouter(prefix="/experiments", tags=["experiments"], dependencies=[Depends(require_researcher)])
 
 
 @router.post("", response_model=schemas.ExperimentOut)

@@ -6,13 +6,27 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _DEFAULT_ML_DIR = Path(__file__).resolve().parents[2] / "ml"
 
 
+DEFAULT_SECRET_KEY = "dev-secret-change-me"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # "development", "test" or "production". Production enforces safe settings.
+    ENV: str = "development"
+
     DATABASE_URL: str = "sqlite:///./adaptive_load.db"
     APP_NAME: str = "Adaptive Load Tutor API"
-    SECRET_KEY: str = "dev-secret-change-me"
+    SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALLOWED_ORIGINS: str = "http://localhost:3000"
+
+    # Auth cookie. Use COOKIE_SAMESITE=none (with COOKIE_SECURE=true) when the
+    # frontend and API live on different sites, e.g. vercel.app + fly.dev.
+    AUTH_COOKIE_NAME: str = "alt_token"
+    COOKIE_SECURE: bool | None = None  # default: true in production
+    COOKIE_SAMESITE: str = "lax"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
+    BCRYPT_ROUNDS: int = 12  # tests lower this for speed
 
     # ML pipeline locations. ML_DIR holds train.py; ML_ARTIFACTS_DIR holds the
     # trained model. Both are configurable so Docker can mount artifacts anywhere.
@@ -22,6 +36,26 @@ class Settings(BaseSettings):
     # When true, create tables at startup instead of relying on Alembic.
     # Only meant for quick local experiments; tests build their own schema.
     AUTO_CREATE_TABLES: bool = False
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENV.lower() in ("production", "prod")
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.is_production if self.COOKIE_SECURE is None else self.COOKIE_SECURE
+
+    def validate_for_startup(self) -> None:
+        """Refuse to run production with unsafe settings."""
+        if not self.is_production:
+            return
+        problems = []
+        if self.SECRET_KEY == DEFAULT_SECRET_KEY or len(self.SECRET_KEY) < 32:
+            problems.append("SECRET_KEY must be set to a random value of at least 32 characters")
+        if self.COOKIE_SAMESITE.lower() == "none" and not self.cookie_secure:
+            problems.append("COOKIE_SAMESITE=none requires COOKIE_SECURE=true")
+        if problems:
+            raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
 
     @property
     def allowed_origins_list(self) -> list[str]:

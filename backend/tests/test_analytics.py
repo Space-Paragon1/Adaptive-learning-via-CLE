@@ -7,7 +7,7 @@ def test_aggregate_stats_empty(client):
     data = resp.json()
     assert data["total_sessions"] == 0
     assert data["total_events"] == 0
-    assert data["total_users"] == 0
+    assert data["total_users"] == 1  # the logged-in researcher
     assert data["mean_load_score"] is None
 
 

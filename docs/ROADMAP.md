@@ -106,16 +106,40 @@ Goal: everything the README claims actually works.
 
 ### Phase 1: Make it safe and deployable (2–3 weeks)
 
-- [ ] **Sandboxed execution in two layers.**
+- [x] **Sandboxed execution in two layers.**
   - In the browser: run the learner's code against visible tests in a **Web Worker** with a timeout. Feedback is instant and costs the server nothing.
   - On the server: re-run against hidden tests in an isolated runner such as Judge0, or a container with gVisor/nsjail, no network, a read-only filesystem, and CPU, memory and PID limits. Never run code in the API process.
-- [ ] **Auth and roles.** Add `student`, `researcher` and `admin` roles. Protect `/admin`, `/analytics` and `/experiments`. Bind sessions to users and reject writes to sessions the caller doesn't own. Fail startup if `SECRET_KEY` is the default outside dev. Move the token from `localStorage` to an httpOnly cookie.
-- [ ] **Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.
-- [ ] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint.
+- [x] **Auth and roles.** Add `student`, `researcher` and `admin` roles. Protect `/admin`, `/analytics` and `/experiments`. Bind sessions to users and reject writes to sessions the caller doesn't own. Fail startup if `SECRET_KEY` is the default outside dev. Move the token from `localStorage` to an httpOnly cookie.
+- [x] **Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.
+- [~] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint. *(Backend done; frontend Sentry not yet.)*
 - [ ] **Deployment.** Host the frontend on Vercel and the backend plus Postgres on Fly.io, Render or Railway. Add preview deploys per PR and manage secrets on the platform.
-- [ ] **Quality gates.** Add ruff, mypy, pre-commit, Dependabot, Playwright E2E for register → solve → rate, and fix the N+1 queries.
+- [x] **Quality gates.** Add ruff, mypy, pre-commit, Dependabot, Playwright E2E for register → solve → rate, and fix the N+1 queries.
 
 ⛔ **Gate:** a public demo URL. A security review of the sandbox (try escaping it yourself). No unauthenticated data access.
+
+> **Phase 1 status (2026-12-13):** everything except deployment is built; the gate is not passed yet.
+> - **Sandbox:** `runner/` service (Node child process per job under Node's permission model,
+>   in a container with no network egress, read-only fs, no capabilities, mem/CPU/PID limits)
+>   plus an in-browser Web Worker runner. The API never runs learner code when
+>   `GRADER_BACKEND=runner`, and production refuses to start otherwise. Escape attempts covered
+>   by tests: child processes, file writes, reading other files, worker threads, env leakage,
+>   infinite loops, output floods. CI asserts the runner container can't reach the internet.
+>   **Not done:** the server still grades the same tests the learner sees. Hidden test sets
+>   arrive with content-as-data in Phase 4. gVisor/nsjail would add a kernel boundary on top of
+>   the container and is worth adding at deployment time.
+> - **Auth:** roles, protected research/admin endpoints, session ownership (404 for foreign
+>   sessions), consent enforced at ingestion, httpOnly cookie with an Origin check against CSRF,
+>   production secret checks. Also replaced the unmaintained `python-jose` with PyJWT.
+> - **Found along the way:** `ts_ms` was a 32-bit column, so ingestion of real millisecond
+>   timestamps would fail on Postgres (fixed in migration 0002); the `compile_error` and
+>   `runtime_error` features were never emitted by the frontend (now they are); the tutor
+>   fetched its first problem before its session existed.
+> - **Timestamps:** per-batch clock-offset correction; `ts_ms` is server time, raw client time
+>   and receive time are kept.
+> - **Quality:** ruff + mypy + pre-commit + Dependabot; N+1 queries removed and guarded by
+>   query-count tests; Playwright E2E (register → run → submit → rate) in CI.
+> - **Still open for the gate:** deployment (Vercel + Fly/Render/Railway needs account access
+>   and secrets), frontend Sentry, and an independent attempt to break the sandbox.
 
 ### Phase 2: Real sensing (3–4 weeks)
 

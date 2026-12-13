@@ -65,8 +65,10 @@ def test_labels_and_webcam_are_corrected(client, test_db, clock):
     clock.ms = 1_000_000_000_000
     sid = _session(client)
     client_now = clock.ms + HOUR
-    client.post("/labels/effort", json={"session_id": sid, "ts_ms": client_now, "rating_1_7": 5, "sent_at_ms": client_now})
-    client.post("/webcam/batch", json={"session_id": sid, "sent_at_ms": client_now, "features": [{"ts_ms": client_now}]})
+    label = {"session_id": sid, "ts_ms": client_now, "rating_1_7": 5, "sent_at_ms": client_now}
+    client.post("/labels/effort", json=label)
+    cam = {"session_id": sid, "sent_at_ms": client_now, "features": [{"ts_ms": client_now}]}
+    client.post("/webcam/batch", json=cam)
     assert test_db.query(models.EffortLabel).one().ts_ms == clock.ms
     assert test_db.query(models.WebcamFeature).one().ts_ms == clock.ms
 

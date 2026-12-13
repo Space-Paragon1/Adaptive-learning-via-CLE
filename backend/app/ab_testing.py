@@ -1,8 +1,8 @@
 import hashlib
-from enum import Enum
+from enum import StrEnum
 
 
-class ExperimentVariant(str, Enum):
+class ExperimentVariant(StrEnum):
     CONTROL = "control"
     HEURISTIC = "heuristic"
     ML_MODEL = "ml_model"

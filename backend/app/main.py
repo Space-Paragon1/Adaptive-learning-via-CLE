@@ -1,23 +1,22 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, HTTPException, Request
+
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.orm import Session as DBSession
-from .db import Base, engine, get_db
-from .settings import settings
-from . import schemas, crud, models
-from .features import aggregate_window, heuristic_load_score
-from .auth import get_owned_session, require_user
-from .routers.auth_router import router as auth_router
-from .routers.problems_router import router as problems_router
-from .routers.experiments_router import router as experiments_router
-from .routers.analytics_router import router as analytics_router
-from .routers.admin_router import router as admin_router
 
-from . import observability
+from . import crud, models, observability, schemas
+from .auth import get_owned_session, require_user
+from .db import Base, engine, get_db
+from .features import aggregate_window, heuristic_load_score
 from .ratelimit import limiter
+from .routers.admin_router import router as admin_router
+from .routers.analytics_router import router as analytics_router
+from .routers.auth_router import router as auth_router
+from .routers.experiments_router import router as experiments_router
+from .routers.problems_router import router as problems_router
+from .settings import settings
 from .timestamps import ClockCorrection, now_ms
 
 
@@ -35,7 +34,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]  # slowapi's handler is narrower than Starlette's signature
 observability.install(app)
 
 app.add_middleware(

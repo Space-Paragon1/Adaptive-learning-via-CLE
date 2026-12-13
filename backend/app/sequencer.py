@@ -145,7 +145,7 @@ def grade(problem: dict, code: str, timeout: float = 5.0) -> dict:
     passed = 0
     errors: list[str] = []
     threw = False
-    for i, (tc, r) in enumerate(zip(test_cases, results)):
+    for i, (tc, r) in enumerate(zip(test_cases, results, strict=False)):
         if r.get("pass"):
             passed += 1
         elif "error" in r:

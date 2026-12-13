@@ -5,7 +5,10 @@ from .. import schemas, crud, models
 from ..auth import get_owned_session, require_user
 from ..db import get_db
 from ..ratelimit import limiter
+from ..observability import observe_grading
+from ..settings import settings
 from ..timestamps import now_ms
+import time as _time
 from ..features import aggregate_window
 from ..ml_inference import predict_load
 from ..problems import get_problem, get_all_problems
@@ -72,7 +75,13 @@ def submit_solution(
     if not problem:
         raise HTTPException(status_code=404, detail="Problem not found")
     get_owned_session(db, payload.session_id, user)
+    started = _time.perf_counter()
     result = evaluate_submission(payload.problem_id, payload.code)
+    observe_grading(
+        settings.GRADER_BACKEND.lower(),
+        "correct" if result["correct"] else (result.get("error_kind") or "wrong"),
+        _time.perf_counter() - started,
+    )
 
     crud.add_submission(
         db,

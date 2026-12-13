@@ -16,6 +16,7 @@ from .routers.experiments_router import router as experiments_router
 from .routers.analytics_router import router as analytics_router
 from .routers.admin_router import router as admin_router
 
+from . import observability
 from .ratelimit import limiter
 from .timestamps import ClockCorrection, now_ms
 
@@ -23,6 +24,8 @@ from .timestamps import ClockCorrection, now_ms
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.validate_for_startup()
+    observability.configure_logging()
+    observability.configure_sentry()
     # The schema is managed by Alembic (`alembic upgrade head`). create_all is
     # only an opt-in shortcut for throwaway local databases.
     if settings.AUTO_CREATE_TABLES:
@@ -33,6 +36,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+observability.install(app)
 
 app.add_middleware(
     CORSMiddleware,

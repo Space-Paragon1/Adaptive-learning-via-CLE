@@ -1,0 +1,34 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, simplify, bandit-lite
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S"]
+ignore = [
+  "B008",   # FastAPI's Depends() in defaults is idiomatic
+  "S101",   # assert is fine in tests
+  "S603",   # subprocess with argument lists is how we run node/train.py
+  "S607",   # "node" from PATH is intended (dev grader)
+  "E712",   # SQLAlchemy needs == True in some expressions
+]
+
+[tool.ruff.lint.isort]
+# backend/alembic/ (migrations) would otherwise make some ruff versions treat the package as first-party.
+known-third-party = ["alembic"]
+known-first-party = ["app", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S311"]
+# Content data: long problem statements and one-line reference solutions.
+"app/problems.py" = ["E501"]
+"app/reference_solutions.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+plugins = ["pydantic.mypy"]
+exclude = ["alembic/versions/"]

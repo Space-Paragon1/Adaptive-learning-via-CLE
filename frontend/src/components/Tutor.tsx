@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { postJSON, getJSON } from "../lib/api";
+import { postJSON, getJSON, errorMessage } from "../lib/api";
+import { runTestsInWorker, type RunResult } from "../lib/browserRunner";
 import { Telemetry } from "./Telemetry";
+import { EVENT_SCHEMA_VERSION, type EventName, type EventPayloads, type KeystrokeSummary } from "../lib/eventSchema";
+import { ActivityTracker, errorTypeOf } from "../lib/telemetrySignals";
 import WebcamFeatures from "./WebcamFeatures";
 import CodeEditor from "./CodeEditor";
 import LoadGauge from "./LoadGauge";
@@ -10,14 +13,20 @@ import HintPanel from "./HintPanel";
 import ProblemDescription from "./ProblemDescription";
 import ProblemSidebar from "./ProblemSidebar";
 import Navbar from "./Navbar";
-import type { Problem, ProblemListItem, LoadEstimate, SubmissionResult } from "../lib/types";
+import type { Problem, ProblemListItem, LoadEstimate, SubmissionResult, WebcamFeature } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 
-export default function Tutor() {
+export interface TutorConsent {
+  telemetry: boolean;
+  webcam: boolean;
+}
+
+export default function Tutor({ consent }: { consent: TutorConsent }) {
   const { isAuthenticated } = useAuth();
-  const [sessionId, setSessionId] = useState<string>("");
+  // Tutor only renders client-side after login, so window.crypto is available.
+  const [sessionId] = useState<string>(() => window.crypto.randomUUID());
   const [consentWebcam, setConsentWebcam] = useState(false);
-  const webcamBuf = useRef<any[]>([]);
+  const webcamBuf = useRef<WebcamFeature[]>([]);
   const [load, setLoad] = useState<LoadEstimate | null>(null);
 
   // Problem state
@@ -27,13 +36,10 @@ export default function Tutor() {
   const [solvedIds, setSolvedIds] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [lastResult, setLastResult] = useState<SubmissionResult | null>(null);
+  const [localRun, setLocalRun] = useState<RunResult | null>(null);
+  const [runningLocal, setRunningLocal] = useState(false);
 
   const [effort, setEffort] = useState(4);
-
-  // Initialize session
-  useEffect(() => {
-    setSessionId(window.crypto.randomUUID());
-  }, []);
 
   // Load persisted solved problems for authenticated users
   useEffect(() => {
@@ -44,28 +50,39 @@ export default function Tutor() {
   }, [isAuthenticated]);
 
   const telemetry = useMemo(() => {
-    return sessionId ? new Telemetry(sessionId) : null;
-  }, [sessionId]);
+    // Without telemetry consent nothing is logged or sent.
+    return sessionId && consent.telemetry ? new Telemetry(sessionId) : null;
+  }, [sessionId, consent.telemetry]);
 
-  // Create session on backend
+  // Create the session on the backend (and update its consent flags). Every
+  // session-scoped call waits for this: the API rejects unknown sessions.
+  const [sessionReady, setSessionReady] = useState(false);
   useEffect(() => {
     if (!sessionId) return;
     postJSON("/sessions", {
       session_id: sessionId,
-      consent_telemetry: true,
+      consent_telemetry: consent.telemetry,
       consent_webcam: consentWebcam,
-    }).catch(() => {});
-  }, [sessionId, consentWebcam]);
+    })
+      .then(() => setSessionReady(true))
+      .catch(() => {});
+  }, [sessionId, consentWebcam, consent.telemetry]);
 
   // Start telemetry batching
   useEffect(() => {
-    if (!telemetry || !sessionId) return;
+    if (!telemetry || !sessionReady) return;
     telemetry.start(async (batch) => {
-      await postJSON("/events/batch", { session_id: sessionId, events: batch });
+      // sent_at_ms lets the server correct this device's clock skew.
+      await postJSON("/events/batch", {
+        session_id: sessionId,
+        schema_version: EVENT_SCHEMA_VERSION,
+        events: batch,
+        sent_at_ms: Date.now(),
+      });
     });
     telemetry.log("session_start", { consent_webcam: consentWebcam });
     return () => telemetry.stop();
-  }, [telemetry, sessionId, consentWebcam]);
+  }, [telemetry, sessionId, sessionReady, consentWebcam]);
 
   // Flush webcam features every 3s
   useEffect(() => {
@@ -74,7 +91,7 @@ export default function Tutor() {
       if (!consentWebcam || webcamBuf.current.length === 0) return;
       const features = webcamBuf.current.splice(0, 20);
       try {
-        await postJSON("/webcam/batch", { session_id: sessionId, features });
+        await postJSON("/webcam/batch", { session_id: sessionId, features, sent_at_ms: Date.now() });
       } catch {
         webcamBuf.current.unshift(...features);
       }
@@ -84,15 +101,15 @@ export default function Tutor() {
 
   // Poll load estimate every 3s
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionReady) return;
     const t = setInterval(async () => {
       try {
-        const data = await getJSON(`/load/${sessionId}?end_ts_ms=${Date.now()}`);
+        const data = await getJSON(`/load/${sessionId}`); // window ends at server time
         setLoad(data);
       } catch {}
     }, 3000);
     return () => clearInterval(t);
-  }, [sessionId]);
+  }, [sessionId, sessionReady]);
 
   // Fetch problems list
   useEffect(() => {
@@ -101,20 +118,67 @@ export default function Tutor() {
 
   // Fetch first/next problem
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionReady) return;
     getJSON(`/problems/next/${sessionId}`)
       .then((p: Problem) => {
         setCurrentProblem(p);
         setCode(p.starter_code);
         setLastResult(null);
+        setLocalRun(null);
       })
       .catch(() => {});
-  }, [sessionId]);
+  }, [sessionId, sessionReady]);
 
   const tlog = useCallback(
-    (name: string, payload: Record<string, any> = {}) => telemetry?.log(name, payload),
+    <N extends EventName>(name: N, payload: EventPayloads[N]) => telemetry?.log(name, payload),
     [telemetry]
   );
+
+  // Per-problem telemetry state: when it was shown, whether the first
+  // keystroke was logged, and the code at the last run.
+  const problemRef = useRef<{ id: string; shownAt: number; typed: boolean; lastRunCode: string | null } | null>(null);
+  useEffect(() => {
+    if (!currentProblem) return;
+    problemRef.current = { id: currentProblem.id, shownAt: Date.now(), typed: false, lastRunCode: null };
+    tlog("problem_start", { problem_id: currentProblem.id, difficulty: currentProblem.difficulty });
+  }, [currentProblem, tlog]);
+
+  function handleCodeChange(next: string) {
+    setCode(next);
+    const p = problemRef.current;
+    if (p && !p.typed) {
+      p.typed = true;
+      tlog("first_keystroke", { problem_id: p.id, latency_ms: Date.now() - p.shownAt });
+    }
+  }
+
+  /** Whether the code changed since the last run of this problem (undefined on the first run). */
+  function noteRun(current: string): boolean | undefined {
+    const p = problemRef.current;
+    if (!p) return undefined;
+    const changed = p.lastRunCode === null ? undefined : p.lastRunCode !== current;
+    p.lastRunCode = current;
+    return changed;
+  }
+
+  // Idle time and tab switches.
+  useEffect(() => {
+    if (!telemetry) return;
+    const tracker = new ActivityTracker(Date.now(), {
+      idle: (duration_ms) => telemetry.log("idle", { duration_ms }),
+      visibility: (state, hidden_ms) => telemetry.log("visibility_change", { state, hidden_ms }),
+    });
+    const onActivity = () => tracker.activity(Date.now());
+    const onVisibility = () =>
+      document.visibilityState === "hidden" ? tracker.hidden(Date.now()) : tracker.visible(Date.now());
+    const activityEvents = ["keydown", "pointerdown", "pointermove", "wheel", "scroll"] as const;
+    for (const e of activityEvents) window.addEventListener(e, onActivity, { passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      for (const e of activityEvents) window.removeEventListener(e, onActivity);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [telemetry]);
 
   async function selectProblem(id: string) {
     try {
@@ -122,13 +186,57 @@ export default function Tutor() {
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
+      setLocalRun(null);
     } catch {}
+  }
+
+  // compile_error / runtime_error are load-model features; emit them from
+  // both local runs and graded submissions.
+  function logErrorKind(
+    kind: string | null | undefined,
+    problemId: string,
+    mode: "local" | "submit",
+    message?: string,
+  ) {
+    const error_type = errorTypeOf(message);
+    if (kind === "compile") tlog("compile_error", { problem_id: problemId, mode, error_type });
+    else if (kind === "runtime") tlog("runtime_error", { problem_id: problemId, mode, error_type });
+    else if (kind === "timeout") tlog("runtime_error", { problem_id: problemId, mode, timeout: true });
+  }
+
+  async function handleRunTests() {
+    if (!currentProblem) return;
+    setRunningLocal(true);
+    tlog("run_code", {
+      code_len: code.length,
+      problem_id: currentProblem.id,
+      mode: "local",
+      changed_since_last_run: noteRun(code),
+    });
+    const r = await runTestsInWorker({
+      code,
+      entry: currentProblem.function_name,
+      kind: currentProblem.grader === "stack" ? "stack" : "function",
+      tests: currentProblem.test_cases,
+    });
+    setLocalRun(r);
+    setRunningLocal(false);
+    logErrorKind(r.errorKind, currentProblem.id, "local", r.fatal ?? r.outcomes.find((o) => o.error)?.error);
+    if (r.errorKind === "wrong") {
+      tlog("test_fail", { problem_id: currentProblem.id, passed: r.passed, total: r.total });
+    }
   }
 
   async function handleSubmit() {
     if (!currentProblem || !sessionId) return;
     setSubmitting(true);
-    tlog("run_code", { code_len: code.length, problem_id: currentProblem.id });
+    setLocalRun(null);
+    tlog("run_code", {
+      code_len: code.length,
+      problem_id: currentProblem.id,
+      mode: "submit",
+      changed_since_last_run: noteRun(code),
+    });
 
     try {
       const result: SubmissionResult = await postJSON("/problems/submit", {
@@ -137,6 +245,7 @@ export default function Tutor() {
         code,
       });
       setLastResult(result);
+      logErrorKind(result.error_kind, currentProblem.id, "submit", result.errors?.[0]);
       tlog(result.correct ? "correct_answer" : "wrong_answer", {
         problem_id: currentProblem.id,
         tests_passed: result.tests_passed,
@@ -146,8 +255,8 @@ export default function Tutor() {
       if (result.correct) {
         setSolvedIds((prev) => new Set([...prev, currentProblem.id]));
       }
-    } catch (err: any) {
-      setLastResult({ correct: false, tests_passed: 0, tests_total: 0, errors: [err.message], next_problem_id: null });
+    } catch (err) {
+      setLastResult({ correct: false, tests_passed: 0, tests_total: 0, errors: [errorMessage(err)], next_problem_id: null });
     } finally {
       setSubmitting(false);
     }
@@ -156,21 +265,30 @@ export default function Tutor() {
   async function loadNextProblem() {
     if (!sessionId) return;
     try {
-      const p = await getJSON(`/problems/next/${sessionId}`);
+      // Use the choice the server made at submit time so the two never disagree.
+      const nextId = lastResult?.next_problem_id;
+      const p = await getJSON(nextId ? `/problems/${nextId}` : `/problems/next/${sessionId}`);
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
+      setLocalRun(null);
     } catch {}
   }
 
+  // Stable callback: a new function each render would restart the webcam processor.
+  const onWebcamFeatures = useCallback((f: WebcamFeature) => {
+    webcamBuf.current.push(f);
+  }, []);
+
   const onKeystrokeMetrics = useCallback(
-    (metrics: { chars_typed: number; deletes: number; pause_mean_ms: number }) => {
-      tlog("keystroke_batch", metrics);
+    (metrics: KeystrokeSummary) => {
+      tlog("keystroke_batch", { ...metrics, problem_id: problemRef.current?.id });
     },
     [tlog]
   );
 
-  const ready = Boolean(sessionId && telemetry);
+  // Telemetry is optional (consent), so readiness doesn't wait for it.
+  const ready = Boolean(sessionId);
 
   if (!ready) {
     return (
@@ -204,9 +322,19 @@ export default function Tutor() {
             </div>
 
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-              <CodeEditor value={code} onChange={setCode} onKeystrokeMetrics={onKeystrokeMetrics} />
+              <CodeEditor value={code} onChange={handleCodeChange} onKeystrokeMetrics={onKeystrokeMetrics} />
 
               <div className="flex items-center gap-3 mt-4 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleRunTests}
+                  disabled={runningLocal || submitting}
+                  title="Runs the visible tests in your browser. Doesn't count as a submission."
+                  className="px-5 py-2 bg-slate-600 hover:bg-slate-500 disabled:opacity-50 text-white rounded-lg font-medium transition"
+                >
+                  {runningLocal ? "Running..." : "Run tests"}
+                </button>
+
                 <button
                   type="button"
                   onClick={handleSubmit}
@@ -234,6 +362,23 @@ export default function Tutor() {
                   </button>
                 )}
               </div>
+
+              {localRun && (
+                <div className="mt-3 p-3 bg-slate-900/60 border border-slate-700 rounded-lg" aria-live="polite">
+                  <div className="text-xs font-semibold mb-1 text-gray-300">
+                    Local run: {localRun.passed}/{localRun.total} visible tests passed
+                    <span className="ml-2 font-normal text-gray-500">(not submitted)</span>
+                  </div>
+                  {localRun.fatal && <div className="text-xs text-red-300 font-mono">{localRun.fatal}</div>}
+                  {localRun.outcomes.map((o, i) =>
+                    o.pass ? null : (
+                      <div key={i} className="text-xs text-red-300 font-mono">
+                        Test {i + 1}: {o.error ?? `expected ${JSON.stringify(currentProblem?.test_cases[i]?.expected)}, got ${o.got}`}
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
 
               {lastResult && lastResult.errors.length > 0 && (
                 <div className="mt-3 p-3 bg-red-950/50 border border-red-800/50 rounded-lg">
@@ -263,7 +408,8 @@ export default function Tutor() {
                 type="button"
                 onClick={async () => {
                   tlog("effort_rating", { rating_1_7: effort });
-                  await postJSON("/labels/effort", { session_id: sessionId, ts_ms: Date.now(), rating_1_7: effort });
+                  const t = Date.now();
+                  await postJSON("/labels/effort", { session_id: sessionId, ts_ms: t, rating_1_7: effort, sent_at_ms: t });
                 }}
                 className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-sm text-white rounded-lg transition"
               >
@@ -282,19 +428,25 @@ export default function Tutor() {
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
               <HintPanel
                 hints={currentProblem?.hints || []}
-                onHintOpen={(hintId) => tlog("hint_open", { hint_id: hintId })}
+                onHintOpen={(hintId) => tlog("hint_open", { hint_id: hintId, problem_id: currentProblem?.id })}
               />
             </div>
 
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-semibold text-gray-400 uppercase">Webcam</h3>
-                <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+                <label
+                  className={`flex items-center gap-2 text-sm text-gray-300 ${consent.webcam ? "cursor-pointer" : "opacity-50"}`}
+                  title={consent.webcam ? undefined : "Turn on webcam consent under Privacy & data first"}
+                >
                   <input
                     type="checkbox"
-                    checked={consentWebcam}
+                    disabled={!consent.webcam}
+                    checked={consentWebcam && consent.webcam}
                     onChange={(e) => {
                       setConsentWebcam(e.target.checked);
+                      // Withdrawing consent discards anything not yet sent.
+                      if (!e.target.checked) webcamBuf.current = [];
                       tlog("consent_webcam_changed", { enabled: e.target.checked });
                     }}
                     className="accent-blue-500"
@@ -302,7 +454,7 @@ export default function Tutor() {
                   Enable
                 </label>
               </div>
-              <WebcamFeatures enabled={consentWebcam} onFeatures={(f) => webcamBuf.current.push(f)} />
+              <WebcamFeatures enabled={consentWebcam && consent.webcam} onFeatures={onWebcamFeatures} />
             </div>
           </div>
         </main>

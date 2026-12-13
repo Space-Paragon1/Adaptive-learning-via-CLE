@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getJSON } from "../../lib/api";
 import Navbar from "../../components/Navbar";
+import { hasRole, useAuth } from "../../context/AuthContext";
 import AggregateStats from "../../components/dashboard/AggregateStats";
 import SessionsTable from "../../components/dashboard/SessionsTable";
 import LoadTimeline from "../../components/dashboard/LoadTimeline";
@@ -28,6 +29,35 @@ interface ABVariant {
 }
 
 export default function DashboardPage() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <>
+        <Navbar />
+        <main className="max-w-7xl mx-auto px-4 py-8 text-gray-400">Loading...</main>
+      </>
+    );
+  }
+  if (!hasRole(user, "researcher")) {
+    return (
+      <>
+        <Navbar />
+        <main className="max-w-7xl mx-auto px-4 py-8">
+          <h1 className="text-2xl font-bold text-white">Researchers only</h1>
+          <p className="mt-2 text-gray-400">
+            {user
+              ? "The analytics dashboard shows research data and needs the researcher role. Ask an admin to grant it."
+              : "Log in with a researcher account to view the analytics dashboard."}
+          </p>
+        </main>
+      </>
+    );
+  }
+  return <DashboardContent />;
+}
+
+function DashboardContent() {
   const [aggregate, setAggregate] = useState<AggregateData | null>(null);
   const [correlations, setCorrelations] = useState<CorrelationData | null>(null);
   const [abVariants, setAbVariants] = useState<Record<string, ABVariant>>({});

@@ -19,14 +19,17 @@ graph LR
 ## Features
 
 - **Real-time cognitive load estimation** from 14 behavioral + visual signals
-- **Adaptive problem sequencing** — difficulty adjusts based on estimated load (LOW → harder, HIGH → easier)
-- **Privacy-first webcam processing** — Face Mesh runs in-browser, only 6 numeric features transmitted
-- **39 CS problems** across 8 categories (basics, strings, arrays, sorting, recursion, dynamic programming, data structures, OOP)
+- **Adaptive problem sequencing** — difficulty moves one level from the learner's current level based on estimated load (LOW → +1, HIGH → −1, otherwise stay)
+- **Privacy-first webcam pipeline** — MediaPipe Face Landmarker runs in the browser (wasm and model served by the app itself); only numeric features are transmitted, never video or landmarks. Blinks use a per-person calibrated eye-aspect-ratio threshold, gaze combines iris position and head pose, and head motion is angular speed from the facial transformation matrix. Gaze is relative (head facing the camera, irises centred), not calibrated to screen coordinates. Features recorded before this change (roadmap Phase 2) were simulated and should be discarded.
+- **38 CS problems** across 7 categories (basics, strings, arrays, sorting, recursion, dynamic programming, data structures), each with a server-side reference solution that CI grades on every push
 - **ML training pipeline** — GradientBoosting / RandomForest / Ridge with 5-fold CV
 - **Admin retraining endpoint** — `POST /admin/retrain` exports real labeled data and hot-swaps the model
 - **A/B testing framework** — deterministic hash-based variant assignment with chi-squared significance testing
 - **Research dashboard** — load timelines, feature correlations, experiment comparisons
-- **JWT authentication** with persistent solved-problem tracking across sessions
+- **Role-based auth** (student / researcher / admin) with an httpOnly-cookie JWT; sessions belong to their user, and research data needs the researcher role
+- **Sandboxed grading** — learner code runs in an isolated `runner` container (no network, read-only, resource-limited), never in the API; visible tests also run instantly in a browser Web Worker
+- **Server-side timestamps** with per-batch clock-skew correction
+- **Observability** — JSON logs with request IDs, Prometheus `/metrics`, optional Sentry
 - **Rate limiting** on all ingestion endpoints (slowapi)
 - **Error boundaries** on frontend to prevent full-page crashes
 - **Docker deployment** — one-command startup with PostgreSQL
@@ -65,6 +68,12 @@ source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
+# Create / upgrade the database schema (Alembic manages the schema)
+alembic upgrade head
+
+# (After registering in the UI) make yourself an admin, which includes researcher access:
+python -m app.cli set-role you@example.com admin
+
 # Start the API server (use venv Python explicitly on Windows)
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 # API docs at http://localhost:8000/docs
@@ -78,7 +87,7 @@ pip install -r requirements.txt
 #### Frontend (new terminal)
 ```bash
 cd frontend
-npm install --legacy-peer-deps
+npm install
 npm run dev
 # Open http://localhost:3000
 ```
@@ -117,11 +126,11 @@ Once trained, the backend automatically loads the model and uses ML predictions 
 |-------|-----------|
 | Frontend | Next.js 16, TypeScript, Tailwind CSS 3, Recharts |
 | Backend | FastAPI 0.115, SQLAlchemy 2.0, Pydantic 2.x |
-| Auth | JWT (python-jose) + bcrypt |
+| Auth | JWT (PyJWT) in an httpOnly cookie + bcrypt |
 | Rate Limiting | slowapi |
 | Database | SQLite (dev) / PostgreSQL 16 (prod) |
 | ML | scikit-learn, scipy, pandas, numpy, joblib |
-| Webcam | FaceMesh (in-browser), EAR blink detection |
+| Webcam | MediaPipe Face Landmarker (`@mediapipe/tasks-vision`), in-browser |
 | CI/CD | GitHub Actions, Docker Compose, pytest |
 | Migrations | Alembic |
 
@@ -131,28 +140,36 @@ Once trained, the backend automatically loads the model and uses ML predictions 
 |--------|--------|-----------------|
 | Compile errors | Code evaluation | Syntax understanding |
 | Wrong answers | Test runner | Conceptual gaps |
-| Typing pauses | Keystroke timing | Hesitation / thinking |
+| Typing pauses | Keystroke timing (inter-key interval mean, median, p90, long pauses) | Hesitation / thinking |
+| Time to first keystroke | Editor | Reading / planning |
+| Idle time, tab switches | Activity and page visibility | Disengagement / off-task |
+| Runs without changes | Run button | Stuck / trial and error |
 | Delete ratio | Keystroke metrics | Uncertainty / backtracking |
 | Hint requests | UI interaction | Help-seeking behavior |
 | Face presence | Webcam | Attention / engagement |
 | Gaze dispersion | Webcam | Visual search / confusion |
-| Blink rate | Webcam (EAR) | Fatigue / cognitive effort |
-| Head motion | Webcam | Restlessness / frustration |
+| Blink rate | Webcam (EAR, per-person baseline) | Fatigue / cognitive effort |
+| Head motion | Webcam (head-pose angular speed) | Restlessness / frustration |
 
 ## Problem Bank
 
-39 problems across 8 categories and 5 difficulty levels:
+38 problems across 7 categories and 5 difficulty levels:
 
 | Category | Count | Difficulty |
 |----------|-------|-----------|
 | Basics | 6 | 1 |
 | Strings | 6 | 2 |
-| Arrays | 7 | 3 |
+| Arrays | 8 | 3 |
 | Sorting | 2 | 3 |
 | Recursion | 6 | 4 |
 | Dynamic Programming | 2 | 4 |
-| Data Structures | 7 | 5 |
-| Strings (advanced) | 3 | 5 |
+| Data Structures | 6 | 5 |
+| Arrays / Strings (advanced) | 2 | 5 |
+
+Every problem declares the `function_name` the grader calls, and has a reference
+solution in `backend/app/reference_solutions.py` (never sent to clients).
+`tests/test_grader.py` runs each reference solution through the real grader, so a
+problem that can't be solved correctly fails CI.
 
 ## Project Structure
 
@@ -177,7 +194,8 @@ adaptive-load-tutor/
 │       ├── settings.py                # Pydantic settings (env vars)
 │       ├── features.py                # Load aggregation + heuristic scoring
 │       ├── ml_inference.py            # ML model loading + prediction + hot-swap
-│       ├── problems.py                # 39-problem bank
+│       ├── problems.py                # 38-problem bank
+│       ├── reference_solutions.py     # server-side reference solutions
 │       ├── sequencer.py               # Adaptive problem selection + JS eval
 │       ├── ab_testing.py              # A/B experiment engine
 │       └── routers/
@@ -238,14 +256,23 @@ Full interactive docs at **http://localhost:8000/docs**
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
 | POST | `/sessions` | Create/update session |
-| POST | `/events/batch` | Ingest telemetry (120 req/min limit) |
+| POST | `/events/batch` | Ingest telemetry (120 req/min limit); payloads validated per event |
+| GET | `/events/schema` | The versioned telemetry event schema (JSON Schema, public) |
 | POST | `/webcam/batch` | Ingest webcam features (60 req/min limit) |
 | POST | `/labels/effort` | Submit effort rating 1–7 (30 req/min limit) |
 | GET | `/load/{session_id}` | Get cognitive load estimate |
-| GET | `/problems` | List all 39 problems |
+| GET | `/problems` | List all problems |
 | GET | `/problems/{id}` | Problem detail with hints |
 | GET | `/problems/next/{session_id}` | Adaptive next problem |
 | POST | `/problems/submit` | Submit + evaluate solution |
+
+### Consent & privacy
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| GET | `/consent/document` | The current consent document and choices (public) |
+| GET/POST | `/me/consent` | Read or record the participant's consent choices |
+| GET | `/me/data` | Download everything stored about the participant (JSON) |
+| DELETE | `/me/data` | Delete the participant's study data (`?include_account=true` also deletes the account) |
 
 ### Analytics & Research
 | Method | Endpoint | Purpose |
@@ -265,17 +292,43 @@ Full interactive docs at **http://localhost:8000/docs**
 | POST | `/admin/retrain` | Export real data → retrain → hot-swap model |
 | GET | `/admin/retrain/status` | Check model artifact age |
 
+## Roles and Security
+
+| Role | Can |
+|------|-----|
+| `student` | Use the tutor; read and write only their own sessions |
+| `researcher` | Everything a student can, plus `/analytics/*` and `/experiments/*` (the dashboard) |
+| `admin` | Everything, plus `/admin/*` (retraining, granting roles via `PUT /admin/users/{id}/role`) |
+
+Registration always creates a student. Create the first admin with
+`python -m app.cli set-role <email> admin`.
+
+Production (`ENV=production`) refuses to start unless `SECRET_KEY` is a random
+value of 32+ characters and grading uses the sandboxed runner
+(`GRADER_BACKEND=runner` with a `RUNNER_TOKEN`). See `.env.example`.
+
 ## Running Tests
 
 ```bash
-# Backend — 34 tests, all passing
+# Backend (needs Node.js on PATH for the grader tests)
 cd backend
 pip install -r requirements-dev.txt
 pytest -v
 
+# Backend lint and types
+ruff check . && mypy app
+
 # Frontend
 cd frontend
+npm run lint
+npm run typecheck
 npm test
+
+# Sandboxed runner
+cd runner && npm test
+
+# End-to-end (starts the API and a production frontend build)
+cd e2e && npm install && npx playwright install chromium && npm test
 ```
 
 ## Research Design
@@ -288,9 +341,10 @@ This system supports formal A/B studies comparing adaptive vs. static tutoring. 
 
 ## Ethics & Privacy
 
-- **No raw video stored** — all webcam processing happens in-browser
-- **Explicit consent** required for webcam features (opt-in toggle)
-- **Feature-only transmission** — only 6 numeric values per 2-second window
+- **Informed consent first** — a versioned consent screen with separate opt-in choices for taking part, telemetry and webcam; nothing is recorded before it, and narrowing consent applies to past sessions too
+- **Export and deletion** — participants can download or delete their data (and account) from the Privacy & data page
+- **No raw video stored** — face tracking runs in the browser; a self-view shows whenever the camera is on
+- **Feature-only transmission** — a few numeric values per 2-second window; the event schema rejects unknown fields, so code and free text can't slip into telemetry
 - **Anonymized sessions** — random UUIDs, no PII in telemetry
 - **Data minimization** — designed for IRB-compatible research deployment
 
@@ -299,13 +353,12 @@ This system supports formal A/B studies comparing adaptive vs. static tutoring. 
 | Issue | Solution |
 |-------|---------|
 | `OSError: [Errno 22] Invalid argument` on startup | OneDrive placeholder files: run `.venv\Scripts\pip install --force-reinstall anyio websockets` |
-| `no such column: sessions.user_id` | Stale SQLite DB: run `ALTER TABLE sessions ADD COLUMN user_id VARCHAR` or delete `adaptive_load.db` |
+| `no such table` / `no such column` | Run `alembic upgrade head` in `backend/`. A pre-Alembic SQLite DB can be deleted, or marked as current with `alembic stamp head` |
 | Port 3000 already in use | Run `Stop-Process -Id <pid> -Force` or use `npm run dev -- --port 3001` |
-| `Cannot find module 'tailwindcss'` | Run `npm install --legacy-peer-deps` in frontend/ |
+| `Cannot find module 'tailwindcss'` | Run `npm install` in frontend/ |
 | `Failed to fetch` on login | Ensure backend is running on port 8000 |
 | `passlib` / bcrypt errors on Python 3.13 | Already fixed — uses `bcrypt` directly |
-| Turbopack config warning | Already fixed — `turbopack: {}` in next.config.js |
-| `ERESOLVE` peer conflict | Use `npm install --legacy-peer-deps` |
+| Turbopack config warning | Already fixed — `turbopack: {}` in next.config.mjs |
 
 ## Author
 

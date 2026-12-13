@@ -2,6 +2,7 @@ PROBLEM_BANK = [
     # --- Basics (difficulty 1) ---
     {
         "id": "sum_two",
+        "function_name": "sum",
         "title": "Sum of Two Numbers",
         "description": "Write a function `sum(a, b)` that returns the sum of two numbers.",
         "difficulty": 1,
@@ -20,6 +21,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "max_two",
+        "function_name": "maxOfTwo",
         "title": "Maximum of Two",
         "description": "Write a function `maxOfTwo(a, b)` that returns the larger of two numbers.",
         "difficulty": 1,
@@ -38,6 +40,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "absolute_val",
+        "function_name": "absolute",
         "title": "Absolute Value",
         "description": "Write a function `absolute(n)` that returns the absolute value of a number without using Math.abs().",
         "difficulty": 1,
@@ -56,6 +59,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "is_even",
+        "function_name": "isEven",
         "title": "Even or Odd",
         "description": "Write a function `isEven(n)` that returns true if n is even, false otherwise.",
         "difficulty": 1,
@@ -75,6 +79,7 @@ PROBLEM_BANK = [
     # --- Strings (difficulty 2) ---
     {
         "id": "reverse_string",
+        "function_name": "reverseStr",
         "title": "Reverse a String",
         "description": "Write a function `reverseStr(s)` that returns the reversed version of a string.",
         "difficulty": 2,
@@ -93,6 +98,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "is_palindrome",
+        "function_name": "isPalindrome",
         "title": "Palindrome Check",
         "description": "Write a function `isPalindrome(s)` that returns true if the string reads the same forwards and backwards (case-insensitive).",
         "difficulty": 2,
@@ -111,6 +117,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "count_vowels",
+        "function_name": "countVowels",
         "title": "Count Vowels",
         "description": "Write a function `countVowels(s)` that returns the number of vowels (a, e, i, o, u) in a string (case-insensitive).",
         "difficulty": 2,
@@ -130,6 +137,7 @@ PROBLEM_BANK = [
     # --- Arrays (difficulty 3) ---
     {
         "id": "filter_evens",
+        "function_name": "filterEvens",
         "title": "Filter Even Numbers",
         "description": "Write a function `filterEvens(arr)` that returns a new array containing only the even numbers.",
         "difficulty": 3,
@@ -148,6 +156,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "array_sum",
+        "function_name": "arraySum",
         "title": "Sum of Array",
         "description": "Write a function `arraySum(arr)` that returns the sum of all numbers in an array.",
         "difficulty": 3,
@@ -166,6 +175,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "find_max",
+        "function_name": "findMax",
         "title": "Find Maximum in Array",
         "description": "Write a function `findMax(arr)` that returns the largest number in an array. Assume the array is non-empty.",
         "difficulty": 3,
@@ -184,6 +194,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "unique_elements",
+        "function_name": "unique",
         "title": "Remove Duplicates",
         "description": "Write a function `unique(arr)` that returns a new array with duplicates removed, preserving order.",
         "difficulty": 3,
@@ -203,6 +214,7 @@ PROBLEM_BANK = [
     # --- Recursion (difficulty 4) ---
     {
         "id": "factorial",
+        "function_name": "factorial",
         "title": "Factorial",
         "description": "Write a function `factorial(n)` that returns n! using recursion. Assume n >= 0.",
         "difficulty": 4,
@@ -221,6 +233,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "fibonacci",
+        "function_name": "fib",
         "title": "Fibonacci Number",
         "description": "Write a function `fib(n)` that returns the nth Fibonacci number (0-indexed: fib(0)=0, fib(1)=1, fib(2)=1, ...).",
         "difficulty": 4,
@@ -240,6 +253,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "power",
+        "function_name": "power",
         "title": "Power Function",
         "description": "Write a function `power(base, exp)` that computes base^exp using recursion. Assume exp >= 0.",
         "difficulty": 4,
@@ -259,6 +273,8 @@ PROBLEM_BANK = [
     # --- Data Structures (difficulty 5) ---
     {
         "id": "stack_impl",
+        "function_name": "Stack",
+        "grader": "stack",
         "title": "Implement a Stack",
         "description": "Implement a Stack class with push(val), pop(), and peek() methods. pop() and peek() should return undefined on empty stack.",
         "difficulty": 5,
@@ -276,6 +292,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "two_sum",
+        "function_name": "twoSum",
         "title": "Two Sum",
         "description": "Write a function `twoSum(nums, target)` that returns the indices of two numbers that add up to the target. Assume exactly one solution exists.",
         "difficulty": 5,
@@ -293,6 +310,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "flatten_array",
+        "function_name": "flatten",
         "title": "Flatten Nested Array",
         "description": "Write a function `flatten(arr)` that takes a nested array and returns a single flat array. E.g. [1,[2,[3]]] -> [1,2,3].",
         "difficulty": 5,
@@ -312,6 +330,7 @@ PROBLEM_BANK = [
     # --- Basics continued (difficulty 1) ---
     {
         "id": "celsius_to_fahrenheit",
+        "function_name": "celsiusToFahrenheit",
         "title": "Celsius to Fahrenheit",
         "description": "Write a function `celsiusToFahrenheit(c)` that converts Celsius to Fahrenheit. Formula: F = C * 9/5 + 32.",
         "difficulty": 1,
@@ -330,6 +349,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "is_prime",
+        "function_name": "isPrime",
         "title": "Is Prime",
         "description": "Write a function `isPrime(n)` that returns true if n is a prime number, false otherwise. Assume n >= 2.",
         "difficulty": 1,
@@ -350,6 +370,7 @@ PROBLEM_BANK = [
     # --- Strings continued (difficulty 2) ---
     {
         "id": "title_case",
+        "function_name": "titleCase",
         "title": "Title Case",
         "description": "Write a function `titleCase(s)` that capitalizes the first letter of each word in a string.",
         "difficulty": 2,
@@ -368,6 +389,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "count_char",
+        "function_name": "countChar",
         "title": "Count Character Occurrences",
         "description": "Write a function `countChar(s, char)` that returns how many times `char` appears in string `s` (case-sensitive).",
         "difficulty": 2,
@@ -386,6 +408,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "longest_word",
+        "function_name": "longestWord",
         "title": "Longest Word",
         "description": "Write a function `longestWord(sentence)` that returns the longest word in a sentence. If there's a tie, return the first one.",
         "difficulty": 2,
@@ -405,6 +428,7 @@ PROBLEM_BANK = [
     # --- Arrays continued (difficulty 3) ---
     {
         "id": "rotate_array",
+        "function_name": "rotateLeft",
         "title": "Rotate Array Left",
         "description": "Write a function `rotateLeft(arr, k)` that returns a new array rotated left by k positions. E.g. rotateLeft([1,2,3,4,5], 2) => [3,4,5,1,2].",
         "difficulty": 3,
@@ -423,6 +447,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "chunk_array",
+        "function_name": "chunkArray",
         "title": "Chunk Array",
         "description": "Write a function `chunkArray(arr, size)` that splits an array into chunks of the given size. The last chunk may be smaller.",
         "difficulty": 3,
@@ -441,6 +466,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "array_intersection",
+        "function_name": "intersection",
         "title": "Array Intersection",
         "description": "Write a function `intersection(a, b)` that returns a sorted array of elements that appear in both arrays (no duplicates).",
         "difficulty": 3,
@@ -459,6 +485,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "second_largest",
+        "function_name": "secondLargest",
         "title": "Second Largest Number",
         "description": "Write a function `secondLargest(arr)` that returns the second largest unique number in an array. Return null if it doesn't exist.",
         "difficulty": 3,
@@ -478,6 +505,7 @@ PROBLEM_BANK = [
     # --- Sorting (difficulty 3) ---
     {
         "id": "bubble_sort",
+        "function_name": "bubbleSort",
         "title": "Bubble Sort",
         "description": "Write a function `bubbleSort(arr)` that returns the array sorted in ascending order using the bubble sort algorithm.",
         "difficulty": 3,
@@ -496,6 +524,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "merge_sorted",
+        "function_name": "mergeSorted",
         "title": "Merge Sorted Arrays",
         "description": "Write a function `mergeSorted(a, b)` that merges two sorted arrays into one sorted array.",
         "difficulty": 3,
@@ -515,6 +544,7 @@ PROBLEM_BANK = [
     # --- Recursion continued (difficulty 4) ---
     {
         "id": "sum_digits",
+        "function_name": "sumDigits",
         "title": "Sum of Digits",
         "description": "Write a function `sumDigits(n)` that returns the sum of the digits of a non-negative integer using recursion. E.g. sumDigits(123) = 6.",
         "difficulty": 4,
@@ -533,6 +563,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "binary_search",
+        "function_name": "binarySearch",
         "title": "Binary Search",
         "description": "Write a function `binarySearch(arr, target)` that searches a sorted array and returns the index of target, or -1 if not found.",
         "difficulty": 4,
@@ -551,13 +582,14 @@ PROBLEM_BANK = [
     },
     {
         "id": "flatten_depth",
+        "function_name": "flattenDepth",
         "title": "Flatten to Depth",
         "description": "Write a function `flattenDepth(arr, depth)` that flattens a nested array up to the given depth. E.g. flattenDepth([1,[2,[3,[4]]]], 2) => [1,2,3,[4]].",
         "difficulty": 4,
         "category": "recursion",
         "starter_code": "function flattenDepth(arr, depth) {\n  // your code here\n}\n",
         "test_cases": [
-            {"input": [[[1, [2, [3, [4]]]]], 2], "expected": [1, 2, 3, [4]]},
+            {"input": [[1, [2, [3, [4]]]], 2], "expected": [1, 2, 3, [4]]},
             {"input": [[[1, [2]]], 1], "expected": [1, [2]]},
             {"input": [[[1, 2, 3]], 0], "expected": [[1, 2, 3]]},
         ],
@@ -570,6 +602,7 @@ PROBLEM_BANK = [
     # --- Dynamic Programming (difficulty 4) ---
     {
         "id": "climb_stairs",
+        "function_name": "climbStairs",
         "title": "Climb Stairs",
         "description": "Write a function `climbStairs(n)` that returns the number of distinct ways to climb n stairs, taking 1 or 2 steps at a time.",
         "difficulty": 4,
@@ -588,6 +621,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "max_subarray",
+        "function_name": "maxSubarray",
         "title": "Maximum Subarray Sum",
         "description": "Write a function `maxSubarray(arr)` that returns the maximum sum of any contiguous subarray (Kadane's algorithm).",
         "difficulty": 4,
@@ -607,6 +641,7 @@ PROBLEM_BANK = [
     # --- Data Structures continued (difficulty 5) ---
     {
         "id": "is_balanced",
+        "function_name": "isBalanced",
         "title": "Balanced Parentheses",
         "description": "Write a function `isBalanced(s)` that returns true if the string's brackets are balanced. Supports (, ), [, ], {, }.",
         "difficulty": 5,
@@ -626,6 +661,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "longest_common_prefix",
+        "function_name": "longestCommonPrefix",
         "title": "Longest Common Prefix",
         "description": "Write a function `longestCommonPrefix(strs)` that returns the longest common prefix string among an array of strings. Return '' if none.",
         "difficulty": 5,
@@ -644,6 +680,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "group_anagrams",
+        "function_name": "groupAnagrams",
         "title": "Group Anagrams",
         "description": "Write a function `groupAnagrams(strs)` that groups strings that are anagrams of each other. Return an array of groups, each group sorted alphabetically. The groups themselves should be sorted by their first element.",
         "difficulty": 5,
@@ -662,6 +699,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "matrix_diagonal_sum",
+        "function_name": "diagonalSum",
         "title": "Matrix Diagonal Sum",
         "description": "Write a function `diagonalSum(matrix)` that returns the sum of both diagonals of a square matrix, without double-counting the center element.",
         "difficulty": 5,
@@ -680,6 +718,7 @@ PROBLEM_BANK = [
     },
     {
         "id": "word_frequency",
+        "function_name": "wordFrequency",
         "title": "Word Frequency",
         "description": "Write a function `wordFrequency(s)` that returns an object mapping each word to its frequency in the string (case-insensitive, words split by spaces).",
         "difficulty": 5,

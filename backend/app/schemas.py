@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 # --- Auth ---
 
@@ -75,13 +75,19 @@ class EventsBatchIn(BaseModel):
 # --- Webcam ---
 
 class WebcamFeatureIn(BaseModel):
+    """One window of webcam features computed in the browser (frontend/src/lib/faceGeometry.ts)."""
+    model_config = ConfigDict(extra="forbid")
+
     ts_ms: int
-    face_present: float = 0.0
-    gaze_on_screen: float = 0.0
-    gaze_dispersion: float = 0.0
-    blink_rate: float = 0.0
-    head_motion: float = 0.0
-    away_events: int = 0
+    face_present: float = Field(0.0, ge=0, le=1)
+    gaze_on_screen: float = Field(0.0, ge=0, le=1)
+    gaze_dispersion: float = Field(0.0, ge=0, le=100)
+    blink_rate: float = Field(0.0, ge=0, le=200)   # blinks per minute
+    head_motion: float = Field(0.0, ge=0, le=100)  # mean head angular speed, rad/s
+    away_events: int = Field(0, ge=0, le=1000)
+    frames: int | None = Field(None, ge=0, le=100_000)
+    fps: float | None = Field(None, ge=0, le=240)
+    calibrated: bool | None = None
 
 class WebcamBatchIn(BaseModel):
     session_id: str

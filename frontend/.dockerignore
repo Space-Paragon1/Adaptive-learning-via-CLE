@@ -1,0 +1,5 @@
+node_modules
+.next
+coverage
+# Fetched (and hash-checked) during the build
+public/mediapipe

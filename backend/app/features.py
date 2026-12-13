@@ -46,7 +46,9 @@ def compute_features(events: Iterable[Event], webcam: Sequence[WebcamFeature]) -
         face_present = sum(w.face_present for w in webcam) / n
         gaze_on_screen = sum(w.gaze_on_screen for w in webcam) / n
         gaze_dispersion = sum(w.gaze_dispersion for w in webcam) / n
-        blink_rate = sum(w.blink_rate for w in webcam) / n
+        # Windows before blink calibration report 0, which isn't a measurement.
+        blink_rows = [w for w in webcam if w.calibrated is not False]
+        blink_rate = sum(w.blink_rate for w in blink_rows) / len(blink_rows) if blink_rows else 0.0
         head_motion = sum(w.head_motion for w in webcam) / n
         away_events = sum(w.away_events for w in webcam)
     else:

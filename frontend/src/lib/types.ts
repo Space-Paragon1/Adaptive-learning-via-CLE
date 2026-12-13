@@ -6,6 +6,11 @@ export interface WebcamFeature {
   blink_rate: number;
   head_motion: number;
   away_events: number;
+  /** Frames processed in this window, and the frame rate achieved. */
+  frames?: number;
+  fps?: number;
+  /** Whether the blink baseline is calibrated (blink_rate is 0 until it is). */
+  calibrated?: boolean;
 }
 
 export interface Problem {

@@ -16,7 +16,11 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     ...devices["Desktop Chrome"],
-    ...(process.env.PW_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } } : {}),
+    launchOptions: {
+      // A synthetic camera (a test pattern, no face) for the webcam test; unused elsewhere.
+      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+      ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}),
+    },
   },
   webServer: [
     {

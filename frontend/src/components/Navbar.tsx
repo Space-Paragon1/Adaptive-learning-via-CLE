@@ -12,6 +12,11 @@ export default function Navbar() {
         <Link href="/" className="text-lg font-bold text-white hover:text-blue-400 transition">
           Adaptive Load Tutor
         </Link>
+        {isAuthenticated && (
+          <Link href="/privacy" className="text-sm text-gray-400 hover:text-white transition">
+            Privacy &amp; data
+          </Link>
+        )}
         {hasRole(user, "researcher") && (
           <Link href="/dashboard" className="text-sm text-gray-400 hover:text-white transition">
             Dashboard

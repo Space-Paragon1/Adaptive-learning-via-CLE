@@ -150,3 +150,16 @@ def set_user_role(
     user.role = payload.role
     db.commit()
     return {"id": user.id, "email": user.email, "display_name": user.display_name, "role": user.role}
+
+
+@router.delete("/users/{user_id}/data")
+def delete_user_data(user_id: str, include_account: bool = False, db: Session = Depends(get_db)):
+    """Act on a participant's deletion request received by email."""
+    from .. import crud
+
+    if db.get(models.User, user_id) is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    counts = crud.delete_user_data(db, user_id, include_account=include_account)
+    db.commit()
+    logger.info("Deleted data for user %s (include_account=%s): %s", user_id, include_account, counts)
+    return {"deleted": counts, "account_deleted": include_account}

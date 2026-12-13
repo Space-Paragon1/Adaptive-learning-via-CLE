@@ -22,7 +22,10 @@ class User(Base):
     role: Mapped[str] = mapped_column(String, nullable=False, default="student", server_default="student")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
-    sessions = relationship("Session", back_populates="user")
+    sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan")
+    consents = relationship(
+        "ConsentRecord", back_populates="user", cascade="all, delete-orphan", order_by="ConsentRecord.id"
+    )
 
 
 class Session(Base):
@@ -40,7 +43,9 @@ class Session(Base):
     webcam = relationship("WebcamFeature", back_populates="session", cascade="all, delete-orphan")
     labels = relationship("EffortLabel", back_populates="session", cascade="all, delete-orphan")
     submissions = relationship("Submission", back_populates="session", cascade="all, delete-orphan")
-    experiment_assignment = relationship("ExperimentAssignment", back_populates="session", uselist=False)
+    experiment_assignment = relationship(
+        "ExperimentAssignment", back_populates="session", uselist=False, cascade="all, delete-orphan"
+    )
 
 
 class Event(Base):
@@ -139,3 +144,22 @@ class ExperimentAssignment(Base):
     experiment = relationship("Experiment", back_populates="assignments")
 
 Index("ix_assignment_session", ExperimentAssignment.session_id)
+
+
+class ConsentRecord(Base):
+    """One consent decision. Append-only: the latest row for a user is current."""
+
+    __tablename__ = "consent_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+    consent_version: Mapped[str] = mapped_column(String, nullable=False)
+    age_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    participate: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    telemetry: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    webcam: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
+
+    user = relationship("User", back_populates="consents")
+
+Index("ix_consent_user", ConsentRecord.user_id, ConsentRecord.id)

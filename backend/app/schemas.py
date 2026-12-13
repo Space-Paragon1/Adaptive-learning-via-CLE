@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -26,6 +27,23 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"  # noqa: S105
 
+# --- Consent ---
+
+class ConsentIn(BaseModel):
+    consent_version: str
+    age_confirmed: bool
+    participate: bool
+    telemetry: bool = False
+    webcam: bool = False
+
+class ConsentOut(ConsentIn):
+    created_at: datetime
+
+class ConsentStateOut(BaseModel):
+    current_version: str
+    needs_consent: bool
+    consent: ConsentOut | None = None
+
 # --- Sessions ---
 
 class SessionCreate(BaseModel):
@@ -35,6 +53,8 @@ class SessionCreate(BaseModel):
 
 class SessionOut(BaseModel):
     session_id: str
+    consent_telemetry: bool = True
+    consent_webcam: bool = False
 
 # --- Events ---
 

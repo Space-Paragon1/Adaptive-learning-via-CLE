@@ -67,6 +67,20 @@ def get_solved_problem_ids(db: Session, session_id: str) -> set[str]:
     return set(rows)
 
 
+def get_last_solved_difficulty(db: Session, session_id: str) -> int | None:
+    """Difficulty of the most recently solved problem in this session, if any."""
+    from .problems import get_problem
+
+    pid = db.execute(
+        select(models.Submission.problem_id)
+        .where(models.Submission.session_id == session_id, models.Submission.correct == True)  # noqa: E712
+        .order_by(models.Submission.submitted_at.desc(), models.Submission.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    problem = get_problem(pid) if pid else None
+    return problem["difficulty"] if problem else None
+
+
 def get_user_solved_problem_ids(db: Session, user_id: str) -> list[str]:
     """Return all problem IDs correctly solved by a user across all their sessions."""
     rows = db.execute(

@@ -84,14 +84,25 @@ working part-time.
 
 Goal: everything the README claims actually works.
 
-- [ ] **Grader:** add a `function_name` (or `entry`) field to every problem and delete `_infer_func_name`. Add a parametrized test that runs each problem's reference solution through the grader and asserts it passes. This test would have caught bug #2.
-- [ ] **Docker:** install Node in the backend image (temporary, until Phase 1 sandboxing), fix the model artifact path (make it configurable with an `ML_ARTIFACTS_DIR` setting), split ML dependencies, and remove `--reload`.
-- [ ] **Frontend tooling:** replace `next lint` with ESLint 9 flat config plus `eslint-config-next` matching Next 16, add `jest`, `ts-jest`, `jest-environment-jsdom` and a `test` script, and run the tests in CI.
-- [ ] **Alembic:** generate the baseline migration and stop calling `create_all` outside tests.
-- [ ] **Adaptation:** use one load-estimation path (`predict_load`) everywhere, make `submit` and `/next` agree, and fix the LOW-load jump (go to difficulty +1, not the maximum).
-- [ ] **README:** label the webcam as "simulated, real implementation in progress" until Phase 2 ships.
+- [x] **Grader:** add a `function_name` (or `entry`) field to every problem and delete `_infer_func_name`. Add a parametrized test that runs each problem's reference solution through the grader and asserts it passes. This test would have caught bug #2.
+- [x] **Docker:** install Node in the backend image (temporary, until Phase 1 sandboxing), fix the model artifact path (make it configurable with an `ML_ARTIFACTS_DIR` setting), split ML dependencies, and remove `--reload`.
+- [x] **Frontend tooling:** replace `next lint` with ESLint 9 flat config plus `eslint-config-next` matching Next 16, add `jest`, `ts-jest`, `jest-environment-jsdom` and a `test` script, and run the tests in CI.
+- [x] **Alembic:** generate the baseline migration and stop calling `create_all` outside tests.
+- [x] **Adaptation:** use one load-estimation path (`predict_load`) everywhere, make `submit` and `/next` agree, and fix the LOW-load jump (go to difficulty +1, not the maximum).
+- [x] **README:** label the webcam as "simulated, real implementation in progress" until Phase 2 ships.
 
 ⛔ **Gate:** CI green on all three jobs. `docker compose up` lets you solve all 39 problems.
+
+> **Phase 0 status (2026-12-13):** done, pending a green CI run with Docker.
+> - The reference-solution test found a second data bug besides #2: test 1 of `flatten_depth`
+>   had an extra level of nesting, so no correct solution could pass. Fixed.
+> - The bank holds **38** problems, not 39.
+> - The grader now runs all test cases in one Node process (one spawn per submission instead of
+>   one per test) and, where Node supports it, under Node's permission model (no file writes,
+>   no child processes). That is **not** a sandbox: network access is still open, so bug #1
+>   stays open until Phase 1.
+> - Docker can't be built in the session that did this work, so the `docker-build` CI job
+>   (which also grades every reference solution inside the image) is the first real check.
 
 ### Phase 1: Make it safe and deployable (2–3 weeks)
 

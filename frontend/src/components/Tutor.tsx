@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { postJSON, getJSON } from "../lib/api";
-import { Telemetry } from "./Telemetry";
+import { postJSON, getJSON, errorMessage } from "../lib/api";
+import { Telemetry, type TelemetryPayload } from "./Telemetry";
 import WebcamFeatures from "./WebcamFeatures";
 import CodeEditor from "./CodeEditor";
 import LoadGauge from "./LoadGauge";
@@ -10,14 +10,15 @@ import HintPanel from "./HintPanel";
 import ProblemDescription from "./ProblemDescription";
 import ProblemSidebar from "./ProblemSidebar";
 import Navbar from "./Navbar";
-import type { Problem, ProblemListItem, LoadEstimate, SubmissionResult } from "../lib/types";
+import type { Problem, ProblemListItem, LoadEstimate, SubmissionResult, WebcamFeature } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 
 export default function Tutor() {
   const { isAuthenticated } = useAuth();
-  const [sessionId, setSessionId] = useState<string>("");
+  // Tutor only renders client-side after login, so window.crypto is available.
+  const [sessionId] = useState<string>(() => window.crypto.randomUUID());
   const [consentWebcam, setConsentWebcam] = useState(false);
-  const webcamBuf = useRef<any[]>([]);
+  const webcamBuf = useRef<WebcamFeature[]>([]);
   const [load, setLoad] = useState<LoadEstimate | null>(null);
 
   // Problem state
@@ -29,11 +30,6 @@ export default function Tutor() {
   const [lastResult, setLastResult] = useState<SubmissionResult | null>(null);
 
   const [effort, setEffort] = useState(4);
-
-  // Initialize session
-  useEffect(() => {
-    setSessionId(window.crypto.randomUUID());
-  }, []);
 
   // Load persisted solved problems for authenticated users
   useEffect(() => {
@@ -112,7 +108,7 @@ export default function Tutor() {
   }, [sessionId]);
 
   const tlog = useCallback(
-    (name: string, payload: Record<string, any> = {}) => telemetry?.log(name, payload),
+    (name: string, payload: TelemetryPayload = {}) => telemetry?.log(name, payload),
     [telemetry]
   );
 
@@ -146,8 +142,8 @@ export default function Tutor() {
       if (result.correct) {
         setSolvedIds((prev) => new Set([...prev, currentProblem.id]));
       }
-    } catch (err: any) {
-      setLastResult({ correct: false, tests_passed: 0, tests_total: 0, errors: [err.message], next_problem_id: null });
+    } catch (err) {
+      setLastResult({ correct: false, tests_passed: 0, tests_total: 0, errors: [errorMessage(err)], next_problem_id: null });
     } finally {
       setSubmitting(false);
     }
@@ -156,12 +152,19 @@ export default function Tutor() {
   async function loadNextProblem() {
     if (!sessionId) return;
     try {
-      const p = await getJSON(`/problems/next/${sessionId}`);
+      // Use the choice the server made at submit time so the two never disagree.
+      const nextId = lastResult?.next_problem_id;
+      const p = await getJSON(nextId ? `/problems/${nextId}` : `/problems/next/${sessionId}`);
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
     } catch {}
   }
+
+  // Stable callback: a new function each render would restart the webcam processor.
+  const onWebcamFeatures = useCallback((f: WebcamFeature) => {
+    webcamBuf.current.push(f);
+  }, []);
 
   const onKeystrokeMetrics = useCallback(
     (metrics: { chars_typed: number; deletes: number; pause_mean_ms: number }) => {
@@ -302,7 +305,7 @@ export default function Tutor() {
                   Enable
                 </label>
               </div>
-              <WebcamFeatures enabled={consentWebcam} onFeatures={(f) => webcamBuf.current.push(f)} />
+              <WebcamFeatures enabled={consentWebcam} onFeatures={onWebcamFeatures} />
             </div>
           </div>
         </main>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FaceMeshProcessor } from "../lib/faceMeshProcessor";
+import { errorMessage } from "../lib/api";
 import type { WebcamFeature } from "../lib/types";
 
 export default function WebcamFeatures({
@@ -11,7 +12,8 @@ export default function WebcamFeatures({
   enabled: boolean;
   onFeatures: (f: WebcamFeature) => void;
 }) {
-  const [status, setStatus] = useState<"off" | "starting" | "on" | "blocked">("off");
+  const [rawStatus, setStatus] = useState<"off" | "starting" | "on" | "blocked">("off");
+  const status = enabled ? rawStatus : "off";
   const videoRef = useRef<HTMLVideoElement>(null);
   const processorRef = useRef<FaceMeshProcessor | null>(null);
 
@@ -21,7 +23,6 @@ export default function WebcamFeatures({
         processorRef.current.stop();
         processorRef.current = null;
       }
-      setStatus("off");
       return;
     }
 
@@ -40,10 +41,10 @@ export default function WebcamFeatures({
         }
         processorRef.current = processor;
         setStatus("on");
-      } catch (err: any) {
+      } catch (err) {
         if (!cancelled) {
           setStatus("blocked");
-          console.warn("Webcam access denied:", err.message);
+          console.warn("Webcam access denied:", errorMessage(err));
         }
       }
     }

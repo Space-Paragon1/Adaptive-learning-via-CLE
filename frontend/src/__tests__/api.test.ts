@@ -2,7 +2,7 @@ import { postJSON, getJSON, API_BASE } from '../lib/api';
 
 // Mock global fetch
 const mockFetch = jest.fn();
-(global as any).fetch = mockFetch;
+(globalThis as unknown as { fetch: jest.Mock }).fetch = mockFetch;
 
 // Mock localStorage
 const mockLocalStorage: Record<string, string> = {};

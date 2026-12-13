@@ -11,7 +11,7 @@ import {
   ReferenceArea,
   ResponsiveContainer,
 } from "recharts";
-import { getJSON } from "../../lib/api";
+import { getJSON, errorMessage } from "../../lib/api";
 
 interface TimelinePoint {
   ts_ms: number;
@@ -26,23 +26,31 @@ interface LoadTimelineProps {
 }
 
 export default function LoadTimeline({ sessionId }: LoadTimelineProps) {
-  const [points, setPoints] = useState<TimelinePoint[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Results are keyed by session so "loading" is derived, not set inside the effect.
+  const [result, setResult] = useState<{
+    sessionId: string;
+    points: TimelinePoint[];
+    error: string | null;
+  } | null>(null);
 
   useEffect(() => {
-    setLoading(true);
-    setError(null);
+    let cancelled = false;
     getJSON(`/analytics/sessions/${sessionId}/timeline`)
       .then((data: { session_id: string; points: TimelinePoint[] }) => {
-        setPoints(data.points);
-        setLoading(false);
+        if (!cancelled) setResult({ sessionId, points: data.points, error: null });
       })
       .catch((err) => {
-        setError(err.message);
-        setLoading(false);
+        if (!cancelled) setResult({ sessionId, points: [], error: errorMessage(err) });
       });
+    return () => {
+      cancelled = true;
+    };
   }, [sessionId]);
+
+  const current = result?.sessionId === sessionId ? result : null;
+  const loading = current === null;
+  const points = current?.points ?? [];
+  const error = current?.error ?? null;
 
   if (loading) {
     return (
@@ -97,8 +105,8 @@ export default function LoadTimeline({ sessionId }: LoadTimelineProps) {
             borderRadius: "0.5rem",
             color: "#e2e8f0",
           }}
-          formatter={(value: number) => [value.toFixed(3), "Load Score"]}
-          labelFormatter={(label: number) => `${label.toFixed(1)}s`}
+          formatter={(value) => [Number(value ?? 0).toFixed(3), "Load Score"]}
+          labelFormatter={(label) => `${Number(label).toFixed(1)}s`}
         />
         <Line
           type="monotone"

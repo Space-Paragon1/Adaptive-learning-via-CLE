@@ -1,3 +1,8 @@
+/** Message from an unknown thrown value. */
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
 function authHeaders(): Record<string, string> {
@@ -9,7 +14,7 @@ function authHeaders(): Record<string, string> {
   return headers;
 }
 
-export async function postJSON(path: string, body: any) {
+export async function postJSON(path: string, body: unknown) {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: authHeaders(),

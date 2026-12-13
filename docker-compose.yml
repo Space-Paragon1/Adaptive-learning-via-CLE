@@ -16,7 +16,9 @@ services:
       retries: 5
 
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
     depends_on:
@@ -26,9 +28,15 @@ services:
       DATABASE_URL: postgresql+psycopg://alt_user:alt_pass@db:5432/adaptive_load
       SECRET_KEY: dev-secret-change-me
       ALLOWED_ORIGINS: "http://localhost:3000"
+    # Dev only: live-reload the API when backend/app changes. The image's
+    # default command runs without --reload.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     volumes:
       - ./backend/app:/code/app
-      - ./ml/artifacts:/code/ml_artifacts
+      # Trained model artifacts survive container rebuilds. POST /admin/retrain
+      # writes here; to use a model trained on the host, copy it in with
+      # `docker compose cp ml/artifacts/. backend:/code/ml/artifacts/`.
+      - ml_artifacts:/code/ml/artifacts
 
   frontend:
     build: ./frontend
@@ -41,3 +49,4 @@ services:
 
 volumes:
   pgdata:
+  ml_artifacts:

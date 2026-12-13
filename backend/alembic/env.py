@@ -11,7 +11,8 @@ from app.settings import settings
 from app import models  # noqa: F401 — ensure all models are imported
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Callers (e.g. tests) can pass a URL via config.attributes; otherwise use app settings.
+config.set_main_option("sqlalchemy.url", config.attributes.get("db_url") or settings.DATABASE_URL)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { postJSON, getJSON, errorMessage } from "../lib/api";
 import { runTestsInWorker, type RunResult } from "../lib/browserRunner";
-import { Telemetry, type TelemetryPayload } from "./Telemetry";
+import { Telemetry } from "./Telemetry";
+import { EVENT_SCHEMA_VERSION, type EventName, type EventPayloads, type KeystrokeSummary } from "../lib/eventSchema";
+import { ActivityTracker, errorTypeOf } from "../lib/telemetrySignals";
 import WebcamFeatures from "./WebcamFeatures";
 import CodeEditor from "./CodeEditor";
 import LoadGauge from "./LoadGauge";
@@ -71,7 +73,12 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
     if (!telemetry || !sessionReady) return;
     telemetry.start(async (batch) => {
       // sent_at_ms lets the server correct this device's clock skew.
-      await postJSON("/events/batch", { session_id: sessionId, events: batch, sent_at_ms: Date.now() });
+      await postJSON("/events/batch", {
+        session_id: sessionId,
+        schema_version: EVENT_SCHEMA_VERSION,
+        events: batch,
+        sent_at_ms: Date.now(),
+      });
     });
     telemetry.log("session_start", { consent_webcam: consentWebcam });
     return () => telemetry.stop();
@@ -123,9 +130,55 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
   }, [sessionId, sessionReady]);
 
   const tlog = useCallback(
-    (name: string, payload: TelemetryPayload = {}) => telemetry?.log(name, payload),
+    <N extends EventName>(name: N, payload: EventPayloads[N]) => telemetry?.log(name, payload),
     [telemetry]
   );
+
+  // Per-problem telemetry state: when it was shown, whether the first
+  // keystroke was logged, and the code at the last run.
+  const problemRef = useRef<{ id: string; shownAt: number; typed: boolean; lastRunCode: string | null } | null>(null);
+  useEffect(() => {
+    if (!currentProblem) return;
+    problemRef.current = { id: currentProblem.id, shownAt: Date.now(), typed: false, lastRunCode: null };
+    tlog("problem_start", { problem_id: currentProblem.id, difficulty: currentProblem.difficulty });
+  }, [currentProblem, tlog]);
+
+  function handleCodeChange(next: string) {
+    setCode(next);
+    const p = problemRef.current;
+    if (p && !p.typed) {
+      p.typed = true;
+      tlog("first_keystroke", { problem_id: p.id, latency_ms: Date.now() - p.shownAt });
+    }
+  }
+
+  /** Whether the code changed since the last run of this problem (undefined on the first run). */
+  function noteRun(current: string): boolean | undefined {
+    const p = problemRef.current;
+    if (!p) return undefined;
+    const changed = p.lastRunCode === null ? undefined : p.lastRunCode !== current;
+    p.lastRunCode = current;
+    return changed;
+  }
+
+  // Idle time and tab switches.
+  useEffect(() => {
+    if (!telemetry) return;
+    const tracker = new ActivityTracker(Date.now(), {
+      idle: (duration_ms) => telemetry.log("idle", { duration_ms }),
+      visibility: (state, hidden_ms) => telemetry.log("visibility_change", { state, hidden_ms }),
+    });
+    const onActivity = () => tracker.activity(Date.now());
+    const onVisibility = () =>
+      document.visibilityState === "hidden" ? tracker.hidden(Date.now()) : tracker.visible(Date.now());
+    const activityEvents = ["keydown", "pointerdown", "pointermove", "wheel", "scroll"] as const;
+    for (const e of activityEvents) window.addEventListener(e, onActivity, { passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      for (const e of activityEvents) window.removeEventListener(e, onActivity);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [telemetry]);
 
   async function selectProblem(id: string) {
     try {
@@ -139,16 +192,27 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
 
   // compile_error / runtime_error are load-model features; emit them from
   // both local runs and graded submissions.
-  function logErrorKind(kind: string | null | undefined, problemId: string, mode: "local" | "submit") {
-    if (kind === "compile") tlog("compile_error", { problem_id: problemId, mode });
-    else if (kind === "runtime") tlog("runtime_error", { problem_id: problemId, mode });
+  function logErrorKind(
+    kind: string | null | undefined,
+    problemId: string,
+    mode: "local" | "submit",
+    message?: string,
+  ) {
+    const error_type = errorTypeOf(message);
+    if (kind === "compile") tlog("compile_error", { problem_id: problemId, mode, error_type });
+    else if (kind === "runtime") tlog("runtime_error", { problem_id: problemId, mode, error_type });
     else if (kind === "timeout") tlog("runtime_error", { problem_id: problemId, mode, timeout: true });
   }
 
   async function handleRunTests() {
     if (!currentProblem) return;
     setRunningLocal(true);
-    tlog("run_code", { code_len: code.length, problem_id: currentProblem.id, mode: "local" });
+    tlog("run_code", {
+      code_len: code.length,
+      problem_id: currentProblem.id,
+      mode: "local",
+      changed_since_last_run: noteRun(code),
+    });
     const r = await runTestsInWorker({
       code,
       entry: currentProblem.function_name,
@@ -157,7 +221,7 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
     });
     setLocalRun(r);
     setRunningLocal(false);
-    logErrorKind(r.errorKind, currentProblem.id, "local");
+    logErrorKind(r.errorKind, currentProblem.id, "local", r.fatal ?? r.outcomes.find((o) => o.error)?.error);
     if (r.errorKind === "wrong") {
       tlog("test_fail", { problem_id: currentProblem.id, passed: r.passed, total: r.total });
     }
@@ -167,7 +231,12 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
     if (!currentProblem || !sessionId) return;
     setSubmitting(true);
     setLocalRun(null);
-    tlog("run_code", { code_len: code.length, problem_id: currentProblem.id, mode: "submit" });
+    tlog("run_code", {
+      code_len: code.length,
+      problem_id: currentProblem.id,
+      mode: "submit",
+      changed_since_last_run: noteRun(code),
+    });
 
     try {
       const result: SubmissionResult = await postJSON("/problems/submit", {
@@ -176,7 +245,7 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
         code,
       });
       setLastResult(result);
-      logErrorKind(result.error_kind, currentProblem.id, "submit");
+      logErrorKind(result.error_kind, currentProblem.id, "submit", result.errors?.[0]);
       tlog(result.correct ? "correct_answer" : "wrong_answer", {
         problem_id: currentProblem.id,
         tests_passed: result.tests_passed,
@@ -212,13 +281,14 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
   }, []);
 
   const onKeystrokeMetrics = useCallback(
-    (metrics: { chars_typed: number; deletes: number; pause_mean_ms: number }) => {
-      tlog("keystroke_batch", metrics);
+    (metrics: KeystrokeSummary) => {
+      tlog("keystroke_batch", { ...metrics, problem_id: problemRef.current?.id });
     },
     [tlog]
   );
 
-  const ready = Boolean(sessionId && telemetry);
+  // Telemetry is optional (consent), so readiness doesn't wait for it.
+  const ready = Boolean(sessionId);
 
   if (!ready) {
     return (
@@ -252,7 +322,7 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
             </div>
 
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-              <CodeEditor value={code} onChange={setCode} onKeystrokeMetrics={onKeystrokeMetrics} />
+              <CodeEditor value={code} onChange={handleCodeChange} onKeystrokeMetrics={onKeystrokeMetrics} />
 
               <div className="flex items-center gap-3 mt-4 flex-wrap">
                 <button
@@ -358,7 +428,7 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
               <HintPanel
                 hints={currentProblem?.hints || []}
-                onHintOpen={(hintId) => tlog("hint_open", { hint_id: hintId })}
+                onHintOpen={(hintId) => tlog("hint_open", { hint_id: hintId, problem_id: currentProblem?.id })}
               />
             </div>
 

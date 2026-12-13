@@ -65,6 +65,9 @@ class EventIn(BaseModel):
 
 class EventsBatchIn(BaseModel):
     session_id: str
+    # Event schema the client follows (app/event_schema.py). Clients from before
+    # versioning sent none: they follow version 1.
+    schema_version: int = 1
     events: list[EventIn] = Field(max_length=500)
     # Client clock when the batch was sent; lets the server correct clock skew.
     sent_at_ms: int | None = None

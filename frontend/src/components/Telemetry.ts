@@ -1,5 +1,6 @@
-export type TelemetryPayload = Record<string, unknown>;
-export type TelemetryEvent = { ts_ms: number; name: string; payload?: TelemetryPayload };
+import type { EventName, EventPayloads } from "../lib/eventSchema";
+
+export type TelemetryEvent = { ts_ms: number; name: EventName; payload: EventPayloads[EventName] };
 
 export class Telemetry {
   sessionId: string;
@@ -29,7 +30,7 @@ export class Telemetry {
     if (this.timer) clearInterval(this.timer);
   }
 
-  log(name: string, payload: TelemetryPayload = {}) {
+  log<N extends EventName>(name: N, payload: EventPayloads[N]) {
     this.buffer.push({ ts_ms: Date.now(), name, payload });
   }
 }

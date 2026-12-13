@@ -13,18 +13,33 @@ def compute_features(events: Iterable[Event], webcam: Sequence[WebcamFeature]) -
     """Feature vector for the events and webcam rows of one window."""
     names = []
     pauses = []
+    iki_medians = []
     deletes = 0
     typed = 0
+    long_pauses = 0
+    idle_ms = 0.0
+    tab_hidden_ms = 0.0
+    runs_unchanged = 0
     for e in events:
         names.append(e.name)
+        p = e.payload or {}
         if e.name == "keystroke_batch":
-            p = e.payload or {}
             pauses.append(float(p.get("pause_mean_ms", 0)))
+            if p.get("iki_count"):
+                iki_medians.append(float(p.get("iki_median_ms", 0)))
             deletes += int(p.get("deletes", 0))
             typed += int(p.get("chars_typed", 0))
+            long_pauses += int(p.get("long_pauses", 0))
+        elif e.name == "idle":
+            idle_ms += float(p.get("duration_ms", 0))
+        elif e.name == "visibility_change" and p.get("state") == "visible":
+            tab_hidden_ms += float(p.get("hidden_ms", 0))
+        elif e.name == "run_code" and p.get("changed_since_last_run") is False:
+            runs_unchanged += 1
 
     pause_mean = sum(pauses) / len(pauses) if pauses else 0.0
     delete_ratio = (deletes / max(typed, 1)) if typed else 0.0
+    iki_median = sum(iki_medians) / len(iki_medians) if iki_medians else 0.0
 
     if webcam:
         n = len(webcam)
@@ -53,6 +68,15 @@ def compute_features(events: Iterable[Event], webcam: Sequence[WebcamFeature]) -
         "blink_rate": blink_rate,
         "head_motion": head_motion,
         "away_events": away_events,
+        # Event schema v2 signals (zero for v1 data).
+        "iki_median_ms": iki_median,
+        "long_pauses": long_pauses,
+        "idle_ms": idle_ms,
+        "tab_switches": sum(
+            1 for e in events if e.name == "visibility_change" and (e.payload or {}).get("state") == "hidden"
+        ),
+        "tab_hidden_ms": tab_hidden_ms,
+        "runs_without_change": runs_unchanged,
     }
 
 

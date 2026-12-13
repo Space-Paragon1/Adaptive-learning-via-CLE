@@ -4,6 +4,7 @@ from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 
 from . import models
+from .event_schema import EventRejected, validate_event
 from .timestamps import ClockCorrection
 
 
@@ -24,19 +25,32 @@ def upsert_session(
     return s
 
 
-def add_events(db: Session, session_id: str, events: list[dict], clock: ClockCorrection) -> int:
-    """Store events in server time. Returns how many were kept."""
+def add_events(
+    db: Session, session_id: str, events: list[dict], clock: ClockCorrection, schema_version: int = 1,
+) -> tuple[int, list[dict]]:
+    """Validate and store events in server time.
+
+    Returns (kept, rejected), where rejected lists ``{"index", "reason"}`` for
+    each event dropped by the schema or the timestamp checks.
+    """
     kept = 0
-    for e in events:
+    rejected: list[dict] = []
+    for i, e in enumerate(events):
+        try:
+            payload = validate_event(e["name"], e.get("payload") or {}, schema_version)
+        except EventRejected as err:
+            rejected.append({"index": i, "reason": str(err)})
+            continue
         ts = clock.correct(e["ts_ms"])
         if ts is None:
+            rejected.append({"index": i, "reason": "timestamp out of range"})
             continue
         db.add(models.Event(
             session_id=session_id, ts_ms=ts, client_ts_ms=e["ts_ms"], received_at_ms=clock.received_at_ms,
-            name=e["name"], payload=e.get("payload", {}),
+            name=e["name"], payload=payload, schema_version=schema_version,
         ))
         kept += 1
-    return kept
+    return kept, rejected
 
 
 def add_webcam_features(db: Session, session_id: str, feats: list[dict], clock: ClockCorrection) -> int:

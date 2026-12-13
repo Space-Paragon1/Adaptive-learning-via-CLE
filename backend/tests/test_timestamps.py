@@ -2,6 +2,7 @@
 
 from app import models
 from app.timestamps import MAX_AGE_MS, ClockCorrection
+from tests.events import ev
 
 HOUR = 3_600_000
 
@@ -37,14 +38,14 @@ def test_skewed_client_events_are_stored_in_server_time(client, test_db, clock):
     resp = client.post("/events/batch", json={
         "session_id": sid,
         "sent_at_ms": client_now,
-        "events": [{"ts_ms": client_now - 3_000, "name": "run_code"}],
+        "events": [ev("run_code", client_now - 3_000)],
     })
     assert resp.status_code == 200
     assert resp.json()["clock_offset_ms"] == -skew
-    ev = test_db.query(models.Event).filter_by(session_id=sid).one()
-    assert ev.ts_ms == clock.ms - 3_000
-    assert ev.client_ts_ms == client_now - 3_000
-    assert ev.received_at_ms == clock.ms
+    row = test_db.query(models.Event).filter_by(session_id=sid).one()
+    assert row.ts_ms == clock.ms - 3_000
+    assert row.client_ts_ms == client_now - 3_000
+    assert row.received_at_ms == clock.ms
 
 
 def test_skewed_events_still_land_in_the_load_window(client, clock):
@@ -54,7 +55,7 @@ def test_skewed_events_still_land_in_the_load_window(client, clock):
     client.post("/events/batch", json={
         "session_id": sid,
         "sent_at_ms": client_now,
-        "events": [{"ts_ms": client_now - 1_000, "name": "compile_error"} for _ in range(4)],
+        "events": [ev("compile_error", client_now - 1_000) for _ in range(4)],
     })
     # No end_ts_ms: the window ends at server "now" and still sees the events.
     data = client.get(f"/load/{sid}").json()
@@ -86,9 +87,10 @@ def test_old_events_dropped_and_counted(client, clock):
     r = client.post("/events/batch", json={
         "session_id": sid,
         "sent_at_ms": clock.ms,
-        "events": [{"ts_ms": 1, "name": "x"}, {"ts_ms": clock.ms - 100, "name": "y"}],
+        "events": [ev("run_code", 1), ev("run_code", clock.ms - 100)],
     })
     assert r.json()["ingested"] == 1 and r.json()["dropped"] == 1
+    assert r.json()["rejected"] == [{"index": 0, "reason": "timestamp out of range"}]
 
 
 def test_batch_size_is_capped(client):

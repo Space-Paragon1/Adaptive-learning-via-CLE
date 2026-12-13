@@ -1,3 +1,6 @@
+from tests.events import ev
+
+
 def test_batch_ingestion_returns_correct_count(client, sample_session_id):
     # Create session first
     client.post("/sessions", json={
@@ -7,9 +10,9 @@ def test_batch_ingestion_returns_correct_count(client, sample_session_id):
     })
 
     events = [
-        {"ts_ms": 1000, "name": "compile_error", "payload": {}},
-        {"ts_ms": 2000, "name": "run_code", "payload": {}},
-        {"ts_ms": 3000, "name": "correct_answer", "payload": {}},
+        ev("compile_error", 1000),
+        ev("run_code", 2000),
+        ev("correct_answer", 3000),
     ]
     resp = client.post("/events/batch", json={
         "session_id": sample_session_id,

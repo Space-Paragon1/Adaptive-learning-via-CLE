@@ -7,6 +7,7 @@ GET  /admin/users            list users and roles
 PUT  /admin/users/{id}/role  grant or revoke researcher/admin
 """
 
+import logging
 import os
 import subprocess
 import sys
@@ -15,11 +16,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import models, schemas
 from ..auth import ROLES, require_admin
 from ..db import get_db
-from ..settings import settings
-from .. import models, schemas
 from ..features import aggregate_window
+from ..settings import settings
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -49,6 +52,7 @@ def _export_training_data(db: Session) -> int:
             row["effort_label"] = lbl.rating_1_7
             rows.append(row)
         except Exception:
+            logger.exception("Skipping label %s: could not build its feature window", lbl.id)
             continue
 
     if not rows:
@@ -119,7 +123,7 @@ def retrain_status():
         return {"model_exists": False, "last_trained": None}
     import datetime
     mtime = MODEL_PATH.stat().st_mtime
-    last_trained = datetime.datetime.fromtimestamp(mtime, tz=datetime.timezone.utc).isoformat()
+    last_trained = datetime.datetime.fromtimestamp(mtime, tz=datetime.UTC).isoformat()
     return {"model_exists": True, "last_trained": last_trained}
 
 

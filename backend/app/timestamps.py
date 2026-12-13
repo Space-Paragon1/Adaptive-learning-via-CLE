@@ -35,7 +35,7 @@ class ClockCorrection:
     offset_ms: int
 
     @classmethod
-    def for_batch(cls, sent_at_ms: int | None, received_at_ms: int | None = None) -> "ClockCorrection":
+    def for_batch(cls, sent_at_ms: int | None, received_at_ms: int | None = None) -> ClockCorrection:
         received = now_ms() if received_at_ms is None else received_at_ms
         # Without sent_at_ms we can't estimate skew: trust the client clock but
         # still clamp, so no event lands in the future.

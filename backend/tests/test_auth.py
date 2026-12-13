@@ -1,4 +1,3 @@
-import pytest
 
 
 _test_user = {

@@ -1,12 +1,14 @@
-from sqlalchemy import BigInteger, String, Integer, Float, Boolean, DateTime, ForeignKey, JSON, Index, Text
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from datetime import datetime, timezone
+
+from .db import Base
 
 
 def _utcnow():
-    return datetime.now(timezone.utc)
-from uuid import uuid4
-from .db import Base
+    return datetime.now(UTC)
 
 
 class User(Base):

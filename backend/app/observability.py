@@ -133,8 +133,9 @@ def install(app: FastAPI) -> None:
             if route != "/metrics":
                 HTTP_REQUESTS.labels(request.method, route, str(status)).inc()
                 HTTP_LATENCY.labels(request.method, route).observe(elapsed)
+                ms = round(elapsed * 1000, 1)
                 access_logger.info(
-                    "request",
+                    "%s %s -> %s (%.1f ms)", request.method, route, status, ms,
                     extra={"method": request.method, "route": route, "status": status,
                            "duration_ms": round(elapsed * 1000, 1)},
                 )
@@ -142,7 +143,7 @@ def install(app: FastAPI) -> None:
 
     @app.get("/metrics", include_in_schema=False)
     def metrics(request: Request) -> Response:
-        if settings.METRICS_TOKEN:
-            if request.headers.get("authorization") != f"Bearer {settings.METRICS_TOKEN}":
-                raise HTTPException(status_code=401, detail="Bad metrics token")
+        expected = f"Bearer {settings.METRICS_TOKEN}"
+        if settings.METRICS_TOKEN and request.headers.get("authorization") != expected:
+            raise HTTPException(status_code=401, detail="Bad metrics token")
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

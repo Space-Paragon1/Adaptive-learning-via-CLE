@@ -1,14 +1,16 @@
-from logging.config import fileConfig
-from sqlalchemy import engine_from_config, pool
-from alembic import context
-import sys
 import os
+import sys
+from logging.config import fileConfig
+
+from sqlalchemy import engine_from_config, pool
+
+from alembic import context
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from app import models  # noqa: F401 — ensure all models are imported
 from app.db import Base
 from app.settings import settings
-from app import models  # noqa: F401 — ensure all models are imported
 
 config = context.config
 # Callers (e.g. tests) can pass a URL via config.attributes; otherwise use app settings.

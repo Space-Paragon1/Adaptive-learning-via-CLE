@@ -46,14 +46,15 @@ def execute_js(code: str, timeout: float = 5.0) -> ExecResult:
 # --- remote runner -----------------------------------------------------------
 
 def _execute_remote(code: str, timeout: float) -> ExecResult:
-    req = urllib.request.Request(
+    req = urllib.request.Request(  # noqa: S310
         settings.RUNNER_URL.rstrip("/") + "/run",
         data=json.dumps({"code": code, "timeout_ms": int(timeout * 1000)}).encode(),
         headers={"Content-Type": "application/json", "X-Runner-Token": settings.RUNNER_TOKEN},
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout + 10) as resp:
+        # RUNNER_URL is operator config, validated as http(s) in settings.
+        with urllib.request.urlopen(req, timeout=timeout + 10) as resp:  # noqa: S310
             body = json.loads(resp.read())
     except urllib.error.HTTPError as e:
         msg = "Grader is busy, please try again" if e.code == 503 else f"Grader error (HTTP {e.code})"

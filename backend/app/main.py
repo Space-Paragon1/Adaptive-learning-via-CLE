@@ -22,7 +22,10 @@ limiter = Limiter(key_func=get_remote_address)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    # The schema is managed by Alembic (`alembic upgrade head`). create_all is
+    # only an opt-in shortcut for throwaway local databases.
+    if settings.AUTO_CREATE_TABLES:
+        Base.metadata.create_all(bind=engine)
     yield
 
 

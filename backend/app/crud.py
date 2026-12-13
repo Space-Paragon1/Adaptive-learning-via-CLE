@@ -1,10 +1,13 @@
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func
+
 from . import models
 from .timestamps import ClockCorrection
 
 
-def upsert_session(db: Session, session_id: str, consent_telemetry: bool, consent_webcam: bool, user_id: str | None = None):
+def upsert_session(
+    db: Session, session_id: str, consent_telemetry: bool, consent_webcam: bool, user_id: str | None = None
+):
     s = db.get(models.Session, session_id)
     if s:
         s.consent_telemetry = consent_telemetry
@@ -12,7 +15,9 @@ def upsert_session(db: Session, session_id: str, consent_telemetry: bool, consen
         if user_id:
             s.user_id = user_id
         return s
-    s = models.Session(id=session_id, consent_telemetry=consent_telemetry, consent_webcam=consent_webcam, user_id=user_id)
+    s = models.Session(
+        id=session_id, consent_telemetry=consent_telemetry, consent_webcam=consent_webcam, user_id=user_id
+    )
     db.add(s)
     return s
 
@@ -70,7 +75,15 @@ def get_user_by_email(db: Session, email: str) -> models.User | None:
 
 # --- Submissions ---
 
-def add_submission(db: Session, session_id: str, problem_id: str, code: str, correct: bool, tests_passed: int, tests_total: int) -> models.Submission:
+def add_submission(
+    db: Session,
+    session_id: str,
+    problem_id: str,
+    code: str,
+    correct: bool,
+    tests_passed: int,
+    tests_total: int,
+) -> models.Submission:
     sub = models.Submission(
         session_id=session_id, problem_id=problem_id, code=code,
         correct=correct, tests_passed=tests_passed, tests_total=tests_total,
@@ -80,7 +93,7 @@ def add_submission(db: Session, session_id: str, problem_id: str, code: str, cor
 
 
 def get_session_submissions(db: Session, session_id: str) -> list[models.Submission]:
-    return db.execute(select(models.Submission).where(models.Submission.session_id == session_id)).scalars().all()
+    return list(db.execute(select(models.Submission).where(models.Submission.session_id == session_id)).scalars())
 
 
 def get_solved_problem_ids(db: Session, session_id: str) -> set[str]:
@@ -149,42 +162,76 @@ def get_session_variant(db: Session, session_id: str) -> str | None:
 # --- Analytics ---
 
 def get_all_sessions_summary(db: Session, limit: int = 100, offset: int = 0) -> list[dict]:
-    sessions = db.execute(
-        select(models.Session).order_by(models.Session.created_at.desc()).limit(limit).offset(offset)
-    ).scalars().all()
+    """One row per session with counts; a single query regardless of page size."""
+    ev = (
+        select(models.Event.session_id, func.count().label("n"))
+        .group_by(models.Event.session_id)
+        .subquery()
+    )
+    sub = (
+        select(
+            models.Submission.session_id,
+            func.count().label("n"),
+            func.sum(case((models.Submission.correct.is_(True), 1), else_=0)).label("solved"),
+        )
+        .group_by(models.Submission.session_id)
+        .subquery()
+    )
+    lbl = (
+        select(models.EffortLabel.session_id, func.avg(models.EffortLabel.rating_1_7).label("mean"))
+        .group_by(models.EffortLabel.session_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(models.Session, models.User.email, ev.c.n, sub.c.n, sub.c.solved, lbl.c.mean)
+        .outerjoin(models.User, models.Session.user_id == models.User.id)
+        .outerjoin(ev, ev.c.session_id == models.Session.id)
+        .outerjoin(sub, sub.c.session_id == models.Session.id)
+        .outerjoin(lbl, lbl.c.session_id == models.Session.id)
+        .order_by(models.Session.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
 
-    results = []
-    for s in sessions:
-        event_count = db.execute(
-            select(func.count()).select_from(models.Event).where(models.Event.session_id == s.id)
-        ).scalar()
-        sub_count = db.execute(
-            select(func.count()).select_from(models.Submission).where(models.Submission.session_id == s.id)
-        ).scalar()
-        solved_count = db.execute(
-            select(func.count()).select_from(models.Submission).where(
-                models.Submission.session_id == s.id, models.Submission.correct == True
-            )
-        ).scalar()
-
-        mean_load = db.execute(
-            select(func.avg(models.EffortLabel.rating_1_7)).where(
-                models.EffortLabel.session_id == s.id
-            )
-        ).scalar()
-        # Normalize effort rating 1-7 to 0-1 load score
-        mean_load_normalized = round((mean_load - 1) / 6, 3) if mean_load is not None else None
-
-        results.append({
+    return [
+        {
             "session_id": s.id,
-            "user_email": s.user.email if s.user else None,
+            "user_email": email,
             "created_at": s.created_at.isoformat(),
-            "event_count": event_count,
-            "mean_load": mean_load_normalized,
-            "problems_attempted": sub_count,
-            "problems_solved": solved_count,
-        })
-    return results
+            "event_count": n_events or 0,
+            # Effort rating 1-7 normalized to a 0-1 load score
+            "mean_load": round((mean - 1) / 6, 3) if mean is not None else None,
+            "problems_attempted": n_subs or 0,
+            "problems_solved": int(solved or 0),
+        }
+        for s, email, n_events, n_subs, solved, mean in rows
+    ]
+
+
+def variant_submission_stats(db: Session, experiment_id: str | None = None) -> dict:
+    """Per-variant session and submission counts, in two grouped queries."""
+    A, S = models.ExperimentAssignment, models.Submission
+    filt = [A.experiment_id == experiment_id] if experiment_id else []
+
+    sessions = db.execute(
+        select(A.variant, func.count(A.id)).where(*filt).group_by(A.variant)
+    ).all()
+    subs = db.execute(
+        select(A.variant, func.count(S.id), func.sum(case((S.correct.is_(True), 1), else_=0)))
+        .join(S, S.session_id == A.session_id)
+        .where(*filt)
+        .group_by(A.variant)
+    ).all()
+
+    variants: dict = {
+        v: {"sessions": n, "total_submissions": 0, "correct_submissions": 0, "completion_rate": 0.0}
+        for v, n in sessions
+    }
+    for v, total, correct in subs:
+        variants[v]["total_submissions"] = total
+        variants[v]["correct_submissions"] = int(correct or 0)
+        variants[v]["completion_rate"] = round(int(correct or 0) / total, 3) if total else 0.0
+    return variants
 
 
 def get_aggregate_stats(db: Session) -> dict:

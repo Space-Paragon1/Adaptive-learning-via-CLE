@@ -1,9 +1,13 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from .. import schemas, crud
+
+from .. import crud, schemas
 from ..auth import require_researcher
 from ..db import get_db
-from ..ab_testing import ABEngine
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/experiments", tags=["experiments"], dependencies=[Depends(require_researcher)])
 
@@ -27,32 +31,13 @@ def get_experiment(experiment_id: str, db: Session = Depends(get_db)):
 
 @router.get("/{experiment_id}/results", response_model=schemas.ExperimentResultsOut)
 def get_experiment_results(experiment_id: str, db: Session = Depends(get_db)):
-    from ..models import Experiment, ExperimentAssignment, Submission
-    from sqlalchemy import select, func
+    from ..models import Experiment
 
     exp = db.get(Experiment, experiment_id)
     if not exp:
         raise HTTPException(status_code=404, detail="Experiment not found")
 
-    assignments = db.execute(
-        select(ExperimentAssignment).where(ExperimentAssignment.experiment_id == experiment_id)
-    ).scalars().all()
-
-    variants: dict = {}
-    for a in assignments:
-        if a.variant not in variants:
-            variants[a.variant] = {"sessions": 0, "total_submissions": 0, "correct_submissions": 0}
-        variants[a.variant]["sessions"] += 1
-
-        subs = db.execute(
-            select(Submission).where(Submission.session_id == a.session_id)
-        ).scalars().all()
-        variants[a.variant]["total_submissions"] += len(subs)
-        variants[a.variant]["correct_submissions"] += sum(1 for s in subs if s.correct)
-
-    for v in variants.values():
-        total = v["total_submissions"]
-        v["completion_rate"] = round(v["correct_submissions"] / total, 3) if total > 0 else 0.0
+    variants = crud.variant_submission_stats(db, experiment_id)
 
     # Chi-squared significance test across variants
     p_value = None
@@ -60,8 +45,8 @@ def get_experiment_results(experiment_id: str, db: Session = Depends(get_db)):
     variant_list = list(variants.values())
     if len(variant_list) >= 2:
         try:
-            from scipy.stats import chi2_contingency
             import numpy as np
+            from scipy.stats import chi2_contingency
             table = [
                 [v["correct_submissions"], v["total_submissions"] - v["correct_submissions"]]
                 for v in variant_list
@@ -72,7 +57,7 @@ def get_experiment_results(experiment_id: str, db: Session = Depends(get_db)):
                 p_value = round(float(p), 4)
                 significant = p_value < 0.05
         except Exception:
-            pass
+            logger.exception("Chi-squared test failed for experiment %s", experiment_id)
 
     return {
         "experiment_id": experiment_id,

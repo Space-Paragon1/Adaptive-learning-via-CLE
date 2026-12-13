@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { postJSON, getJSON, errorMessage } from "../lib/api";
+import { runTestsInWorker, type RunResult } from "../lib/browserRunner";
 import { Telemetry, type TelemetryPayload } from "./Telemetry";
 import WebcamFeatures from "./WebcamFeatures";
 import CodeEditor from "./CodeEditor";
@@ -28,6 +29,8 @@ export default function Tutor() {
   const [solvedIds, setSolvedIds] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [lastResult, setLastResult] = useState<SubmissionResult | null>(null);
+  const [localRun, setLocalRun] = useState<RunResult | null>(null);
+  const [runningLocal, setRunningLocal] = useState(false);
 
   const [effort, setEffort] = useState(4);
 
@@ -43,25 +46,29 @@ export default function Tutor() {
     return sessionId ? new Telemetry(sessionId) : null;
   }, [sessionId]);
 
-  // Create session on backend
+  // Create the session on the backend (and update its consent flags). Every
+  // session-scoped call waits for this: the API rejects unknown sessions.
+  const [sessionReady, setSessionReady] = useState(false);
   useEffect(() => {
     if (!sessionId) return;
     postJSON("/sessions", {
       session_id: sessionId,
       consent_telemetry: true,
       consent_webcam: consentWebcam,
-    }).catch(() => {});
+    })
+      .then(() => setSessionReady(true))
+      .catch(() => {});
   }, [sessionId, consentWebcam]);
 
   // Start telemetry batching
   useEffect(() => {
-    if (!telemetry || !sessionId) return;
+    if (!telemetry || !sessionReady) return;
     telemetry.start(async (batch) => {
       await postJSON("/events/batch", { session_id: sessionId, events: batch });
     });
     telemetry.log("session_start", { consent_webcam: consentWebcam });
     return () => telemetry.stop();
-  }, [telemetry, sessionId, consentWebcam]);
+  }, [telemetry, sessionId, sessionReady, consentWebcam]);
 
   // Flush webcam features every 3s
   useEffect(() => {
@@ -80,7 +87,7 @@ export default function Tutor() {
 
   // Poll load estimate every 3s
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionReady) return;
     const t = setInterval(async () => {
       try {
         const data = await getJSON(`/load/${sessionId}?end_ts_ms=${Date.now()}`);
@@ -88,7 +95,7 @@ export default function Tutor() {
       } catch {}
     }, 3000);
     return () => clearInterval(t);
-  }, [sessionId]);
+  }, [sessionId, sessionReady]);
 
   // Fetch problems list
   useEffect(() => {
@@ -97,15 +104,16 @@ export default function Tutor() {
 
   // Fetch first/next problem
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionReady) return;
     getJSON(`/problems/next/${sessionId}`)
       .then((p: Problem) => {
         setCurrentProblem(p);
         setCode(p.starter_code);
         setLastResult(null);
+        setLocalRun(null);
       })
       .catch(() => {});
-  }, [sessionId]);
+  }, [sessionId, sessionReady]);
 
   const tlog = useCallback(
     (name: string, payload: TelemetryPayload = {}) => telemetry?.log(name, payload),
@@ -118,13 +126,41 @@ export default function Tutor() {
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
+      setLocalRun(null);
     } catch {}
+  }
+
+  // compile_error / runtime_error are load-model features; emit them from
+  // both local runs and graded submissions.
+  function logErrorKind(kind: string | null | undefined, problemId: string, mode: "local" | "submit") {
+    if (kind === "compile") tlog("compile_error", { problem_id: problemId, mode });
+    else if (kind === "runtime") tlog("runtime_error", { problem_id: problemId, mode });
+    else if (kind === "timeout") tlog("runtime_error", { problem_id: problemId, mode, timeout: true });
+  }
+
+  async function handleRunTests() {
+    if (!currentProblem) return;
+    setRunningLocal(true);
+    tlog("run_code", { code_len: code.length, problem_id: currentProblem.id, mode: "local" });
+    const r = await runTestsInWorker({
+      code,
+      entry: currentProblem.function_name,
+      kind: currentProblem.grader === "stack" ? "stack" : "function",
+      tests: currentProblem.test_cases,
+    });
+    setLocalRun(r);
+    setRunningLocal(false);
+    logErrorKind(r.errorKind, currentProblem.id, "local");
+    if (r.errorKind === "wrong") {
+      tlog("test_fail", { problem_id: currentProblem.id, passed: r.passed, total: r.total });
+    }
   }
 
   async function handleSubmit() {
     if (!currentProblem || !sessionId) return;
     setSubmitting(true);
-    tlog("run_code", { code_len: code.length, problem_id: currentProblem.id });
+    setLocalRun(null);
+    tlog("run_code", { code_len: code.length, problem_id: currentProblem.id, mode: "submit" });
 
     try {
       const result: SubmissionResult = await postJSON("/problems/submit", {
@@ -133,6 +169,7 @@ export default function Tutor() {
         code,
       });
       setLastResult(result);
+      logErrorKind(result.error_kind, currentProblem.id, "submit");
       tlog(result.correct ? "correct_answer" : "wrong_answer", {
         problem_id: currentProblem.id,
         tests_passed: result.tests_passed,
@@ -158,6 +195,7 @@ export default function Tutor() {
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
+      setLocalRun(null);
     } catch {}
   }
 
@@ -212,6 +250,16 @@ export default function Tutor() {
               <div className="flex items-center gap-3 mt-4 flex-wrap">
                 <button
                   type="button"
+                  onClick={handleRunTests}
+                  disabled={runningLocal || submitting}
+                  title="Runs the visible tests in your browser. Doesn't count as a submission."
+                  className="px-5 py-2 bg-slate-600 hover:bg-slate-500 disabled:opacity-50 text-white rounded-lg font-medium transition"
+                >
+                  {runningLocal ? "Running..." : "Run tests"}
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleSubmit}
                   disabled={submitting}
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg font-medium transition"
@@ -237,6 +285,23 @@ export default function Tutor() {
                   </button>
                 )}
               </div>
+
+              {localRun && (
+                <div className="mt-3 p-3 bg-slate-900/60 border border-slate-700 rounded-lg" aria-live="polite">
+                  <div className="text-xs font-semibold mb-1 text-gray-300">
+                    Local run: {localRun.passed}/{localRun.total} visible tests passed
+                    <span className="ml-2 font-normal text-gray-500">(not submitted)</span>
+                  </div>
+                  {localRun.fatal && <div className="text-xs text-red-300 font-mono">{localRun.fatal}</div>}
+                  {localRun.outcomes.map((o, i) =>
+                    o.pass ? null : (
+                      <div key={i} className="text-xs text-red-300 font-mono">
+                        Test {i + 1}: {o.error ?? `expected ${JSON.stringify(currentProblem?.test_cases[i]?.expected)}, got ${o.got}`}
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
 
               {lastResult && lastResult.errors.length > 0 && (
                 <div className="mt-3 p-3 bg-red-950/50 border border-red-800/50 rounded-lg">

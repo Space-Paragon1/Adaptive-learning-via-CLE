@@ -1,18 +1,16 @@
 # Build context: repository root (see docker-compose.yml), so the image can
 # include the ml/ pipeline that /admin/retrain runs.
 
-# Node is needed to grade JavaScript submissions. This is temporary: roadmap
-# Phase 1 moves grading into an isolated sandbox runner.
-FROM node:22-bookworm-slim AS node
-
+# The API never executes learner code: it sends it to the sandboxed runner
+# service (runner/). It only needs the shared test harness.
 FROM python:3.12-slim-bookworm
-
-COPY --from=node /usr/local/bin/node /usr/local/bin/node
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     ML_DIR=/code/ml \
-    ML_ARTIFACTS_DIR=/code/ml/artifacts
+    ML_ARTIFACTS_DIR=/code/ml/artifacts \
+    GRADER_BACKEND=runner \
+    HARNESS_PATH=/code/runner/harness.js
 
 WORKDIR /code
 
@@ -30,6 +28,7 @@ COPY backend/alembic.ini ./alembic.ini
 COPY backend/alembic ./alembic
 COPY backend/app ./app
 COPY backend/scripts ./scripts
+COPY runner/harness.js ./runner/harness.js
 COPY ml/train.py ml/train_config.yaml ./ml/
 COPY backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh && mkdir -p /code/ml/artifacts/plots \

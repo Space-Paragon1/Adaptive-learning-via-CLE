@@ -15,6 +15,22 @@ services:
       timeout: 5s
       retries: 5
 
+  # Sandboxed code runner. Learner code runs here, never in the API.
+  runner:
+    build: ./runner
+    environment:
+      RUNNER_TOKEN: dev-runner-token-change-me
+      MAX_CONCURRENCY: "2"
+    networks: [sandbox]        # internal-only: no route to the internet
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 64
+
   backend:
     build:
       context: .
@@ -24,7 +40,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      runner:
+        condition: service_healthy
+    networks: [default, sandbox]
     environment:
+      GRADER_BACKEND: runner
+      RUNNER_URL: http://runner:8080
+      RUNNER_TOKEN: dev-runner-token-change-me
       DATABASE_URL: postgresql+psycopg://alt_user:alt_pass@db:5432/adaptive_load
       SECRET_KEY: dev-secret-change-me
       ALLOWED_ORIGINS: "http://localhost:3000"
@@ -50,3 +72,8 @@ services:
 volumes:
   pgdata:
   ml_artifacts:
+
+networks:
+  default:
+  sandbox:
+    internal: true

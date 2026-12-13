@@ -1,5 +1,3 @@
-import time
-
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -7,6 +5,7 @@ from .. import schemas, crud, models
 from ..auth import get_owned_session, require_user
 from ..db import get_db
 from ..ratelimit import limiter
+from ..timestamps import now_ms
 from ..features import aggregate_window
 from ..ml_inference import predict_load
 from ..problems import get_problem, get_all_problems
@@ -34,7 +33,7 @@ def get_problem_detail(problem_id: str):
 def _current_load_label(db: Session, session_id: str) -> str | None:
     """Estimate current load through the single shared path (ML model, else heuristic)."""
     try:
-        feat = aggregate_window(db, session_id, int(time.time() * 1000))
+        feat = aggregate_window(db, session_id, now_ms())
         _, _, label, _ = predict_load(feat)
         return label
     except Exception:

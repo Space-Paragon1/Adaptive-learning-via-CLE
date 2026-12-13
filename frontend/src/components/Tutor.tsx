@@ -64,7 +64,8 @@ export default function Tutor() {
   useEffect(() => {
     if (!telemetry || !sessionReady) return;
     telemetry.start(async (batch) => {
-      await postJSON("/events/batch", { session_id: sessionId, events: batch });
+      // sent_at_ms lets the server correct this device's clock skew.
+      await postJSON("/events/batch", { session_id: sessionId, events: batch, sent_at_ms: Date.now() });
     });
     telemetry.log("session_start", { consent_webcam: consentWebcam });
     return () => telemetry.stop();
@@ -77,7 +78,7 @@ export default function Tutor() {
       if (!consentWebcam || webcamBuf.current.length === 0) return;
       const features = webcamBuf.current.splice(0, 20);
       try {
-        await postJSON("/webcam/batch", { session_id: sessionId, features });
+        await postJSON("/webcam/batch", { session_id: sessionId, features, sent_at_ms: Date.now() });
       } catch {
         webcamBuf.current.unshift(...features);
       }
@@ -90,7 +91,7 @@ export default function Tutor() {
     if (!sessionReady) return;
     const t = setInterval(async () => {
       try {
-        const data = await getJSON(`/load/${sessionId}?end_ts_ms=${Date.now()}`);
+        const data = await getJSON(`/load/${sessionId}`); // window ends at server time
         setLoad(data);
       } catch {}
     }, 3000);
@@ -331,7 +332,8 @@ export default function Tutor() {
                 type="button"
                 onClick={async () => {
                   tlog("effort_rating", { rating_1_7: effort });
-                  await postJSON("/labels/effort", { session_id: sessionId, ts_ms: Date.now(), rating_1_7: effort });
+                  const t = Date.now();
+                  await postJSON("/labels/effort", { session_id: sessionId, ts_ms: t, rating_1_7: effort, sent_at_ms: t });
                 }}
                 className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-sm text-white rounded-lg transition"
               >

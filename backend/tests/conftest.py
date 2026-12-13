@@ -14,6 +14,28 @@ from app.main import app
 from app.db import Base, get_db
 
 
+class FrozenClock:
+    """Server clock for tests. Starts at t=10 000 ms so fixtures can use small timestamps."""
+
+    def __init__(self, ms: int = 10_000):
+        self.ms = ms
+
+    def __call__(self) -> int:
+        return self.ms
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    c = FrozenClock()
+    import app.main
+    import app.routers.problems_router
+    import app.timestamps
+
+    for mod in (app.timestamps, app.main, app.routers.problems_router):
+        monkeypatch.setattr(mod, "now_ms", c)
+    return c
+
+
 @pytest.fixture()
 def test_db():
     """Create an in-memory SQLite database for each test.

@@ -1,11 +1,13 @@
-type TelemetryEvent = { ts_ms: number; name: string; payload?: Record<string, any> };
+import type { EventName, EventPayloads } from "../lib/eventSchema";
+
+export type TelemetryEvent = { ts_ms: number; name: EventName; payload: EventPayloads[EventName] };
 
 export class Telemetry {
   sessionId: string;
   buffer: TelemetryEvent[] = [];
   flushEveryMs = 1500;
   maxBatch = 50;
-  timer: any = null;
+  timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(sessionId: string) {
     this.sessionId = sessionId;
@@ -28,7 +30,7 @@ export class Telemetry {
     if (this.timer) clearInterval(this.timer);
   }
 
-  log(name: string, payload: Record<string, any> = {}) {
+  log<N extends EventName>(name: N, payload: EventPayloads[N]) {
     this.buffer.push({ ts_ms: Date.now(), name, payload });
   }
 }

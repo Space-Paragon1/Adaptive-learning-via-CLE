@@ -1,0 +1,69 @@
+"""Informed-consent document and its version.
+
+Bump CONSENT_VERSION whenever the text or what is collected changes: every
+participant is then asked to consent again before they can start a session.
+The frontend renders exactly this document, so the text a participant sees is
+the text their consent record points to.
+"""
+
+CONSENT_VERSION = "2026-12-v1"
+
+CONSENT_DOCUMENT: dict = {
+    "version": CONSENT_VERSION,
+    "title": "Consent to take part in the Adaptive Load Tutor study",
+    "sections": [
+        {
+            "heading": "What this study is",
+            "body": (
+                "This tutor estimates how hard you are working (your cognitive load) while you solve "
+                "programming problems, and adapts what it shows you. Researchers use the data to find out "
+                "whether that adaptation helps people learn."
+            ),
+        },
+        {
+            "heading": "What we always collect",
+            "body": (
+                "Your email address and display name (to log you in), the code you submit and whether it "
+                "passed, and the effort ratings you choose to give. Submitted code is stored with your "
+                "account."
+            ),
+        },
+        {
+            "heading": "Interaction telemetry (optional)",
+            "body": (
+                "Counts and timings of what you do in the editor: typing pauses, how much you delete, "
+                "running code, errors, hints opened, and switching away from the tab. We do not record "
+                "your keystrokes themselves. Without telemetry the tutor still works, but it cannot "
+                "estimate your load."
+            ),
+        },
+        {
+            "heading": "Webcam features (optional)",
+            "body": (
+                "If you turn the webcam on, your browser computes a few numbers from the video, such as "
+                "whether a face is visible, blink rate, gaze direction and head movement. Video never "
+                "leaves your computer and is never stored. Only those numbers are sent. You can turn the "
+                "webcam off at any time."
+            ),
+        },
+        {
+            "heading": "Your rights",
+            "body": (
+                "Taking part is voluntary and you can stop at any time. On the Privacy & data page you can "
+                "change these choices, download everything we hold about you, and delete your study data "
+                "or your whole account. Study data is deleted 12 months after the study ends."
+            ),
+        },
+        {
+            "heading": "Risks",
+            "body": "Minimal: this is ordinary educational software. There is no deception.",
+        },
+    ],
+    "choices": [
+        {"key": "age_confirmed", "label": "I am 18 or older.", "required": True},
+        {"key": "participate", "label": "I agree to take part in this study.", "required": True},
+        {"key": "telemetry", "label": "Collect interaction telemetry.", "required": False},
+        {"key": "webcam", "label": "Allow webcam features (you can still switch the camera on or off later).",
+         "required": False},
+    ],
+}

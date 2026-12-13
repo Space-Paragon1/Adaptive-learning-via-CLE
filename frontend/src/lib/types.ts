@@ -6,6 +6,11 @@ export interface WebcamFeature {
   blink_rate: number;
   head_motion: number;
   away_events: number;
+  /** Frames processed in this window, and the frame rate achieved. */
+  frames?: number;
+  fps?: number;
+  /** Whether the blink baseline is calibrated (blink_rate is 0 until it is). */
+  calibrated?: boolean;
 }
 
 export interface Problem {
@@ -15,8 +20,11 @@ export interface Problem {
   difficulty: number;
   category: string;
   starter_code: string;
+  /** Name of the function (or class) the tests call. */
+  function_name: string;
+  grader: "function" | "stack";
   hints: { id: string; text: string; level: number }[];
-  test_cases: { input: any[]; expected: any }[];
+  test_cases: { input: unknown[]; expected: unknown }[];
   concepts: string[];
 }
 
@@ -32,6 +40,7 @@ export interface SubmissionResult {
   tests_passed: number;
   tests_total: number;
   errors: string[];
+  error_kind?: "compile" | "runtime" | "timeout" | "wrong" | "infra" | null;
   next_problem_id: string | null;
 }
 

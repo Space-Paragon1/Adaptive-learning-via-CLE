@@ -1,25 +1,32 @@
 """
-Admin endpoints — not exposed in production without additional auth hardening.
-POST /admin/retrain  — exports real DB labels → CSV → runs ml/train.py → hot-swaps model.
+Admin endpoints (admin role required).
+
+POST /admin/retrain          export real DB labels -> CSV -> run ml/train.py -> hot-swap model
+GET  /admin/retrain/status   model artifact age
+GET  /admin/users            list users and roles
+PUT  /admin/users/{id}/role  grant or revoke researcher/admin
 """
 
+import logging
 import os
 import subprocess
 import sys
-import tempfile
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import models, schemas
+from ..auth import ROLES, require_admin
 from ..db import get_db
-from .. import models
 from ..features import aggregate_window
+from ..settings import settings
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+logger = logging.getLogger(__name__)
 
-ML_DIR = Path(__file__).resolve().parents[3] / "ml"
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+
+ML_DIR = settings.ML_DIR
 TRAIN_SCRIPT = ML_DIR / "train.py"
 DATA_PATH = ML_DIR / "training_data.csv"
 
@@ -28,6 +35,8 @@ FEATURE_COLS = [
     "hint_open", "run_code", "pause_mean_ms", "delete_ratio",
     "face_present", "gaze_on_screen", "gaze_dispersion",
     "blink_rate", "head_motion", "away_events",
+    # Event schema v2; not used by the current model, exported for the next one.
+    "iki_median_ms", "long_pauses", "idle_ms", "tab_switches", "tab_hidden_ms", "runs_without_change",
 ]
 
 
@@ -45,6 +54,7 @@ def _export_training_data(db: Session) -> int:
             row["effort_label"] = lbl.rating_1_7
             rows.append(row)
         except Exception:
+            logger.exception("Skipping label %s: could not build its feature window", lbl.id)
             continue
 
     if not rows:
@@ -82,6 +92,11 @@ def retrain(db: Session = Depends(get_db)):
         text=True,
         timeout=120,
         cwd=str(ML_DIR),
+        env={
+            **os.environ,
+            "ML_ARTIFACTS_DIR": str(settings.ml_artifacts_dir),
+            "TRAINING_DATA_PATH": str(DATA_PATH),
+        },
     )
 
     if result.returncode != 0:
@@ -110,5 +125,43 @@ def retrain_status():
         return {"model_exists": False, "last_trained": None}
     import datetime
     mtime = MODEL_PATH.stat().st_mtime
-    last_trained = datetime.datetime.fromtimestamp(mtime, tz=datetime.timezone.utc).isoformat()
+    last_trained = datetime.datetime.fromtimestamp(mtime, tz=datetime.UTC).isoformat()
     return {"model_exists": True, "last_trained": last_trained}
+
+
+@router.get("/users", response_model=list[schemas.UserOut])
+def list_users(db: Session = Depends(get_db)):
+    users = db.execute(select(models.User).order_by(models.User.created_at)).scalars().all()
+    return [{"id": u.id, "email": u.email, "display_name": u.display_name, "role": u.role} for u in users]
+
+
+@router.put("/users/{user_id}/role", response_model=schemas.UserOut)
+def set_user_role(
+    user_id: str,
+    payload: schemas.RoleUpdate,
+    db: Session = Depends(get_db),
+    admin: models.User = Depends(require_admin),
+):
+    if payload.role not in ROLES:
+        raise HTTPException(status_code=400, detail=f"role must be one of {list(ROLES)}")
+    user = db.get(models.User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == admin.id and payload.role != "admin":
+        raise HTTPException(status_code=400, detail="Admins cannot demote themselves")
+    user.role = payload.role
+    db.commit()
+    return {"id": user.id, "email": user.email, "display_name": user.display_name, "role": user.role}
+
+
+@router.delete("/users/{user_id}/data")
+def delete_user_data(user_id: str, include_account: bool = False, db: Session = Depends(get_db)):
+    """Act on a participant's deletion request received by email."""
+    from .. import crud
+
+    if db.get(models.User, user_id) is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    counts = crud.delete_user_data(db, user_id, include_account=include_account)
+    db.commit()
+    logger.info("Deleted data for user %s (include_account=%s): %s", user_id, include_account, counts)
+    return {"deleted": counts, "account_deleted": include_account}

@@ -84,34 +84,93 @@ working part-time.
 
 Goal: everything the README claims actually works.
 
-- [ ] **Grader:** add a `function_name` (or `entry`) field to every problem and delete `_infer_func_name`. Add a parametrized test that runs each problem's reference solution through the grader and asserts it passes. This test would have caught bug #2.
-- [ ] **Docker:** install Node in the backend image (temporary, until Phase 1 sandboxing), fix the model artifact path (make it configurable with an `ML_ARTIFACTS_DIR` setting), split ML dependencies, and remove `--reload`.
-- [ ] **Frontend tooling:** replace `next lint` with ESLint 9 flat config plus `eslint-config-next` matching Next 16, add `jest`, `ts-jest`, `jest-environment-jsdom` and a `test` script, and run the tests in CI.
-- [ ] **Alembic:** generate the baseline migration and stop calling `create_all` outside tests.
-- [ ] **Adaptation:** use one load-estimation path (`predict_load`) everywhere, make `submit` and `/next` agree, and fix the LOW-load jump (go to difficulty +1, not the maximum).
-- [ ] **README:** label the webcam as "simulated, real implementation in progress" until Phase 2 ships.
+- [x] **Grader:** add a `function_name` (or `entry`) field to every problem and delete `_infer_func_name`. Add a parametrized test that runs each problem's reference solution through the grader and asserts it passes. This test would have caught bug #2.
+- [x] **Docker:** install Node in the backend image (temporary, until Phase 1 sandboxing), fix the model artifact path (make it configurable with an `ML_ARTIFACTS_DIR` setting), split ML dependencies, and remove `--reload`.
+- [x] **Frontend tooling:** replace `next lint` with ESLint 9 flat config plus `eslint-config-next` matching Next 16, add `jest`, `ts-jest`, `jest-environment-jsdom` and a `test` script, and run the tests in CI.
+- [x] **Alembic:** generate the baseline migration and stop calling `create_all` outside tests.
+- [x] **Adaptation:** use one load-estimation path (`predict_load`) everywhere, make `submit` and `/next` agree, and fix the LOW-load jump (go to difficulty +1, not the maximum).
+- [x] **README:** label the webcam as "simulated, real implementation in progress" until Phase 2 ships.
 
 ⛔ **Gate:** CI green on all three jobs. `docker compose up` lets you solve all 39 problems.
 
+> **Phase 0 status (2026-12-13):** done, pending a green CI run with Docker.
+> - The reference-solution test found a second data bug besides #2: test 1 of `flatten_depth`
+>   had an extra level of nesting, so no correct solution could pass. Fixed.
+> - The bank holds **38** problems, not 39.
+> - The grader now runs all test cases in one Node process (one spawn per submission instead of
+>   one per test) and, where Node supports it, under Node's permission model (no file writes,
+>   no child processes). That is **not** a sandbox: network access is still open, so bug #1
+>   stays open until Phase 1.
+> - Docker can't be built in the session that did this work, so the `docker-build` CI job
+>   (which also grades every reference solution inside the image) is the first real check.
+
 ### Phase 1: Make it safe and deployable (2–3 weeks)
 
-- [ ] **Sandboxed execution in two layers.**
+- [x] **Sandboxed execution in two layers.**
   - In the browser: run the learner's code against visible tests in a **Web Worker** with a timeout. Feedback is instant and costs the server nothing.
   - On the server: re-run against hidden tests in an isolated runner such as Judge0, or a container with gVisor/nsjail, no network, a read-only filesystem, and CPU, memory and PID limits. Never run code in the API process.
-- [ ] **Auth and roles.** Add `student`, `researcher` and `admin` roles. Protect `/admin`, `/analytics` and `/experiments`. Bind sessions to users and reject writes to sessions the caller doesn't own. Fail startup if `SECRET_KEY` is the default outside dev. Move the token from `localStorage` to an httpOnly cookie.
-- [ ] **Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.
-- [ ] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint.
+- [x] **Auth and roles.** Add `student`, `researcher` and `admin` roles. Protect `/admin`, `/analytics` and `/experiments`. Bind sessions to users and reject writes to sessions the caller doesn't own. Fail startup if `SECRET_KEY` is the default outside dev. Move the token from `localStorage` to an httpOnly cookie.
+- [x] **Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.
+- [~] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint. *(Backend done; frontend Sentry not yet.)*
 - [ ] **Deployment.** Host the frontend on Vercel and the backend plus Postgres on Fly.io, Render or Railway. Add preview deploys per PR and manage secrets on the platform.
-- [ ] **Quality gates.** Add ruff, mypy, pre-commit, Dependabot, Playwright E2E for register → solve → rate, and fix the N+1 queries.
+- [x] **Quality gates.** Add ruff, mypy, pre-commit, Dependabot, Playwright E2E for register → solve → rate, and fix the N+1 queries.
 
 ⛔ **Gate:** a public demo URL. A security review of the sandbox (try escaping it yourself). No unauthenticated data access.
 
+> **Phase 1 status (2026-12-13):** everything except deployment is built; the gate is not passed yet.
+> - **Sandbox:** `runner/` service (Node child process per job under Node's permission model,
+>   in a container with no network egress, read-only fs, no capabilities, mem/CPU/PID limits)
+>   plus an in-browser Web Worker runner. The API never runs learner code when
+>   `GRADER_BACKEND=runner`, and production refuses to start otherwise. Escape attempts covered
+>   by tests: child processes, file writes, reading other files, worker threads, env leakage,
+>   infinite loops, output floods. CI asserts the runner container can't reach the internet.
+>   **Not done:** the server still grades the same tests the learner sees. Hidden test sets
+>   arrive with content-as-data in Phase 4. gVisor/nsjail would add a kernel boundary on top of
+>   the container and is worth adding at deployment time.
+> - **Auth:** roles, protected research/admin endpoints, session ownership (404 for foreign
+>   sessions), consent enforced at ingestion, httpOnly cookie with an Origin check against CSRF,
+>   production secret checks. Also replaced the unmaintained `python-jose` with PyJWT.
+> - **Found along the way:** `ts_ms` was a 32-bit column, so ingestion of real millisecond
+>   timestamps would fail on Postgres (fixed in migration 0002); the `compile_error` and
+>   `runtime_error` features were never emitted by the frontend (now they are); the tutor
+>   fetched its first problem before its session existed.
+> - **Timestamps:** per-batch clock-offset correction; `ts_ms` is server time, raw client time
+>   and receive time are kept.
+> - **Quality:** ruff + mypy + pre-commit + Dependabot; N+1 queries removed and guarded by
+>   query-count tests; Playwright E2E (register → run → submit → rate) in CI.
+> - **Still open for the gate:** deployment (Vercel + Fly/Render/Railway needs account access
+>   and secrets), frontend Sentry, and an independent attempt to break the sandbox.
+
 ### Phase 2: Real sensing (3–4 weeks)
 
-- [ ] **Webcam.** Use MediaPipe **Face Landmarker** (`@mediapipe/tasks-vision`) in a worker at about 10–15 fps. Compute real EAR-based blinks with a per-user calibrated threshold, iris-based gaze, head pose from the facial transformation matrix, face presence, and a frame-quality flag. Still send only numbers.
-- [ ] **Richer telemetry.** Capture inter-key interval distributions (bursts vs pauses), edit-distance trajectory, compile and runtime error *types* parsed from messages, run-without-change loops, idle time, tab and visibility switches, scroll-back to the problem text, and time to first keystroke.
-- [ ] **Event schema.** Version the event schema in shared TypeScript and Python types (generate one from the other with OpenAPI), and validate `payload` shapes on the server.
-- [ ] **Consent flow.** Add a real consent screen with separate toggles, a "what we collect" page, and data export and deletion endpoints.
+- [x] **Webcam.** Use MediaPipe **Face Landmarker** (`@mediapipe/tasks-vision`) in a worker at about 10–15 fps. Compute real EAR-based blinks with a per-user calibrated threshold, iris-based gaze, head pose from the facial transformation matrix, face presence, and a frame-quality flag. Still send only numbers.
+- [~] **Richer telemetry.** Capture inter-key interval distributions (bursts vs pauses), edit-distance trajectory, compile and runtime error *types* parsed from messages, run-without-change loops, idle time, tab and visibility switches, scroll-back to the problem text, and time to first keystroke.
+- [x] **Event schema.** Version the event schema in shared TypeScript and Python types (generate one from the other with OpenAPI), and validate `payload` shapes on the server.
+- [x] **Consent flow.** Add a real consent screen with separate toggles, a "what we collect" page, and data export and deletion endpoints.
+
+> **Phase 2 status (2026-12-13):** built and tested; the gate is the first real-face check below.
+> - **Consent:** versioned consent document, append-only consent records, separate choices
+>   (18+, take part, telemetry, webcam). Sessions can't start without consent, and ingestion
+>   checks it. A Privacy & data page lets participants change choices, download everything
+>   (`GET /me/data`) and delete their data or account. Admins can delete a user's data.
+> - **Event schema:** `backend/app/event_schema.py` validates every event's payload strictly
+>   (unknown fields, free text and out-of-range values are rejected one by one, with reasons).
+>   Schema v2; v1 batches are still accepted. `GET /events/schema` publishes it. The TypeScript
+>   side (`frontend/src/lib/eventSchema.ts`) is kept in step by hand, not generated; the e2e
+>   test asserts the real client sends nothing the server rejects.
+> - **Telemetry:** inter-key interval stats, time to first keystroke, idle time, tab switches
+>   with hidden time, runs without changes, JS error class (never the message).
+>   **Not done:** edit-distance trajectory and scroll-back to the problem text. The new
+>   features are in the training export but not in the current model, which still uses the
+>   original 14.
+> - **Webcam:** Face Landmarker in the browser at up to 15 fps, wasm and model self-hosted
+>   (model pinned by SHA-256). Per-person EAR blink baseline, iris + head-pose gaze, head
+>   motion as angular speed, face presence, away events (≥1 s), and quality fields (frames,
+>   fps, calibrated). The geometry is unit-tested on synthetic faces; e2e runs the real model
+>   on Chromium's fake camera. It runs on the main thread with a capped frame rate, not in a
+>   worker. **Not verified on a real face yet:** before a pilot, check blink counts and gaze
+>   against a few recorded sessions and tune `ON_SCREEN` and the blink ratios in
+>   `frontend/src/lib/faceGeometry.ts`. Earlier webcam rows were simulated: discard them.
 
 ### Phase 3: Real labels and a real model (4–6 weeks, overlaps with the Phase 5 pilot)
 

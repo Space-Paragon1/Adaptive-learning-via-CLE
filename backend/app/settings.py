@@ -41,6 +41,13 @@ class Settings(BaseSettings):
     ALLOW_LOCAL_GRADER: bool = False  # escape hatch for production; don't
     HARNESS_PATH: Path = _DEFAULT_ML_DIR.parent / "runner" / "harness.js"
 
+    # Observability
+    LOG_FORMAT: str = "json"  # "json" or "text"
+    LOG_LEVEL: str = "INFO"
+    METRICS_TOKEN: str = ""  # if set, /metrics requires "Authorization: Bearer <token>"
+    SENTRY_DSN: str = ""
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.0
+
     # When true, create tables at startup instead of relying on Alembic.
     # Only meant for quick local experiments; tests build their own schema.
     AUTO_CREATE_TABLES: bool = False

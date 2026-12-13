@@ -5,7 +5,7 @@ const config = [
   ...nextCoreWebVitals,
   ...nextTypescript,
   {
-    ignores: [".next/**", "node_modules/**", "next-env.d.ts", "coverage/**"],
+    ignores: [".next/**", "node_modules/**", "next-env.d.ts", "coverage/**", "public/mediapipe/**"],
   },
 ];
 

@@ -138,3 +138,45 @@ test("privacy page: webcam needs consent, data can be exported and deleted", asy
   await page.getByRole("link", { name: "Adaptive Load Tutor" }).click();
   await expect(page.getByLabel("Enable")).toBeEnabled();
 });
+
+test.describe("webcam", () => {
+  test.use({ permissions: ["camera"] });
+
+  test("face tracking loads self-hosted and sends only numeric features", async ({ page }) => {
+    const external: string[] = [];
+    page.on("request", (r) => {
+      const host = new URL(r.url()).hostname;
+      if (host !== "localhost" && host !== "127.0.0.1") external.push(r.url());
+    });
+    const batches: Record<string, unknown>[][] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/webcam/batch")) batches.push(r.postDataJSON().features);
+    });
+
+    await register(page, `cam-${Date.now()}@example.com`);
+    await page.getByRole("link", { name: "Privacy & data" }).click();
+    await page.getByLabel(/Allow webcam features/).check();
+    await page.getByRole("button", { name: "Save my choices" }).click();
+    await expect(page.getByText("Your choices have been saved.")).toBeVisible();
+    await page.getByRole("link", { name: "Adaptive Load Tutor" }).click();
+
+    await page.getByLabel("Enable").check();
+    await expect(page.getByText("Webcam: Active")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel("Webcam preview")).toBeVisible();
+    await expect.poll(() => batches.flat().length, { timeout: 20_000 }).toBeGreaterThan(0);
+
+    const f = batches.flat()[0];
+    // The fake camera shows a test pattern, not a face: frames processed, no face found.
+    expect(f.frames as number).toBeGreaterThan(0);
+    expect(f.face_present).toBe(0);
+    expect(Object.keys(f).sort()).toEqual(
+      ["away_events", "blink_rate", "calibrated", "face_present", "fps", "frames", "gaze_dispersion",
+        "gaze_on_screen", "head_motion", "ts_ms"],
+    );
+    expect(external).toEqual([]);
+
+    // Turning it off stops the camera.
+    await page.getByLabel("Enable").uncheck();
+    await expect(page.getByText("Webcam: Off")).toBeVisible();
+  });
+});

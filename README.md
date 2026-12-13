@@ -20,7 +20,7 @@ graph LR
 
 - **Real-time cognitive load estimation** from 14 behavioral + visual signals
 - **Adaptive problem sequencing** — difficulty moves one level from the learner's current level based on estimated load (LOW → +1, HIGH → −1, otherwise stay)
-- **Privacy-first webcam pipeline** — only numeric features are transmitted, never video. ⚠️ *The webcam features are currently **simulated** (random values while the camera is on); the real MediaPipe implementation is in progress (roadmap Phase 2). Do not use webcam-based results for research yet.*
+- **Privacy-first webcam pipeline** — MediaPipe Face Landmarker runs in the browser (wasm and model served by the app itself); only numeric features are transmitted, never video or landmarks. Blinks use a per-person calibrated eye-aspect-ratio threshold, gaze combines iris position and head pose, and head motion is angular speed from the facial transformation matrix. Gaze is relative (head facing the camera, irises centred), not calibrated to screen coordinates. Features recorded before this change (roadmap Phase 2) were simulated and should be discarded.
 - **38 CS problems** across 7 categories (basics, strings, arrays, sorting, recursion, dynamic programming, data structures), each with a server-side reference solution that CI grades on every push
 - **ML training pipeline** — GradientBoosting / RandomForest / Ridge with 5-fold CV
 - **Admin retraining endpoint** — `POST /admin/retrain` exports real labeled data and hot-swaps the model
@@ -126,11 +126,11 @@ Once trained, the backend automatically loads the model and uses ML predictions 
 |-------|-----------|
 | Frontend | Next.js 16, TypeScript, Tailwind CSS 3, Recharts |
 | Backend | FastAPI 0.115, SQLAlchemy 2.0, Pydantic 2.x |
-| Auth | JWT (python-jose) + bcrypt |
+| Auth | JWT (PyJWT) in an httpOnly cookie + bcrypt |
 | Rate Limiting | slowapi |
 | Database | SQLite (dev) / PostgreSQL 16 (prod) |
 | ML | scikit-learn, scipy, pandas, numpy, joblib |
-| Webcam | Simulated features for now; MediaPipe Face Landmarker planned (Phase 2) |
+| Webcam | MediaPipe Face Landmarker (`@mediapipe/tasks-vision`), in-browser |
 | CI/CD | GitHub Actions, Docker Compose, pytest |
 | Migrations | Alembic |
 
@@ -140,13 +140,16 @@ Once trained, the backend automatically loads the model and uses ML predictions 
 |--------|--------|-----------------|
 | Compile errors | Code evaluation | Syntax understanding |
 | Wrong answers | Test runner | Conceptual gaps |
-| Typing pauses | Keystroke timing | Hesitation / thinking |
+| Typing pauses | Keystroke timing (inter-key interval mean, median, p90, long pauses) | Hesitation / thinking |
+| Time to first keystroke | Editor | Reading / planning |
+| Idle time, tab switches | Activity and page visibility | Disengagement / off-task |
+| Runs without changes | Run button | Stuck / trial and error |
 | Delete ratio | Keystroke metrics | Uncertainty / backtracking |
 | Hint requests | UI interaction | Help-seeking behavior |
 | Face presence | Webcam | Attention / engagement |
 | Gaze dispersion | Webcam | Visual search / confusion |
-| Blink rate | Webcam (EAR) | Fatigue / cognitive effort |
-| Head motion | Webcam | Restlessness / frustration |
+| Blink rate | Webcam (EAR, per-person baseline) | Fatigue / cognitive effort |
+| Head motion | Webcam (head-pose angular speed) | Restlessness / frustration |
 
 ## Problem Bank
 
@@ -253,7 +256,8 @@ Full interactive docs at **http://localhost:8000/docs**
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
 | POST | `/sessions` | Create/update session |
-| POST | `/events/batch` | Ingest telemetry (120 req/min limit) |
+| POST | `/events/batch` | Ingest telemetry (120 req/min limit); payloads validated per event |
+| GET | `/events/schema` | The versioned telemetry event schema (JSON Schema, public) |
 | POST | `/webcam/batch` | Ingest webcam features (60 req/min limit) |
 | POST | `/labels/effort` | Submit effort rating 1–7 (30 req/min limit) |
 | GET | `/load/{session_id}` | Get cognitive load estimate |
@@ -261,6 +265,14 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/problems/{id}` | Problem detail with hints |
 | GET | `/problems/next/{session_id}` | Adaptive next problem |
 | POST | `/problems/submit` | Submit + evaluate solution |
+
+### Consent & privacy
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| GET | `/consent/document` | The current consent document and choices (public) |
+| GET/POST | `/me/consent` | Read or record the participant's consent choices |
+| GET | `/me/data` | Download everything stored about the participant (JSON) |
+| DELETE | `/me/data` | Delete the participant's study data (`?include_account=true` also deletes the account) |
 
 ### Analytics & Research
 | Method | Endpoint | Purpose |
@@ -329,9 +341,10 @@ This system supports formal A/B studies comparing adaptive vs. static tutoring. 
 
 ## Ethics & Privacy
 
-- **No raw video stored** — webcam processing happens in-browser (features are simulated until Phase 2 ships)
-- **Explicit consent** required for webcam features (opt-in toggle)
-- **Feature-only transmission** — only 6 numeric values per 2-second window
+- **Informed consent first** — a versioned consent screen with separate opt-in choices for taking part, telemetry and webcam; nothing is recorded before it, and narrowing consent applies to past sessions too
+- **Export and deletion** — participants can download or delete their data (and account) from the Privacy & data page
+- **No raw video stored** — face tracking runs in the browser; a self-view shows whenever the camera is on
+- **Feature-only transmission** — a few numeric values per 2-second window; the event schema rejects unknown fields, so code and free text can't slip into telemetry
 - **Anonymized sessions** — random UUIDs, no PII in telemetry
 - **Data minimization** — designed for IRB-compatible research deployment
 

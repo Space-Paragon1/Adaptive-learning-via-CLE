@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/fetch-face-model.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/fetch-face-model.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -11,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
     "autoprefixer": "^10.4.24",
     "next": "^16.1.6",
     "postcss": "^8.5.6",

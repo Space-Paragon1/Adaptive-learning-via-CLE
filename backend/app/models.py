@@ -83,6 +83,11 @@ class WebcamFeature(Base):
     blink_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     head_motion: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     away_events: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Tracking quality: frames processed, frame rate, and whether the blink
+    # baseline was calibrated (blink_rate is 0 before). Null for older rows.
+    frames: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fps: Mapped[float | None] = mapped_column(Float, nullable=True)
+    calibrated: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     session = relationship("Session", back_populates="webcam")
 

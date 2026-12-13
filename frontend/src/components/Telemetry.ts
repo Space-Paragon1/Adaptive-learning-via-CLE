@@ -1,11 +1,12 @@
-type TelemetryEvent = { ts_ms: number; name: string; payload?: Record<string, any> };
+export type TelemetryPayload = Record<string, unknown>;
+export type TelemetryEvent = { ts_ms: number; name: string; payload?: TelemetryPayload };
 
 export class Telemetry {
   sessionId: string;
   buffer: TelemetryEvent[] = [];
   flushEveryMs = 1500;
   maxBatch = 50;
-  timer: any = null;
+  timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(sessionId: string) {
     this.sessionId = sessionId;
@@ -28,7 +29,7 @@ export class Telemetry {
     if (this.timer) clearInterval(this.timer);
   }
 
-  log(name: string, payload: Record<string, any> = {}) {
+  log(name: string, payload: TelemetryPayload = {}) {
     this.buffer.push({ ts_ms: Date.now(), name, payload });
   }
 }

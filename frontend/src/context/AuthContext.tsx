@@ -33,14 +33,15 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
+  // `token` isn't rendered, so reading localStorage during the first client
+  // render can't cause a hydration mismatch.
+  const [token, setToken] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : localStorage.getItem("alt_token")
+  );
 
   useEffect(() => {
     const saved = localStorage.getItem("alt_token");
-    if (saved) {
-      setToken(saved);
-      fetchMe(saved);
-    }
+    if (saved) fetchMe(saved);
   }, []);
 
   async function fetchMe(t: string) {

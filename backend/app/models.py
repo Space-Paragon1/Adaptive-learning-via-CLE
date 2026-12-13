@@ -1,12 +1,14 @@
-from sqlalchemy import String, Integer, Float, Boolean, DateTime, ForeignKey, JSON, Index, Text
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from datetime import datetime, timezone
+
+from .db import Base
 
 
 def _utcnow():
-    return datetime.now(timezone.utc)
-from uuid import uuid4
-from .db import Base
+    return datetime.now(UTC)
 
 
 class User(Base):
@@ -16,9 +18,14 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     display_name: Mapped[str] = mapped_column(String, nullable=False)
     password_hash: Mapped[str] = mapped_column(String, nullable=False)
+    # "student" | "researcher" | "admin" (see app.auth.ROLES)
+    role: Mapped[str] = mapped_column(String, nullable=False, default="student", server_default="student")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
-    sessions = relationship("Session", back_populates="user")
+    sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan")
+    consents = relationship(
+        "ConsentRecord", back_populates="user", cascade="all, delete-orphan", order_by="ConsentRecord.id"
+    )
 
 
 class Session(Base):
@@ -36,7 +43,9 @@ class Session(Base):
     webcam = relationship("WebcamFeature", back_populates="session", cascade="all, delete-orphan")
     labels = relationship("EffortLabel", back_populates="session", cascade="all, delete-orphan")
     submissions = relationship("Submission", back_populates="session", cascade="all, delete-orphan")
-    experiment_assignment = relationship("ExperimentAssignment", back_populates="session", uselist=False)
+    experiment_assignment = relationship(
+        "ExperimentAssignment", back_populates="session", uselist=False, cascade="all, delete-orphan"
+    )
 
 
 class Event(Base):
@@ -44,9 +53,14 @@ class Event(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
-    ts_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Raw client clock and server receive time (see app/timestamps.py); ts_ms is server time.
+    client_ts_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    received_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    # Event schema version the client sent (app/event_schema.py).
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
 
     session = relationship("Session", back_populates="events")
 
@@ -58,7 +72,10 @@ class WebcamFeature(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
-    ts_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Raw client clock and server receive time (see app/timestamps.py); ts_ms is server time.
+    client_ts_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    received_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     face_present: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     gaze_on_screen: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
@@ -66,6 +83,11 @@ class WebcamFeature(Base):
     blink_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     head_motion: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     away_events: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Tracking quality: frames processed, frame rate, and whether the blink
+    # baseline was calibrated (blink_rate is 0 before). Null for older rows.
+    frames: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fps: Mapped[float | None] = mapped_column(Float, nullable=True)
+    calibrated: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     session = relationship("Session", back_populates="webcam")
 
@@ -77,7 +99,10 @@ class EffortLabel(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
-    ts_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Raw client clock and server receive time (see app/timestamps.py); ts_ms is server time.
+    client_ts_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    received_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     rating_1_7: Mapped[int] = mapped_column(Integer, nullable=False)
 
     session = relationship("Session", back_populates="labels")
@@ -126,3 +151,22 @@ class ExperimentAssignment(Base):
     experiment = relationship("Experiment", back_populates="assignments")
 
 Index("ix_assignment_session", ExperimentAssignment.session_id)
+
+
+class ConsentRecord(Base):
+    """One consent decision. Append-only: the latest row for a user is current."""
+
+    __tablename__ = "consent_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+    consent_version: Mapped[str] = mapped_column(String, nullable=False)
+    age_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    participate: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    telemetry: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    webcam: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
+
+    user = relationship("User", back_populates="consents")
+
+Index("ix_consent_user", ConsentRecord.user_id, ConsentRecord.id)

@@ -1,4 +1,4 @@
-from app.features import aggregate_window, heuristic_load_score
+from app.features import heuristic_load_score
 
 
 def _zeroed_features():

@@ -1,14 +1,19 @@
-from fastapi import APIRouter, Depends
-from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
-from sqlalchemy import select
-from .. import schemas, crud, models
-from ..db import get_db
-from ..features import aggregate_window, heuristic_load_score
 import csv
 import io
 
-router = APIRouter(prefix="/analytics", tags=["analytics"])
+from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import crud, models, schemas
+from ..auth import require_researcher
+from ..db import get_db
+from ..features import SessionWindows
+from ..ml_inference import predict_load
+
+# Research data: researchers and admins only.
+router = APIRouter(prefix="/analytics", tags=["analytics"], dependencies=[Depends(require_researcher)])
 
 
 @router.get("/sessions", response_model=list[schemas.SessionSummary])
@@ -18,22 +23,18 @@ def list_sessions(limit: int = 100, offset: int = 0, db: Session = Depends(get_d
 
 @router.get("/sessions/{session_id}/timeline")
 def session_timeline(session_id: str, db: Session = Depends(get_db)):
-    events = db.execute(
-        select(models.Event).where(models.Event.session_id == session_id).order_by(models.Event.ts_ms)
-    ).scalars().all()
-
-    if not events:
+    windows = SessionWindows(db, session_id)  # two queries for the whole timeline
+    if not windows.events:
         return {"points": []}
 
-    start_ts = events[0].ts_ms
-    end_ts = events[-1].ts_ms
+    start_ts = windows.events[0].ts_ms
+    end_ts = windows.events[-1].ts_ms
     step = 5000  # 5s intervals
 
     points = []
     t = start_ts
     while t <= end_ts:
-        feat = aggregate_window(db, session_id, t)
-        score, conf, label, action = heuristic_load_score(feat)
+        score, conf, label, _ = predict_load(windows.features(t))
         points.append({
             "ts_ms": t,
             "seconds": round((t - start_ts) / 1000, 1),
@@ -53,7 +54,9 @@ def aggregate_stats(db: Session = Depends(get_db)):
 
 @router.get("/feature_correlations")
 def feature_correlations(db: Session = Depends(get_db)):
-    labels = db.execute(select(models.EffortLabel)).scalars().all()
+    labels = db.execute(
+        select(models.EffortLabel).order_by(models.EffortLabel.session_id, models.EffortLabel.ts_ms)
+    ).scalars().all()
     if not labels:
         return {"correlations": {}, "sample_size": 0}
 
@@ -67,8 +70,12 @@ def feature_correlations(db: Session = Depends(get_db)):
     n = 0
 
     data = []
+    windows: SessionWindows | None = None
     for lbl in labels:
-        feat = aggregate_window(db, lbl.session_id, lbl.ts_ms)
+        # Labels are sorted by session, so each session's data is loaded once.
+        if windows is None or windows.session_id != lbl.session_id:
+            windows = SessionWindows(db, lbl.session_id)
+        feat = windows.features(lbl.ts_ms)
         data.append((feat, lbl.rating_1_7))
         for f in feature_names:
             feature_sums[f] += feat.get(f, 0)
@@ -102,33 +109,7 @@ def feature_correlations(db: Session = Depends(get_db)):
 @router.get("/ab_results")
 def ab_results(db: Session = Depends(get_db)):
     """Aggregate variant stats across all experiments for the dashboard."""
-    variants: dict = {}
-
-    experiments = db.execute(select(models.Experiment)).scalars().all()
-    for exp in experiments:
-        assignments = db.execute(
-            select(models.ExperimentAssignment).where(
-                models.ExperimentAssignment.experiment_id == exp.id
-            )
-        ).scalars().all()
-
-        for a in assignments:
-            v = a.variant
-            if v not in variants:
-                variants[v] = {"sessions": 0, "total_submissions": 0, "correct_submissions": 0, "completion_rate": 0.0}
-            variants[v]["sessions"] += 1
-
-            subs = db.execute(
-                select(models.Submission).where(models.Submission.session_id == a.session_id)
-            ).scalars().all()
-            variants[v]["total_submissions"] += len(subs)
-            variants[v]["correct_submissions"] += sum(1 for s in subs if s.correct)
-
-    for v in variants.values():
-        total = v["total_submissions"]
-        v["completion_rate"] = round(v["correct_submissions"] / total, 3) if total > 0 else 0.0
-
-    return {"variants": variants}
+    return {"variants": crud.variant_submission_stats(db)}
 
 
 @router.get("/export/csv")

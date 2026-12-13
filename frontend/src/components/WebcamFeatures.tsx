@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FaceMeshProcessor } from "../lib/faceMeshProcessor";
+import { errorMessage } from "../lib/api";
 import type { WebcamFeature } from "../lib/types";
 
 export default function WebcamFeatures({
@@ -11,7 +12,8 @@ export default function WebcamFeatures({
   enabled: boolean;
   onFeatures: (f: WebcamFeature) => void;
 }) {
-  const [status, setStatus] = useState<"off" | "starting" | "on" | "blocked">("off");
+  const [rawStatus, setStatus] = useState<"off" | "starting" | "on" | "blocked" | "unavailable">("off");
+  const status = enabled ? rawStatus : "off";
   const videoRef = useRef<HTMLVideoElement>(null);
   const processorRef = useRef<FaceMeshProcessor | null>(null);
 
@@ -21,7 +23,6 @@ export default function WebcamFeatures({
         processorRef.current.stop();
         processorRef.current = null;
       }
-      setStatus("off");
       return;
     }
 
@@ -40,10 +41,12 @@ export default function WebcamFeatures({
         }
         processorRef.current = processor;
         setStatus("on");
-      } catch (err: any) {
+      } catch (err) {
         if (!cancelled) {
-          setStatus("blocked");
-          console.warn("Webcam access denied:", err.message);
+          // Camera permission errors are DOMExceptions; anything else means the model didn't load.
+          const denied = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "NotFoundError");
+          setStatus(denied ? "blocked" : "unavailable");
+          console.warn("Webcam features unavailable:", errorMessage(err));
         }
       }
     }
@@ -66,18 +69,26 @@ export default function WebcamFeatures({
           className={`inline-block w-2.5 h-2.5 rounded-full ${
             status === "on" ? "bg-green-400 animate-pulse" :
             status === "starting" ? "bg-yellow-400 animate-pulse" :
-            status === "blocked" ? "bg-red-400" :
+            status === "blocked" || status === "unavailable" ? "bg-red-400" :
             "bg-gray-500"
           }`}
         />
         <span className="font-medium">
-          Webcam: {status === "on" ? "Active" : status === "starting" ? "Starting..." : status === "blocked" ? "Permission denied" : "Off"}
+          Webcam: {status === "on" ? "Active" : status === "starting" ? "Starting..." : status === "blocked" ? "Permission denied" : status === "unavailable" ? "Face tracking unavailable" : "Off"}
         </span>
       </div>
       <p className="text-xs text-gray-400">
-        Privacy-safe: only numeric features extracted. No video data is stored or transmitted.
+        Face tracking runs in your browser. Only numbers (blink rate, gaze, head movement) are sent; no images
+        or video are stored or transmitted.
       </p>
-      <video ref={videoRef} className="hidden" playsInline muted />
+      {/* A self-view while the camera is on, so it is never on unnoticed. Rendered (not display:none) so frames decode. */}
+      <video
+        ref={videoRef}
+        className={status === "on" ? "w-40 rounded-md -scale-x-100 opacity-80" : "absolute w-px h-px opacity-0 pointer-events-none"}
+        playsInline
+        muted
+        aria-label="Webcam preview"
+      />
     </div>
   );
 }

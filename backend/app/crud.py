@@ -1,9 +1,16 @@
+from typing import Any
+
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func
+
 from . import models
+from .event_schema import EventRejected, validate_event
+from .timestamps import ClockCorrection
 
 
-def upsert_session(db: Session, session_id: str, consent_telemetry: bool, consent_webcam: bool, user_id: str | None = None):
+def upsert_session(
+    db: Session, session_id: str, consent_telemetry: bool, consent_webcam: bool, user_id: str | None = None
+):
     s = db.get(models.Session, session_id)
     if s:
         s.consent_telemetry = consent_telemetry
@@ -11,23 +18,63 @@ def upsert_session(db: Session, session_id: str, consent_telemetry: bool, consen
         if user_id:
             s.user_id = user_id
         return s
-    s = models.Session(id=session_id, consent_telemetry=consent_telemetry, consent_webcam=consent_webcam, user_id=user_id)
+    s = models.Session(
+        id=session_id, consent_telemetry=consent_telemetry, consent_webcam=consent_webcam, user_id=user_id
+    )
     db.add(s)
     return s
 
 
-def add_events(db: Session, session_id: str, events: list[dict]):
-    for e in events:
-        db.add(models.Event(session_id=session_id, ts_ms=e["ts_ms"], name=e["name"], payload=e.get("payload", {})))
+def add_events(
+    db: Session, session_id: str, events: list[dict], clock: ClockCorrection, schema_version: int = 1,
+) -> tuple[int, list[dict]]:
+    """Validate and store events in server time.
+
+    Returns (kept, rejected), where rejected lists ``{"index", "reason"}`` for
+    each event dropped by the schema or the timestamp checks.
+    """
+    kept = 0
+    rejected: list[dict] = []
+    for i, e in enumerate(events):
+        try:
+            payload = validate_event(e["name"], e.get("payload") or {}, schema_version)
+        except EventRejected as err:
+            rejected.append({"index": i, "reason": str(err)})
+            continue
+        ts = clock.correct(e["ts_ms"])
+        if ts is None:
+            rejected.append({"index": i, "reason": "timestamp out of range"})
+            continue
+        db.add(models.Event(
+            session_id=session_id, ts_ms=ts, client_ts_ms=e["ts_ms"], received_at_ms=clock.received_at_ms,
+            name=e["name"], payload=payload, schema_version=schema_version,
+        ))
+        kept += 1
+    return kept, rejected
 
 
-def add_webcam_features(db: Session, session_id: str, feats: list[dict]):
+def add_webcam_features(db: Session, session_id: str, feats: list[dict], clock: ClockCorrection) -> int:
+    kept = 0
     for f in feats:
-        db.add(models.WebcamFeature(session_id=session_id, **f))
+        ts = clock.correct(f["ts_ms"])
+        if ts is None:
+            continue
+        values = {k: v for k, v in f.items() if k != "ts_ms"}
+        db.add(models.WebcamFeature(
+            session_id=session_id, ts_ms=ts, client_ts_ms=f["ts_ms"], received_at_ms=clock.received_at_ms, **values,
+        ))
+        kept += 1
+    return kept
 
 
-def add_effort_label(db: Session, session_id: str, ts_ms: int, rating_1_7: int):
-    db.add(models.EffortLabel(session_id=session_id, ts_ms=ts_ms, rating_1_7=rating_1_7))
+def add_effort_label(db: Session, session_id: str, ts_ms: int, rating_1_7: int, clock: ClockCorrection) -> bool:
+    ts = clock.correct(ts_ms)
+    if ts is None:
+        return False
+    db.add(models.EffortLabel(
+        session_id=session_id, ts_ms=ts, client_ts_ms=ts_ms, received_at_ms=clock.received_at_ms, rating_1_7=rating_1_7,
+    ))
+    return True
 
 
 # --- Auth ---
@@ -44,7 +91,15 @@ def get_user_by_email(db: Session, email: str) -> models.User | None:
 
 # --- Submissions ---
 
-def add_submission(db: Session, session_id: str, problem_id: str, code: str, correct: bool, tests_passed: int, tests_total: int) -> models.Submission:
+def add_submission(
+    db: Session,
+    session_id: str,
+    problem_id: str,
+    code: str,
+    correct: bool,
+    tests_passed: int,
+    tests_total: int,
+) -> models.Submission:
     sub = models.Submission(
         session_id=session_id, problem_id=problem_id, code=code,
         correct=correct, tests_passed=tests_passed, tests_total=tests_total,
@@ -54,7 +109,7 @@ def add_submission(db: Session, session_id: str, problem_id: str, code: str, cor
 
 
 def get_session_submissions(db: Session, session_id: str) -> list[models.Submission]:
-    return db.execute(select(models.Submission).where(models.Submission.session_id == session_id)).scalars().all()
+    return list(db.execute(select(models.Submission).where(models.Submission.session_id == session_id)).scalars())
 
 
 def get_solved_problem_ids(db: Session, session_id: str) -> set[str]:
@@ -65,6 +120,20 @@ def get_solved_problem_ids(db: Session, session_id: str) -> set[str]:
         )
     ).scalars().all()
     return set(rows)
+
+
+def get_last_solved_difficulty(db: Session, session_id: str) -> int | None:
+    """Difficulty of the most recently solved problem in this session, if any."""
+    from .problems import get_problem
+
+    pid = db.execute(
+        select(models.Submission.problem_id)
+        .where(models.Submission.session_id == session_id, models.Submission.correct == True)  # noqa: E712
+        .order_by(models.Submission.submitted_at.desc(), models.Submission.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    problem = get_problem(pid) if pid else None
+    return problem["difficulty"] if problem else None
 
 
 def get_user_solved_problem_ids(db: Session, user_id: str) -> list[str]:
@@ -109,42 +178,76 @@ def get_session_variant(db: Session, session_id: str) -> str | None:
 # --- Analytics ---
 
 def get_all_sessions_summary(db: Session, limit: int = 100, offset: int = 0) -> list[dict]:
-    sessions = db.execute(
-        select(models.Session).order_by(models.Session.created_at.desc()).limit(limit).offset(offset)
-    ).scalars().all()
+    """One row per session with counts; a single query regardless of page size."""
+    ev = (
+        select(models.Event.session_id, func.count().label("n"))
+        .group_by(models.Event.session_id)
+        .subquery()
+    )
+    sub = (
+        select(
+            models.Submission.session_id,
+            func.count().label("n"),
+            func.sum(case((models.Submission.correct.is_(True), 1), else_=0)).label("solved"),
+        )
+        .group_by(models.Submission.session_id)
+        .subquery()
+    )
+    lbl = (
+        select(models.EffortLabel.session_id, func.avg(models.EffortLabel.rating_1_7).label("mean"))
+        .group_by(models.EffortLabel.session_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(models.Session, models.User.email, ev.c.n, sub.c.n, sub.c.solved, lbl.c.mean)
+        .outerjoin(models.User, models.Session.user_id == models.User.id)
+        .outerjoin(ev, ev.c.session_id == models.Session.id)
+        .outerjoin(sub, sub.c.session_id == models.Session.id)
+        .outerjoin(lbl, lbl.c.session_id == models.Session.id)
+        .order_by(models.Session.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
 
-    results = []
-    for s in sessions:
-        event_count = db.execute(
-            select(func.count()).select_from(models.Event).where(models.Event.session_id == s.id)
-        ).scalar()
-        sub_count = db.execute(
-            select(func.count()).select_from(models.Submission).where(models.Submission.session_id == s.id)
-        ).scalar()
-        solved_count = db.execute(
-            select(func.count()).select_from(models.Submission).where(
-                models.Submission.session_id == s.id, models.Submission.correct == True
-            )
-        ).scalar()
-
-        mean_load = db.execute(
-            select(func.avg(models.EffortLabel.rating_1_7)).where(
-                models.EffortLabel.session_id == s.id
-            )
-        ).scalar()
-        # Normalize effort rating 1-7 to 0-1 load score
-        mean_load_normalized = round((mean_load - 1) / 6, 3) if mean_load is not None else None
-
-        results.append({
+    return [
+        {
             "session_id": s.id,
-            "user_email": s.user.email if s.user else None,
+            "user_email": email,
             "created_at": s.created_at.isoformat(),
-            "event_count": event_count,
-            "mean_load": mean_load_normalized,
-            "problems_attempted": sub_count,
-            "problems_solved": solved_count,
-        })
-    return results
+            "event_count": n_events or 0,
+            # Effort rating 1-7 normalized to a 0-1 load score
+            "mean_load": round((mean - 1) / 6, 3) if mean is not None else None,
+            "problems_attempted": n_subs or 0,
+            "problems_solved": int(solved or 0),
+        }
+        for s, email, n_events, n_subs, solved, mean in rows
+    ]
+
+
+def variant_submission_stats(db: Session, experiment_id: str | None = None) -> dict:
+    """Per-variant session and submission counts, in two grouped queries."""
+    A, S = models.ExperimentAssignment, models.Submission
+    filt = [A.experiment_id == experiment_id] if experiment_id else []
+
+    sessions = db.execute(
+        select(A.variant, func.count(A.id)).where(*filt).group_by(A.variant)
+    ).all()
+    subs = db.execute(
+        select(A.variant, func.count(S.id), func.sum(case((S.correct.is_(True), 1), else_=0)))
+        .join(S, S.session_id == A.session_id)
+        .where(*filt)
+        .group_by(A.variant)
+    ).all()
+
+    variants: dict = {
+        v: {"sessions": n, "total_submissions": 0, "correct_submissions": 0, "completion_rate": 0.0}
+        for v, n in sessions
+    }
+    for v, total, correct in subs:
+        variants[v]["total_submissions"] = total
+        variants[v]["correct_submissions"] = int(correct or 0)
+        variants[v]["completion_rate"] = round(int(correct or 0) / total, 3) if total else 0.0
+    return variants
 
 
 def get_aggregate_stats(db: Session) -> dict:
@@ -155,4 +258,96 @@ def get_aggregate_stats(db: Session) -> dict:
         "total_events": db.execute(select(func.count()).select_from(models.Event)).scalar(),
         "total_users": db.execute(select(func.count()).select_from(models.User)).scalar(),
         "mean_load_score": mean_load_score,
+    }
+
+
+# --- Consent and data rights ---
+
+
+def latest_consent(db: Session, user_id: str) -> models.ConsentRecord | None:
+    return db.execute(
+        select(models.ConsentRecord)
+        .where(models.ConsentRecord.user_id == user_id)
+        .order_by(models.ConsentRecord.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+
+
+def current_consent(db: Session, user_id: str) -> models.ConsentRecord | None:
+    """The user's consent if it is for the current document and they agreed to take part."""
+    from .consent import CONSENT_VERSION
+
+    rec = latest_consent(db, user_id)
+    if rec is None or rec.consent_version != CONSENT_VERSION or not rec.participate:
+        return None
+    return rec
+
+
+def _user_session_ids(user_id: str):
+    return select(models.Session.id).where(models.Session.user_id == user_id).scalar_subquery()
+
+
+def delete_user_data(db: Session, user_id: str, include_account: bool = False) -> dict:
+    """Delete everything recorded about a user's study sessions (bulk deletes, FK order).
+
+    With ``include_account`` the user row and consent history go too.
+    Returns row counts per table.
+    """
+    sids = _user_session_ids(user_id)
+    counts = {}
+    for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.Submission,
+                  models.ExperimentAssignment):
+        counts[model.__tablename__] = db.execute(
+            delete(model).where(model.session_id.in_(sids)).execution_options(synchronize_session=False)
+        ).rowcount
+    counts["sessions"] = db.execute(
+        delete(models.Session).where(models.Session.user_id == user_id).execution_options(synchronize_session=False)
+    ).rowcount
+    if include_account:
+        counts["consent_records"] = db.execute(
+            delete(models.ConsentRecord).where(models.ConsentRecord.user_id == user_id)
+            .execution_options(synchronize_session=False)
+        ).rowcount
+        counts["users"] = db.execute(
+            delete(models.User).where(models.User.id == user_id).execution_options(synchronize_session=False)
+        ).rowcount
+    db.expire_all()
+    return counts
+
+
+def export_user_data(db: Session, user: models.User) -> dict:
+    """Everything stored about ``user``, as JSON-ready dicts."""
+    def row(obj) -> dict:
+        out = {}
+        for col in obj.__table__.columns:
+            v = getattr(obj, col.name)
+            out[col.name] = v.isoformat() if hasattr(v, "isoformat") else v
+        return out
+
+    sessions = db.execute(
+        select(models.Session).where(models.Session.user_id == user.id).order_by(models.Session.created_at)
+    ).scalars().all()
+    by_session: dict[str, dict] = {s.id: {**row(s), "events": [], "webcam_features": [], "effort_labels": [],
+                                          "submissions": [], "experiment_assignment": None} for s in sessions}
+    sids = _user_session_ids(user.id)
+    per_session: list[tuple[Any, str]] = [
+        (models.Event, "events"), (models.WebcamFeature, "webcam_features"),
+        (models.EffortLabel, "effort_labels"), (models.Submission, "submissions"),
+    ]
+    for model, key in per_session:
+        for obj in db.execute(select(model).where(model.session_id.in_(sids)).order_by(model.id)).scalars():
+            by_session[obj.session_id][key].append(row(obj))
+    for a in db.execute(
+        select(models.ExperimentAssignment).where(models.ExperimentAssignment.session_id.in_(sids))
+    ).scalars():
+        by_session[a.session_id]["experiment_assignment"] = row(a)
+
+    consents = db.execute(
+        select(models.ConsentRecord).where(models.ConsentRecord.user_id == user.id).order_by(models.ConsentRecord.id)
+    ).scalars().all()
+    return {
+        "user": {"id": user.id, "email": user.email, "display_name": user.display_name, "role": user.role,
+                 "created_at": user.created_at.isoformat() if user.created_at else None},
+        "consent_records": [row(c) for c in consents],
+        "sessions": list(by_session.values()),
     }

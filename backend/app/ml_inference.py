@@ -1,8 +1,12 @@
 import json
-from pathlib import Path
+import logging
 
-MODEL_PATH = Path(__file__).parent.parent.parent / "ml" / "artifacts" / "load_model.joblib"
-FEATURES_PATH = Path(__file__).parent.parent.parent / "ml" / "artifacts" / "feature_names.json"
+from .settings import settings
+
+logger = logging.getLogger(__name__)
+
+MODEL_PATH = settings.ml_artifacts_dir / "load_model.joblib"
+FEATURES_PATH = settings.ml_artifacts_dir / "feature_names.json"
 
 _model = None
 _feature_names = None
@@ -26,13 +30,23 @@ def reload_model():
 
 
 def predict_load(features: dict) -> tuple[float, float, str, str | None]:
-    model, feature_names = get_model()
+    """The single load-estimation path: the trained model if present, else the heuristic."""
+    from .features import heuristic_load_score
+
+    try:
+        model, feature_names = get_model()
+    except Exception:
+        logger.exception("Failed to load ML model; falling back to heuristic")
+        model, feature_names = None, None
     if model is None:
-        from .features import heuristic_load_score
         return heuristic_load_score(features)
 
     X = [[features.get(f, 0.0) for f in feature_names]]
-    raw_score = float(model.predict(X)[0])
+    try:
+        raw_score = float(model.predict(X)[0])
+    except Exception:
+        logger.exception("ML prediction failed; falling back to heuristic")
+        return heuristic_load_score(features)
     score = max(0.0, min(1.0, (raw_score - 1) / 6))
 
     if score < 0.33:

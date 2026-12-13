@@ -7,7 +7,7 @@ def test_aggregate_stats_empty(client):
     data = resp.json()
     assert data["total_sessions"] == 0
     assert data["total_events"] == 0
-    assert data["total_users"] == 0
+    assert data["total_users"] == 1  # the logged-in researcher
     assert data["mean_load_score"] is None
 
 
@@ -77,7 +77,6 @@ def test_ab_results_with_experiment(client, seeded_session):
         "config": {"weights": {"control": 50, "heuristic": 50}},
     })
     assert exp_resp.status_code == 200
-    exp_id = exp_resp.json()["id"]
 
     # Manually assign a session to a variant via the DB (no API for this)
     # Instead, test that the endpoint returns the right shape

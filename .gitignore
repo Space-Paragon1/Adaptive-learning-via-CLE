@@ -108,3 +108,6 @@ ml/artifacts/plots/*.png
 # =========================
 .ipynb_checkpoints/
 *.tsbuildinfo
+
+# MediaPipe runtime and model, fetched by frontend/scripts/fetch-face-model.mjs
+frontend/public/mediapipe/

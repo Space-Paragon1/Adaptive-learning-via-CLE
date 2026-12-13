@@ -143,10 +143,34 @@ Goal: everything the README claims actually works.
 
 ### Phase 2: Real sensing (3–4 weeks)
 
-- [ ] **Webcam.** Use MediaPipe **Face Landmarker** (`@mediapipe/tasks-vision`) in a worker at about 10–15 fps. Compute real EAR-based blinks with a per-user calibrated threshold, iris-based gaze, head pose from the facial transformation matrix, face presence, and a frame-quality flag. Still send only numbers.
-- [ ] **Richer telemetry.** Capture inter-key interval distributions (bursts vs pauses), edit-distance trajectory, compile and runtime error *types* parsed from messages, run-without-change loops, idle time, tab and visibility switches, scroll-back to the problem text, and time to first keystroke.
-- [ ] **Event schema.** Version the event schema in shared TypeScript and Python types (generate one from the other with OpenAPI), and validate `payload` shapes on the server.
-- [ ] **Consent flow.** Add a real consent screen with separate toggles, a "what we collect" page, and data export and deletion endpoints.
+- [x] **Webcam.** Use MediaPipe **Face Landmarker** (`@mediapipe/tasks-vision`) in a worker at about 10–15 fps. Compute real EAR-based blinks with a per-user calibrated threshold, iris-based gaze, head pose from the facial transformation matrix, face presence, and a frame-quality flag. Still send only numbers.
+- [~] **Richer telemetry.** Capture inter-key interval distributions (bursts vs pauses), edit-distance trajectory, compile and runtime error *types* parsed from messages, run-without-change loops, idle time, tab and visibility switches, scroll-back to the problem text, and time to first keystroke.
+- [x] **Event schema.** Version the event schema in shared TypeScript and Python types (generate one from the other with OpenAPI), and validate `payload` shapes on the server.
+- [x] **Consent flow.** Add a real consent screen with separate toggles, a "what we collect" page, and data export and deletion endpoints.
+
+> **Phase 2 status (2026-12-13):** built and tested; the gate is the first real-face check below.
+> - **Consent:** versioned consent document, append-only consent records, separate choices
+>   (18+, take part, telemetry, webcam). Sessions can't start without consent, and ingestion
+>   checks it. A Privacy & data page lets participants change choices, download everything
+>   (`GET /me/data`) and delete their data or account. Admins can delete a user's data.
+> - **Event schema:** `backend/app/event_schema.py` validates every event's payload strictly
+>   (unknown fields, free text and out-of-range values are rejected one by one, with reasons).
+>   Schema v2; v1 batches are still accepted. `GET /events/schema` publishes it. The TypeScript
+>   side (`frontend/src/lib/eventSchema.ts`) is kept in step by hand, not generated; the e2e
+>   test asserts the real client sends nothing the server rejects.
+> - **Telemetry:** inter-key interval stats, time to first keystroke, idle time, tab switches
+>   with hidden time, runs without changes, JS error class (never the message).
+>   **Not done:** edit-distance trajectory and scroll-back to the problem text. The new
+>   features are in the training export but not in the current model, which still uses the
+>   original 14.
+> - **Webcam:** Face Landmarker in the browser at up to 15 fps, wasm and model self-hosted
+>   (model pinned by SHA-256). Per-person EAR blink baseline, iris + head-pose gaze, head
+>   motion as angular speed, face presence, away events (≥1 s), and quality fields (frames,
+>   fps, calibrated). The geometry is unit-tested on synthetic faces; e2e runs the real model
+>   on Chromium's fake camera. It runs on the main thread with a capped frame rate, not in a
+>   worker. **Not verified on a real face yet:** before a pilot, check blink counts and gaze
+>   against a few recorded sessions and tune `ON_SCREEN` and the blink ratios in
+>   `frontend/src/lib/faceGeometry.ts`. Earlier webcam rows were simulated: discard them.
 
 ### Phase 3: Real labels and a real model (4–6 weeks, overlaps with the Phase 5 pilot)
 

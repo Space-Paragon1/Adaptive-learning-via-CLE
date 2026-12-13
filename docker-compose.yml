@@ -48,7 +48,7 @@ services:
       RUNNER_URL: http://runner:8080
       RUNNER_TOKEN: dev-runner-token-change-me
       DATABASE_URL: postgresql+psycopg://alt_user:alt_pass@db:5432/adaptive_load
-      SECRET_KEY: dev-secret-change-me
+      SECRET_KEY: dev-only-secret-change-me-before-deploying
       ALLOWED_ORIGINS: "http://localhost:3000"
     # Dev only: live-reload the API when backend/app changes. The image's
     # default command runs without --reload.

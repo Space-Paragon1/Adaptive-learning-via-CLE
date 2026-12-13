@@ -35,6 +35,8 @@ FEATURE_COLS = [
     "hint_open", "run_code", "pause_mean_ms", "delete_ratio",
     "face_present", "gaze_on_screen", "gaze_dispersion",
     "blink_rate", "head_motion", "away_events",
+    # Event schema v2; not used by the current model, exported for the next one.
+    "iki_median_ms", "long_pauses", "idle_ms", "tab_switches", "tab_hidden_ms", "runs_without_change",
 ]
 
 

@@ -59,6 +59,8 @@ class Event(Base):
     received_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    # Event schema version the client sent (app/event_schema.py).
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
 
     session = relationship("Session", back_populates="events")
 

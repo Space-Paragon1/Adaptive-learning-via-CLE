@@ -10,7 +10,7 @@ const SOLUTIONS: Record<string, string> = {
   "Is Prime": "function isPrime(n) { for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return n >= 2; }",
 };
 
-async function register(page: Page, email: string) {
+async function register(page: Page, email: string, { telemetry = true } = {}) {
   await page.goto("/");
   await page.getByRole("button", { name: "Register" }).click();
   await page.getByPlaceholder("Display Name").fill("E2E Student");
@@ -23,7 +23,7 @@ async function register(page: Page, email: string) {
   await expect(agree).toBeDisabled();
   await page.getByLabel("I am 18 or older.").check();
   await page.getByLabel("I agree to take part in this study.").check();
-  await page.getByLabel("Collect interaction telemetry.").check();
+  if (telemetry) await page.getByLabel("Collect interaction telemetry.").check();
   await agree.click();
   await expect(page.getByLabel("Code editor")).toBeVisible();
 }
@@ -37,6 +37,12 @@ async function currentTitle(page: Page): Promise<string> {
 }
 
 test("register, run tests locally, submit, and rate effort", async ({ page }) => {
+  // Every event the real client sends must pass the server's schema.
+  const batches: { dropped: number; rejected: unknown[] }[] = [];
+  page.on("response", async (r) => {
+    if (r.url().endsWith("/events/batch") && r.ok()) batches.push(await r.json());
+  });
+
   const email = `student-${Date.now()}@example.com`;
   await register(page, email);
 
@@ -73,6 +79,23 @@ test("register, run tests locally, submit, and rate effort", async ({ page }) =>
   // The next problem loads and differs from the solved one.
   await page.getByRole("button", { name: "Next Problem" }).click();
   await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
+
+  // Let the last telemetry batch flush, then check nothing was rejected.
+  await expect.poll(() => batches.length, { timeout: 5_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(2_000);
+  expect(batches.flatMap((b) => b.rejected)).toEqual([]);
+});
+
+test("without telemetry consent the tutor works and sends no events", async ({ page }) => {
+  let eventPosts = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/events/batch")) eventPosts++;
+  });
+  await register(page, `student5-${Date.now()}@example.com`, { telemetry: false });
+  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await page.getByLabel("Code editor").fill("function f() {}");
+  await page.waitForTimeout(3_000);
+  expect(eventPosts).toBe(0);
 });
 
 test("students don't see the research dashboard", async ({ page }) => {

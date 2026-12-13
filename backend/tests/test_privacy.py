@@ -5,6 +5,7 @@ import pytest
 from app import consent as consent_mod
 from app import models
 from app.consent import CONSENT_VERSION
+from tests.events import ev
 
 
 def _consent(c, **overrides):
@@ -97,7 +98,7 @@ def test_consent_history_is_append_only(student_client, test_db):
 
 def _seed_activity(c, sid="data-s"):
     _session(c, sid)
-    c.post("/events/batch", json={"session_id": sid, "events": [{"ts_ms": 5, "name": "run_code"}]})
+    c.post("/events/batch", json={"session_id": sid, "events": [ev("run_code", 5)]})
     c.post("/webcam/batch", json={"session_id": sid, "features": [{"ts_ms": 5, "blink_rate": 0.3}]})
     c.post("/labels/effort", json={"session_id": sid, "ts_ms": 5, "rating_1_7": 4})
     c.post("/problems/submit", json={"session_id": sid, "problem_id": "sum_two", "code": "x"})

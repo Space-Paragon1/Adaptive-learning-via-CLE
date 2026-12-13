@@ -19,9 +19,9 @@ graph LR
 ## Features
 
 - **Real-time cognitive load estimation** from 14 behavioral + visual signals
-- **Adaptive problem sequencing** — difficulty adjusts based on estimated load (LOW → harder, HIGH → easier)
-- **Privacy-first webcam processing** — Face Mesh runs in-browser, only 6 numeric features transmitted
-- **39 CS problems** across 8 categories (basics, strings, arrays, sorting, recursion, dynamic programming, data structures, OOP)
+- **Adaptive problem sequencing** — difficulty moves one level from the learner's current level based on estimated load (LOW → +1, HIGH → −1, otherwise stay)
+- **Privacy-first webcam pipeline** — only numeric features are transmitted, never video. ⚠️ *The webcam features are currently **simulated** (random values while the camera is on); the real MediaPipe implementation is in progress (roadmap Phase 2). Do not use webcam-based results for research yet.*
+- **38 CS problems** across 7 categories (basics, strings, arrays, sorting, recursion, dynamic programming, data structures), each with a server-side reference solution that CI grades on every push
 - **ML training pipeline** — GradientBoosting / RandomForest / Ridge with 5-fold CV
 - **Admin retraining endpoint** — `POST /admin/retrain` exports real labeled data and hot-swaps the model
 - **A/B testing framework** — deterministic hash-based variant assignment with chi-squared significance testing
@@ -65,6 +65,9 @@ source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
+# Create / upgrade the database schema (Alembic manages the schema)
+alembic upgrade head
+
 # Start the API server (use venv Python explicitly on Windows)
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 # API docs at http://localhost:8000/docs
@@ -78,7 +81,7 @@ pip install -r requirements.txt
 #### Frontend (new terminal)
 ```bash
 cd frontend
-npm install --legacy-peer-deps
+npm install
 npm run dev
 # Open http://localhost:3000
 ```
@@ -121,7 +124,7 @@ Once trained, the backend automatically loads the model and uses ML predictions 
 | Rate Limiting | slowapi |
 | Database | SQLite (dev) / PostgreSQL 16 (prod) |
 | ML | scikit-learn, scipy, pandas, numpy, joblib |
-| Webcam | FaceMesh (in-browser), EAR blink detection |
+| Webcam | Simulated features for now; MediaPipe Face Landmarker planned (Phase 2) |
 | CI/CD | GitHub Actions, Docker Compose, pytest |
 | Migrations | Alembic |
 
@@ -141,18 +144,23 @@ Once trained, the backend automatically loads the model and uses ML predictions 
 
 ## Problem Bank
 
-39 problems across 8 categories and 5 difficulty levels:
+38 problems across 7 categories and 5 difficulty levels:
 
 | Category | Count | Difficulty |
 |----------|-------|-----------|
 | Basics | 6 | 1 |
 | Strings | 6 | 2 |
-| Arrays | 7 | 3 |
+| Arrays | 8 | 3 |
 | Sorting | 2 | 3 |
 | Recursion | 6 | 4 |
 | Dynamic Programming | 2 | 4 |
-| Data Structures | 7 | 5 |
-| Strings (advanced) | 3 | 5 |
+| Data Structures | 6 | 5 |
+| Arrays / Strings (advanced) | 2 | 5 |
+
+Every problem declares the `function_name` the grader calls, and has a reference
+solution in `backend/app/reference_solutions.py` (never sent to clients).
+`tests/test_grader.py` runs each reference solution through the real grader, so a
+problem that can't be solved correctly fails CI.
 
 ## Project Structure
 
@@ -177,7 +185,8 @@ adaptive-load-tutor/
 │       ├── settings.py                # Pydantic settings (env vars)
 │       ├── features.py                # Load aggregation + heuristic scoring
 │       ├── ml_inference.py            # ML model loading + prediction + hot-swap
-│       ├── problems.py                # 39-problem bank
+│       ├── problems.py                # 38-problem bank
+│       ├── reference_solutions.py     # server-side reference solutions
 │       ├── sequencer.py               # Adaptive problem selection + JS eval
 │       ├── ab_testing.py              # A/B experiment engine
 │       └── routers/
@@ -242,7 +251,7 @@ Full interactive docs at **http://localhost:8000/docs**
 | POST | `/webcam/batch` | Ingest webcam features (60 req/min limit) |
 | POST | `/labels/effort` | Submit effort rating 1–7 (30 req/min limit) |
 | GET | `/load/{session_id}` | Get cognitive load estimate |
-| GET | `/problems` | List all 39 problems |
+| GET | `/problems` | List all problems |
 | GET | `/problems/{id}` | Problem detail with hints |
 | GET | `/problems/next/{session_id}` | Adaptive next problem |
 | POST | `/problems/submit` | Submit + evaluate solution |
@@ -268,13 +277,15 @@ Full interactive docs at **http://localhost:8000/docs**
 ## Running Tests
 
 ```bash
-# Backend — 34 tests, all passing
+# Backend (needs Node.js on PATH for the grader tests)
 cd backend
 pip install -r requirements-dev.txt
 pytest -v
 
 # Frontend
 cd frontend
+npm run lint
+npm run typecheck
 npm test
 ```
 
@@ -288,7 +299,7 @@ This system supports formal A/B studies comparing adaptive vs. static tutoring. 
 
 ## Ethics & Privacy
 
-- **No raw video stored** — all webcam processing happens in-browser
+- **No raw video stored** — webcam processing happens in-browser (features are simulated until Phase 2 ships)
 - **Explicit consent** required for webcam features (opt-in toggle)
 - **Feature-only transmission** — only 6 numeric values per 2-second window
 - **Anonymized sessions** — random UUIDs, no PII in telemetry
@@ -299,13 +310,12 @@ This system supports formal A/B studies comparing adaptive vs. static tutoring. 
 | Issue | Solution |
 |-------|---------|
 | `OSError: [Errno 22] Invalid argument` on startup | OneDrive placeholder files: run `.venv\Scripts\pip install --force-reinstall anyio websockets` |
-| `no such column: sessions.user_id` | Stale SQLite DB: run `ALTER TABLE sessions ADD COLUMN user_id VARCHAR` or delete `adaptive_load.db` |
+| `no such table` / `no such column` | Run `alembic upgrade head` in `backend/`. A pre-Alembic SQLite DB can be deleted, or marked as current with `alembic stamp head` |
 | Port 3000 already in use | Run `Stop-Process -Id <pid> -Force` or use `npm run dev -- --port 3001` |
-| `Cannot find module 'tailwindcss'` | Run `npm install --legacy-peer-deps` in frontend/ |
+| `Cannot find module 'tailwindcss'` | Run `npm install` in frontend/ |
 | `Failed to fetch` on login | Ensure backend is running on port 8000 |
 | `passlib` / bcrypt errors on Python 3.13 | Already fixed — uses `bcrypt` directly |
-| Turbopack config warning | Already fixed — `turbopack: {}` in next.config.js |
-| `ERESOLVE` peer conflict | Use `npm install --legacy-peer-deps` |
+| Turbopack config warning | Already fixed — `turbopack: {}` in next.config.mjs |
 
 ## Author
 

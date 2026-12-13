@@ -14,7 +14,12 @@ import Navbar from "./Navbar";
 import type { Problem, ProblemListItem, LoadEstimate, SubmissionResult, WebcamFeature } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 
-export default function Tutor() {
+export interface TutorConsent {
+  telemetry: boolean;
+  webcam: boolean;
+}
+
+export default function Tutor({ consent }: { consent: TutorConsent }) {
   const { isAuthenticated } = useAuth();
   // Tutor only renders client-side after login, so window.crypto is available.
   const [sessionId] = useState<string>(() => window.crypto.randomUUID());
@@ -43,8 +48,9 @@ export default function Tutor() {
   }, [isAuthenticated]);
 
   const telemetry = useMemo(() => {
-    return sessionId ? new Telemetry(sessionId) : null;
-  }, [sessionId]);
+    // Without telemetry consent nothing is logged or sent.
+    return sessionId && consent.telemetry ? new Telemetry(sessionId) : null;
+  }, [sessionId, consent.telemetry]);
 
   // Create the session on the backend (and update its consent flags). Every
   // session-scoped call waits for this: the API rejects unknown sessions.
@@ -53,12 +59,12 @@ export default function Tutor() {
     if (!sessionId) return;
     postJSON("/sessions", {
       session_id: sessionId,
-      consent_telemetry: true,
+      consent_telemetry: consent.telemetry,
       consent_webcam: consentWebcam,
     })
       .then(() => setSessionReady(true))
       .catch(() => {});
-  }, [sessionId, consentWebcam]);
+  }, [sessionId, consentWebcam, consent.telemetry]);
 
   // Start telemetry batching
   useEffect(() => {
@@ -359,10 +365,14 @@ export default function Tutor() {
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-semibold text-gray-400 uppercase">Webcam</h3>
-                <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+                <label
+                  className={`flex items-center gap-2 text-sm text-gray-300 ${consent.webcam ? "cursor-pointer" : "opacity-50"}`}
+                  title={consent.webcam ? undefined : "Turn on webcam consent under Privacy & data first"}
+                >
                   <input
                     type="checkbox"
-                    checked={consentWebcam}
+                    disabled={!consent.webcam}
+                    checked={consentWebcam && consent.webcam}
                     onChange={(e) => {
                       setConsentWebcam(e.target.checked);
                       // Withdrawing consent discards anything not yet sent.
@@ -374,7 +384,7 @@ export default function Tutor() {
                   Enable
                 </label>
               </div>
-              <WebcamFeatures enabled={consentWebcam} onFeatures={onWebcamFeatures} />
+              <WebcamFeatures enabled={consentWebcam && consent.webcam} onFeatures={onWebcamFeatures} />
             </div>
           </div>
         </main>

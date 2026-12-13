@@ -63,8 +63,9 @@ def test_db():
 def make_client(test_db):
     """Factory for TestClients sharing the test DB.
 
-    ``make_client(role)`` registers a fresh user, gives it ``role`` and returns a
-    client holding that user's auth cookie. ``make_client(None)`` is anonymous.
+    ``make_client(role)`` registers a fresh user, gives it ``role``, records full
+    consent (unless ``consent=False``) and returns a client holding that user's
+    auth cookie. ``make_client(None)`` is anonymous.
     """
     from app import models
 
@@ -75,7 +76,7 @@ def make_client(test_db):
     clients: list[TestClient] = []
     counter = {"n": 0}
 
-    def _make(role: str | None = "student") -> TestClient:
+    def _make(role: str | None = "student", consent: bool = True) -> TestClient:
         c = TestClient(app)
         c.__enter__()
         clients.append(c)
@@ -90,6 +91,14 @@ def make_client(test_db):
             user.role = role
             test_db.commit()
             c.user = user  # type: ignore[attr-defined]
+            if consent:
+                from app.consent import CONSENT_VERSION
+
+                r = c.post("/me/consent", json={
+                    "consent_version": CONSENT_VERSION, "age_confirmed": True, "participate": True,
+                    "telemetry": True, "webcam": True,
+                })
+                assert r.status_code == 200, r.text
         return c
 
     yield _make

@@ -74,7 +74,7 @@ jobs:
       - run: cd e2e && npm ci && npx playwright install --with-deps chromium
       # Starts the API (SQLite, local grader) and a production frontend build.
       - run: cd e2e && npm test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report

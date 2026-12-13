@@ -1,5 +1,6 @@
+from typing import Any
+
 from pydantic import BaseModel, Field
-from typing import Any, Dict, List, Optional
 
 # --- Auth ---
 
@@ -23,7 +24,7 @@ class RoleUpdate(BaseModel):
 
 class TokenOut(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105
 
 # --- Sessions ---
 
@@ -40,13 +41,13 @@ class SessionOut(BaseModel):
 class EventIn(BaseModel):
     ts_ms: int
     name: str
-    payload: Dict[str, Any] = Field(default_factory=dict)
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 class EventsBatchIn(BaseModel):
     session_id: str
-    events: List[EventIn] = Field(max_length=500)
+    events: list[EventIn] = Field(max_length=500)
     # Client clock when the batch was sent; lets the server correct clock skew.
-    sent_at_ms: Optional[int] = None
+    sent_at_ms: int | None = None
 
 # --- Webcam ---
 
@@ -61,8 +62,8 @@ class WebcamFeatureIn(BaseModel):
 
 class WebcamBatchIn(BaseModel):
     session_id: str
-    features: List[WebcamFeatureIn] = Field(max_length=500)
-    sent_at_ms: Optional[int] = None
+    features: list[WebcamFeatureIn] = Field(max_length=500)
+    sent_at_ms: int | None = None
 
 # --- Labels ---
 
@@ -70,7 +71,7 @@ class EffortLabelIn(BaseModel):
     session_id: str
     ts_ms: int
     rating_1_7: int
-    sent_at_ms: Optional[int] = None
+    sent_at_ms: int | None = None
 
 # --- Load ---
 
@@ -78,7 +79,7 @@ class LoadEstimateOut(BaseModel):
     load_score: float
     label: str
     confidence: float
-    recommended_action: Optional[str] = None
+    recommended_action: str | None = None
 
 # --- Problems ---
 
@@ -88,7 +89,7 @@ class HintOut(BaseModel):
     level: int
 
 class TestCaseOut(BaseModel):
-    input: List[Any]
+    input: list[Any]
     expected: Any
 
 class ProblemOut(BaseModel):
@@ -100,9 +101,9 @@ class ProblemOut(BaseModel):
     starter_code: str
     function_name: str
     grader: str = "function"  # "function" | "stack"
-    hints: List[HintOut] = []
-    test_cases: List[TestCaseOut] = []
-    concepts: List[str] = []
+    hints: list[HintOut] = []
+    test_cases: list[TestCaseOut] = []
+    concepts: list[str] = []
 
 class ProblemListItem(BaseModel):
     id: str
@@ -119,37 +120,37 @@ class SubmissionOut(BaseModel):
     correct: bool
     tests_passed: int
     tests_total: int
-    errors: List[str] = []
+    errors: list[str] = []
     # "compile" | "runtime" | "timeout" | "wrong" | "infra" | None (correct)
-    error_kind: Optional[str] = None
-    next_problem_id: Optional[str] = None
+    error_kind: str | None = None
+    next_problem_id: str | None = None
 
 # --- Experiments ---
 
 class ExperimentCreate(BaseModel):
     name: str
-    config: Dict[str, Any]
+    config: dict[str, Any]
 
 class ExperimentOut(BaseModel):
     id: str
     name: str
-    config: Dict[str, Any]
+    config: dict[str, Any]
     active: bool
 
 class ExperimentResultsOut(BaseModel):
     experiment_id: str
-    variants: Dict[str, Any]
-    p_value: Optional[float] = None
+    variants: dict[str, Any]
+    p_value: float | None = None
     significant: bool = False
 
 # --- Analytics ---
 
 class SessionSummary(BaseModel):
     session_id: str
-    user_email: Optional[str] = None
+    user_email: str | None = None
     created_at: str
     event_count: int
-    mean_load: Optional[float] = None
+    mean_load: float | None = None
     problems_attempted: int
     problems_solved: int
 
@@ -157,4 +158,4 @@ class AggregateStats(BaseModel):
     total_sessions: int
     total_events: int
     total_users: int
-    mean_load_score: Optional[float] = None
+    mean_load_score: float | None = None

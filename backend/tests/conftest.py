@@ -5,13 +5,13 @@ os.environ.setdefault("ENV", "test")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
 
 import pytest  # noqa: E402
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi.testclient import TestClient
 
-from app.main import app
 from app.db import Base, get_db
+from app.main import app
 
 
 class FrozenClock:

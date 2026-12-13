@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from .. import schemas, crud, models
+from .. import crud, models, schemas
 from ..auth import (
     clear_auth_cookie,
     create_access_token,

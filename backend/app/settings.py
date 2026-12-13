@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _DEFAULT_ML_DIR = Path(__file__).resolve().parents[2] / "ml"
 
 
-DEFAULT_SECRET_KEY = "dev-secret-change-me"
+DEFAULT_SECRET_KEY = "dev-only-secret-change-me-before-deploying"  # noqa: S105 - rejected in production
 
 
 class Settings(BaseSettings):
@@ -71,6 +71,8 @@ class Settings(BaseSettings):
             problems.append("COOKIE_SAMESITE=none requires COOKIE_SECURE=true")
         if self.GRADER_BACKEND.lower() == "local" and not self.ALLOW_LOCAL_GRADER:
             problems.append("GRADER_BACKEND=local runs learner code in the API container; use GRADER_BACKEND=runner")
+        if not self.RUNNER_URL.startswith(("http://", "https://")):
+            problems.append("RUNNER_URL must be an http(s) URL")
         if self.GRADER_BACKEND.lower() == "runner" and len(self.RUNNER_TOKEN) < 16:
             problems.append("RUNNER_TOKEN must be set (16+ characters) when GRADER_BACKEND=runner")
         if problems:

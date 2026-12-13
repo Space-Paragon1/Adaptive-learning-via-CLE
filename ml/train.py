@@ -33,8 +33,8 @@ from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 # ---------------------------------------------------------------------------
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(SCRIPT_DIR, "train_config.yaml")
-DATA_PATH = os.path.join(SCRIPT_DIR, "training_data.csv")
-ARTIFACTS_DIR = os.path.join(SCRIPT_DIR, "artifacts")
+DATA_PATH = os.environ.get("TRAINING_DATA_PATH", os.path.join(SCRIPT_DIR, "training_data.csv"))
+ARTIFACTS_DIR = os.environ.get("ML_ARTIFACTS_DIR", os.path.join(SCRIPT_DIR, "artifacts"))
 PLOTS_DIR = os.path.join(ARTIFACTS_DIR, "plots")
 
 FEATURE_COLS = [

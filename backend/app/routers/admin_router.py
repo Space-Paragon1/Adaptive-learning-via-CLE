@@ -6,20 +6,19 @@ POST /admin/retrain  — exports real DB labels → CSV → runs ml/train.py →
 import os
 import subprocess
 import sys
-import tempfile
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..settings import settings
 from .. import models
 from ..features import aggregate_window
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
-ML_DIR = Path(__file__).resolve().parents[3] / "ml"
+ML_DIR = settings.ML_DIR
 TRAIN_SCRIPT = ML_DIR / "train.py"
 DATA_PATH = ML_DIR / "training_data.csv"
 
@@ -82,6 +81,11 @@ def retrain(db: Session = Depends(get_db)):
         text=True,
         timeout=120,
         cwd=str(ML_DIR),
+        env={
+            **os.environ,
+            "ML_ARTIFACTS_DIR": str(settings.ml_artifacts_dir),
+            "TRAINING_DATA_PATH": str(DATA_PATH),
+        },
     )
 
     if result.returncode != 0:

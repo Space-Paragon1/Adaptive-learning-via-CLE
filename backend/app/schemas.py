@@ -94,6 +94,8 @@ class ProblemOut(BaseModel):
     difficulty: int
     category: str
     starter_code: str
+    function_name: str
+    grader: str = "function"  # "function" | "stack"
     hints: List[HintOut] = []
     test_cases: List[TestCaseOut] = []
     concepts: List[str] = []
@@ -114,6 +116,8 @@ class SubmissionOut(BaseModel):
     tests_passed: int
     tests_total: int
     errors: List[str] = []
+    # "compile" | "runtime" | "timeout" | "wrong" | "infra" | None (correct)
+    error_kind: Optional[str] = None
     next_problem_id: Optional[str] = None
 
 # --- Experiments ---

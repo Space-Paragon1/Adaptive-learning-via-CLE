@@ -15,6 +15,9 @@ export interface Problem {
   difficulty: number;
   category: string;
   starter_code: string;
+  /** Name of the function (or class) the tests call. */
+  function_name: string;
+  grader: "function" | "stack";
   hints: { id: string; text: string; level: number }[];
   test_cases: { input: unknown[]; expected: unknown }[];
   concepts: string[];
@@ -32,6 +35,7 @@ export interface SubmissionResult {
   tests_passed: number;
   tests_total: number;
   errors: string[];
+  error_kind?: "compile" | "runtime" | "timeout" | "wrong" | "infra" | null;
   next_problem_id: string | null;
 }
 

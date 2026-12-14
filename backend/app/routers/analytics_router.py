@@ -11,6 +11,7 @@ from ..auth import require_researcher
 from ..db import get_db
 from ..features import SessionWindows
 from ..labels import all_labels
+from ..load_features import LoadFeatures
 from ..ml_inference import predict_load
 
 # Research data: researchers and admins only.
@@ -28,6 +29,9 @@ def session_timeline(session_id: str, db: Session = Depends(get_db)):
     if not windows.events:
         return {"points": []}
 
+    sess = db.get(models.Session, session_id)
+    owner = sess.user_id if sess else None
+    lf = LoadFeatures(db)
     start_ts = windows.events[0].ts_ms
     end_ts = windows.events[-1].ts_ms
     step = 5000  # 5s intervals
@@ -35,7 +39,7 @@ def session_timeline(session_id: str, db: Session = Depends(get_db)):
     points = []
     t = start_ts
     while t <= end_ts:
-        score, conf, label, _ = predict_load(windows.features(t))
+        score, conf, label, _ = predict_load(lf.from_windows(windows, owner, t))
         points.append({
             "ts_ms": t,
             "seconds": round((t - start_ts) / 1000, 1),

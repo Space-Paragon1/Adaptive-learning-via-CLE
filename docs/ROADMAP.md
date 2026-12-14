@@ -182,13 +182,13 @@ Goal: everything the README claims actually works.
 
 - [x] ~~**Experience sampling.** Prompt a Paas 1–9 mental-effort rating every ~3 minutes and after each problem, and give NASA-TLX at the end. Set the feature window to match what the label covers (for example, the last 60–180 s).~~
 - [x] ~~**Objective anchor.** Include a within-session difficulty manipulation (known easy vs hard items) so the model is validated on something other than self-report.~~
-- [ ] **Features.** Use multi-scale windows (10 s, 60 s, 3 min) with per-user z-scoring against the first few minutes as a baseline.
+- [x] ~~**Features.** Use multi-scale windows (10 s, 60 s, 3 min) with per-user z-scoring against the first few minutes as a baseline.~~
 - [ ] **Models.** Start with gradient boosting on the window features, then try a small temporal model (GRU or temporal CNN) on event sequences.
 - [ ] **Evaluation.** Use leave-one-participant-out CV, report AUC, MAE and expected calibration error, run a **telemetry-only vs plus-webcam ablation** (a key result for the paper), and add SHAP for interpretability.
 - [ ] **MLOps.** Register model versions (MLflow, or a versioned `artifacts/` with a manifest), turn retraining into a background job instead of a blocking subprocess inside the request, run new models in **shadow mode** before promotion, and log `model_version` on every prediction.
 - [ ] **Synthetic data:** keep it only for smoke tests and never report metrics from it.
 
-> **Phase 3 status (2026-12-14):** experience sampling and the objective anchor done.
+> **Phase 3 status (2026-12-14):** experience sampling, the objective anchor and the feature set done.
 > - **Experience sampling:** a non-blocking Paas 1–9 prompt every ~3 min while the learner is
 >   active, after each solved problem (at least 1 min after the last prompt), and on demand
 >   ("Rate my effort" replaces the 1–7 slider). Unanswered prompts close after 1 min and are
@@ -205,6 +205,20 @@ Goal: everything the README claims actually works.
 >   hard vs easy trials: mean difference, paired dz, t-test p, share of people higher on hard, and
 >   a pooled AUC. Shown on the dashboard. **Caveat:** difficulty-1 vs difficulty-4 is the bank's
 >   own rating; the pilot should confirm the items really differ in demand (solve rates, time).
+> - **Features:** `backend/app/load_features.py` builds 145 features, the same for every live
+>   estimate (`/load`, sequencing, timelines, heatmap, anchor) and every training row: the 24 window
+>   features over 10 s, 60 s and 3 min, each also z-scored against the learner's first 3 active
+>   minutes (earliest session first; only data up to the estimated moment, so nothing looks ahead).
+>   Counts are compared as rates per 10 s; a 0 in a mean (no typing, no face) is "not measured";
+>   per-feature minimum spreads and a ±5 clip keep a quiet baseline from exploding; z-scores are 0
+>   until 1 active minute exists (`baseline_ready`). The 10 s features keep their names, so the
+>   heuristic and old models are unchanged. Both training exports (`ml/export_training_data.py`
+>   and `/admin/retrain`) now go through `backend/app/training_data.py`; the hand-copied feature
+>   code in the ml script is gone. Rows carry a `participant` column for LOPO evaluation.
+>   **Caveats:** the export no longer uses each label's own window as the feature window; the 60 s
+>   and 3 min scales bracket it instead, which is what a live estimate can see. The longer scales
+>   are compared with a 10 s baseline, so their z-scores are conservative. The baseline also covers
+>   the learner's first minutes on the tutor, which include getting used to it.
 
 ### Phase 4: Real adaptivity (4–6 weeks)
 

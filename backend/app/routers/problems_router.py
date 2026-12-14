@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from .. import anchor, crud, experiments, models, schemas, study
 from ..auth import get_owned_session, require_user
 from ..db import get_db
-from ..features import aggregate_window, heuristic_load_score
+from ..features import heuristic_load_score
+from ..load_features import LoadFeatures
 from ..ml_inference import predict_load
 from ..observability import observe_grading
 from ..problems import get_all_problems, get_problem
@@ -43,7 +44,8 @@ def _current_load_label(db: Session, session_id: str, sequencing: str = "ml") ->
     if sequencing == "fixed":
         return None
     try:
-        feat = aggregate_window(db, session_id, now_ms())
+        sess = db.get(models.Session, session_id)
+        feat = LoadFeatures(db).at(session_id, sess.user_id if sess else None, now_ms())
         if sequencing == "heuristic":
             return heuristic_load_score(feat)[2]
         _, _, label, _ = predict_load(feat)

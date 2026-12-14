@@ -232,7 +232,7 @@ adaptive-load-tutor/
 ├── ml/
 │   ├── train_config.yaml              # Model hyperparameters
 │   ├── generate_synthetic_data.py     # Bootstrap 600 training samples
-│   ├── export_training_data.py        # Extract from database → CSV
+│   ├── export_training_data.py        # Database → CSV, via backend/app/training_data.py
 │   ├── train.py                       # Training + 5-fold CV + artifact export
 │   └── artifacts/                     # Saved models + reports + plots
 └── docs/
@@ -307,9 +307,22 @@ heatmap shows the estimated load per problem and arm. See `backend/app/research.
 While learners work, the tutor asks for a **Paas 1–9 mental-effort rating** every ~3 minutes (only
 while they are active), after each solved problem (unless it asked under a minute ago), and whenever
 they click "Rate my effort". The prompt doesn't take focus and closes as a skip after a minute.
-Each rating describes the 1–3 minutes before the prompt *appeared*, and its feature window for
-training and correlations is exactly that stretch (`backend/app/labels.py`). Old 1–7 slider labels
-are pooled on a 0–1 scale with their original 10 s window.
+Each rating describes the 1–3 minutes before the prompt *appeared*; `/analytics/feature_correlations`
+uses exactly that stretch (`backend/app/labels.py`), and the training export takes the model features
+(below) at the moment it ends. Old 1–7 slider labels are pooled on a 0–1 scale with their original
+10 s window.
+
+### Model features
+Every load estimate, and every training row, uses the same features from `backend/app/load_features.py`:
+the window features over the last **10 s, 60 s and 3 min**, and each of them **z-scored against the
+learner's own baseline**: their first 3 active minutes (from their earliest session), using only data
+up to the moment being estimated. Typing pauses differ several-fold between people; the z-scores say
+how this learner compares with their usual self. Counts are compared as rates per 10 s, a 0 in a mean
+(no typing, no face) counts as not measured, z is clipped to ±5 with a minimum spread per feature, and
+`baseline_ready` is 0 (all z-scores 0) for the first active minute. The 10 s features keep their old
+names, so the heuristic and older models still work. `ml/export_training_data.py` and
+`POST /admin/retrain` both write rows through `backend/app/training_data.py`, with a `participant`
+column for leave-one-participant-out evaluation.
 
 ### Objective anchor
 With `"anchor_pairs": 2` in a study config, each participant's learning phase starts with known-easy

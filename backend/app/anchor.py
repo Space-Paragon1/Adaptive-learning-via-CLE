@@ -125,6 +125,7 @@ def validity(db: Session, experiment_id: str, predict=None) -> dict[str, Any]:
     """
     from .features import SessionWindows
     from .labels import normalize
+    from .load_features import LoadFeatures
     from .research import STEP_MS
 
     if predict is None:
@@ -136,10 +137,14 @@ def validity(db: Session, experiment_id: str, predict=None) -> dict[str, Any]:
         select(P).where(P.session_id.in_(sids), P.rating_1_9.is_not(None))
     ).scalars()) if sids else []
 
+    lf = LoadFeatures(db)
+    owner = {t.session_id: t.user_id for t in rows}
     windows: dict[str, list[tuple[int, float]]] = {}
     for sid in sids:
         w = SessionWindows(db, sid)
-        windows[sid] = [(ts, score) for ts, score in _timed_samples(w, STEP_MS, predict)]
+        def featurize(w, t, uid=owner[sid]):
+            return lf.from_windows(w, uid, t)
+        windows[sid] = [(ts, score) for ts, score in _timed_samples(w, STEP_MS, predict, featurize)]
 
     per_user: dict[str, dict[str, dict[str, list[float]]]] = {}
     trial_load: dict[str, list[float]] = {"easy": [], "hard": []}
@@ -174,7 +179,7 @@ def validity(db: Session, experiment_id: str, predict=None) -> dict[str, Any]:
     }
 
 
-def _timed_samples(windows, step_ms: int, predict) -> list[tuple[int, float]]:
+def _timed_samples(windows, step_ms: int, predict, featurize=None) -> list[tuple[int, float]]:
     """(time, load score) every step while active, as research._session_samples but with times."""
     from bisect import bisect_right
 
@@ -188,7 +193,7 @@ def _timed_samples(windows, step_ms: int, predict) -> list[tuple[int, float]]:
     while t <= ts[-1] + step_ms:
         last = bisect_right(ts, t) - 1
         if last >= 0 and bisect_right(ts, t - WINDOW_MS) <= last:
-            score, _, _, _ = predict(windows.features(t))
+            score, _, _, _ = predict(featurize(windows, t) if featurize else windows.features(t))
             out.append((t, float(score)))
         t += step_ms
     return out

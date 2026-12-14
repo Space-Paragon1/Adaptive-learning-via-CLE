@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session as DBSession
 from . import crud, event_schema, experiments, models, observability, schemas, study
 from .auth import get_owned_session, require_user
 from .db import Base, engine, get_db
-from .features import aggregate_window, heuristic_load_score
+from .features import heuristic_load_score
+from .load_features import LoadFeatures
 from .observability import EVENTS_REJECTED
 from .ratelimit import limiter
 from .routers.admin_router import router as admin_router
@@ -206,9 +207,9 @@ def get_load(
     db: DBSession = Depends(get_db),
     user: models.User = Depends(require_user),
 ):
-    get_owned_session(db, session_id, user)
+    sess = get_owned_session(db, session_id, user)
     # Stored events are in server time, so the window defaults to server "now".
-    feat = aggregate_window(db, session_id, end_ts_ms if end_ts_ms is not None else now_ms())
+    feat = LoadFeatures(db).at(session_id, sess.user_id, end_ts_ms if end_ts_ms is not None else now_ms())
     if use_ml:
         try:
             from .ml_inference import predict_load

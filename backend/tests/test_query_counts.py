@@ -51,7 +51,7 @@ def test_timeline_is_constant_queries(client, test_db):
     with count_queries(test_db) as q:
         points = client.get("/analytics/sessions/s0/timeline").json()["points"]
     assert len(points) > 50
-    assert len(q) <= 4, len(q)
+    assert len(q) <= 7, len(q)  # user, 2 for the windows, session owner, 2 for the baseline (+ slack)
 
 
 def test_feature_correlations_one_load_per_session(client, test_db):

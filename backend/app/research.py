@@ -124,8 +124,15 @@ def balance(db: Session, exp: models.Experiment) -> dict[str, Any]:
     }
 
 
-def _session_samples(windows: SessionWindows, step_ms: int, predict) -> list[tuple[str, float, str]]:
-    """(problem_id, load score, label) every ``step_ms`` while the learner was active."""
+def _session_samples(windows: SessionWindows, step_ms: int, predict,
+                     featurize=None) -> list[tuple[str, float, str]]:
+    """(problem_id, load score, label) every ``step_ms`` while the learner was active.
+
+    ``featurize(windows, t)`` builds the model input (default: the 10 s window).
+    """
+    if featurize is None:
+        def featurize(w, t):
+            return w.features(t)
     events = windows.events
     if not events:
         return []
@@ -148,7 +155,7 @@ def _session_samples(windows: SessionWindows, step_ms: int, predict) -> list[tup
         active = last >= 0 and bisect_right(ts, t - WINDOW_MS) <= last
         pid_at = current[last] if last >= 0 else None
         if active and pid_at:
-            score, _, label, _ = predict(windows.features(t))
+            score, _, label, _ = predict(featurize(windows, t))
             out.append((pid_at, float(score), str(label).upper()))
         t += step_ms
     return out
@@ -157,6 +164,7 @@ def _session_samples(windows: SessionWindows, step_ms: int, predict) -> list[tup
 def problem_load(db: Session, experiment_id: str | None = None, step_ms: int = STEP_MS,
                  max_sessions: int = 500) -> dict[str, Any]:
     """Per-problem load, by arm when an experiment is given (2 queries per session)."""
+    from .load_features import LoadFeatures
     from .ml_inference import predict_load
 
     Sess, A = models.Session, models.ExperimentAssignment
@@ -173,9 +181,12 @@ def problem_load(db: Session, experiment_id: str | None = None, step_ms: int = S
     scores: dict[tuple[str, str], list[float]] = defaultdict(list)
     highs: dict[tuple[str, str], int] = defaultdict(int)
     learners: dict[tuple[str, str], set] = defaultdict(set)
+    lf = LoadFeatures(db)
     for sid, uid in sessions:
         arm = arm_of.get(uid) if experiment_id else None
-        for pid, score, label in _session_samples(SessionWindows(db, sid), step_ms, predict_load):
+        def featurize(w, t, uid=uid):
+            return lf.from_windows(w, uid, t)
+        for pid, score, label in _session_samples(SessionWindows(db, sid), step_ms, predict_load, featurize):
             for col in ([arm, ALL] if arm else [ALL]):
                 scores[(pid, col)].append(score)
                 highs[(pid, col)] += label == "HIGH"

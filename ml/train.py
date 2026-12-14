@@ -37,22 +37,10 @@ DATA_PATH = os.environ.get("TRAINING_DATA_PATH", os.path.join(SCRIPT_DIR, "train
 ARTIFACTS_DIR = os.environ.get("ML_ARTIFACTS_DIR", os.path.join(SCRIPT_DIR, "artifacts"))
 PLOTS_DIR = os.path.join(ARTIFACTS_DIR, "plots")
 
-FEATURE_COLS = [
-    "compile_errors",
-    "runtime_errors",
-    "wrong",
-    "correct",
-    "hint_open",
-    "run_code",
-    "pause_mean_ms",
-    "delete_ratio",
-    "face_present",
-    "gaze_on_screen",
-    "gaze_dispersion",
-    "blink_rate",
-    "head_motion",
-    "away_events",
-]
+# Columns of training_data.csv that aren't model inputs (backend/app/training_data.py).
+# Everything else is a feature: the real export has the multi-scale, baseline
+# z-scored set; the synthetic smoke-test data has the 14 original features.
+NON_FEATURE_COLS = {"participant", "session_id", "ts_ms", "window_ms", "source", "effort", "effort_label"}
 
 
 def load_config() -> dict:
@@ -128,7 +116,7 @@ def plot_feature_importance(model, feature_names: list[str], model_name: str, sa
         return
 
     importances = model.feature_importances_
-    indices = np.argsort(importances)
+    indices = np.argsort(importances)[-20:]  # the top 20
 
     fig, ax = plt.subplots(figsize=(8, 6))
     ax.barh(range(len(indices)), importances[indices], align="center")
@@ -160,10 +148,11 @@ def main():
 
     df = pd.read_csv(DATA_PATH)
     print(f"\nLoaded {len(df)} samples from {DATA_PATH}")
-    print(f"Features: {FEATURE_COLS}")
+    feature_cols = [c for c in df.columns if c not in NON_FEATURE_COLS and c != target_col]
+    print(f"Features: {len(feature_cols)}")
     print(f"Target:   {target_col}")
 
-    X = df[FEATURE_COLS].values
+    X = df[feature_cols].values
     y = df[target_col].values
 
     # ensure output dirs exist
@@ -200,7 +189,7 @@ def main():
 
     feature_path = os.path.join(ARTIFACTS_DIR, "feature_names.json")
     with open(feature_path, "w") as f:
-        json.dump(FEATURE_COLS, f, indent=2)
+        json.dump(feature_cols, f, indent=2)
     print(f"Saved features    -> {feature_path}")
 
     # evaluation report
@@ -227,14 +216,14 @@ def main():
 
     # feature importance plot for the best model
     imp_path = os.path.join(PLOTS_DIR, "feature_importance.png")
-    plot_feature_importance(best_model, FEATURE_COLS, best_name, imp_path)
+    plot_feature_importance(best_model, feature_cols, best_name, imp_path)
 
     # ----------------------------------------------------------- summary
     print("\n" + "=" * 60)
     print("TRAINING SUMMARY")
     print("=" * 60)
     print(f"  Samples:         {len(df)}")
-    print(f"  Features:        {len(FEATURE_COLS)}")
+    print(f"  Features:        {len(feature_cols)}")
     print(f"  CV folds:        {n_folds}")
     print(f"  Best model:      {best_name}")
     print(f"  Best MAE:        {best_metrics['mae']}")

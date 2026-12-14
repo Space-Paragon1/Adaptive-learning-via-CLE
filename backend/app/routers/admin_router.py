@@ -19,9 +19,8 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..auth import ROLES, require_admin
 from ..db import get_db
-from ..features import SessionWindows
-from ..labels import all_labels
 from ..settings import settings
+from ..training_data import write_csv
 
 logger = logging.getLogger(__name__)
 
@@ -31,54 +30,9 @@ ML_DIR = settings.ML_DIR
 TRAIN_SCRIPT = ML_DIR / "train.py"
 DATA_PATH = ML_DIR / "training_data.csv"
 
-FEATURE_COLS = [
-    "compile_errors", "runtime_errors", "wrong", "correct",
-    "hint_open", "run_code", "pause_mean_ms", "delete_ratio",
-    "face_present", "gaze_on_screen", "gaze_dispersion",
-    "blink_rate", "head_motion", "away_events",
-    # Event schema v2; not used by the current model, exported for the next one.
-    "iki_median_ms", "long_pauses", "idle_ms", "tab_switches", "tab_hidden_ms", "runs_without_change",
-    "edit_churn", "edit_reverts", "rereads", "reread_ms",
-]
-
-
 def _export_training_data(db: Session) -> int:
-    """Build training_data.csv from real labels and the feature window each one describes.
-
-    ``effort`` is 0..1 (app/labels.py); ``effort_label`` is the same on the
-    1-7 scale the current training script expects.
-    """
-    labels = all_labels(db)
-    if not labels:
-        return 0
-
-    rows = []
-    windows: SessionWindows | None = None
-    for lbl in labels:
-        try:
-            if windows is None or windows.session_id != lbl.session_id:
-                windows = SessionWindows(db, lbl.session_id)
-            feat = windows.features(lbl.ts_ms, lbl.window_ms)
-            row = {col: feat.get(col, 0.0) for col in FEATURE_COLS}
-            row.update(session_id=lbl.session_id, window_ms=lbl.window_ms, source=lbl.source,
-                       effort=round(lbl.effort, 4), effort_label=round(1 + 6 * lbl.effort, 3))
-            rows.append(row)
-        except Exception:
-            logger.exception("Skipping a label in session %s: could not build its feature window", lbl.session_id)
-            continue
-
-    if not rows:
-        return 0
-
-    import csv
-    with open(DATA_PATH, "w", newline="") as f:
-        writer = csv.DictWriter(
-            f, fieldnames=["session_id", "window_ms", "source", *FEATURE_COLS, "effort", "effort_label"],
-        )
-        writer.writeheader()
-        writer.writerows(rows)
-
-    return len(rows)
+    """Write training_data.csv from real labels (app/training_data.py)."""
+    return write_csv(db, DATA_PATH)
 
 
 @router.post("/retrain")

@@ -126,14 +126,32 @@ class SessionWindows:
     window, e.g. a load timeline or one window per effort label.
     """
 
-    def __init__(self, db: Session, session_id: str):
+    def __init__(self, db: Session | None, session_id: str, since_ms: int | None = None,
+                 until_ms: int | None = None):
+        """Load the session's rows, or only those in [since_ms, until_ms] when given."""
         self.session_id = session_id
-        self.events = db.execute(
-            select(Event).where(Event.session_id == session_id).order_by(Event.ts_ms)
-        ).scalars().all()
-        self.webcam = db.execute(
-            select(WebcamFeature).where(WebcamFeature.session_id == session_id).order_by(WebcamFeature.ts_ms)
-        ).scalars().all()
+        if db is None:  # filled by from_rows
+            self.events, self.webcam = [], []
+        else:
+            ev = select(Event).where(Event.session_id == session_id)
+            wc = select(WebcamFeature).where(WebcamFeature.session_id == session_id)
+            if since_ms is not None:
+                ev, wc = ev.where(Event.ts_ms >= since_ms), wc.where(WebcamFeature.ts_ms >= since_ms)
+            if until_ms is not None:
+                ev, wc = ev.where(Event.ts_ms <= until_ms), wc.where(WebcamFeature.ts_ms <= until_ms)
+            self.events = list(db.execute(ev.order_by(Event.ts_ms)).scalars())
+            self.webcam = list(db.execute(wc.order_by(WebcamFeature.ts_ms)).scalars())
+        self._index()
+
+    @classmethod
+    def from_rows(cls, session_id: str, events: Sequence[Event], webcam: Sequence[WebcamFeature]) -> "SessionWindows":
+        w = cls(None, session_id)
+        w.events = sorted(events, key=lambda e: e.ts_ms)
+        w.webcam = sorted(webcam, key=lambda r: r.ts_ms)
+        w._index()
+        return w
+
+    def _index(self) -> None:
         self._event_ts = [e.ts_ms for e in self.events]
         self._webcam_ts = [w.ts_ms for w in self.webcam]
 

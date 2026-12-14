@@ -190,3 +190,14 @@ def test_mastery_and_decisions_are_exported_and_deleted(client, test_db):
     assert test_db.query(models.SkillMastery).count() == 0
     assert test_db.query(models.PolicyDecision).count() == 0
     assert counts
+
+
+def test_learner_response_and_policy_sourced_views_are_recorded(client, student_client, test_db):
+    _session(client, "pol-resp")
+    d = client.post("/policy/decide", json={"session_id": "pol-resp", "problem_id": "sum_two"}).json()
+    assert client.post(f"/policy/decisions/{d['decision_id']}/response", json={"accepted": True}).json()["ok"]
+    assert test_db.get(models.PolicyDecision, d["decision_id"]).accepted is True
+    other = student_client.post(f"/policy/decisions/{d['decision_id']}/response", json={"accepted": False})
+    assert other.status_code == 404
+    client.get("/problems/sum_two/as/worked", params={"session_id": "pol-resp", "source": "policy"})
+    assert test_db.query(models.ItemPresentation).filter_by(session_id="pol-resp").one().source == "policy"

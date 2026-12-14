@@ -1,5 +1,6 @@
 import logging
 import time as _time
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
@@ -41,6 +42,7 @@ def get_item_view(
     item_type: str,
     session_id: str,
     level: int = Query(1, ge=1, le=20),
+    source: Literal["learner", "policy"] = "learner",
     db: Session = Depends(get_db),
     user: models.User = Depends(require_user),
 ):
@@ -54,7 +56,7 @@ def get_item_view(
     get_owned_session(db, session_id, user)
     view = item_types.view(p, item_type, level, seed=session_id)
     db.add(models.ItemPresentation(session_id=session_id, problem_id=problem_id, problem_version=p.get("version"),
-                                   item_type=item_type, level=view["level"], ts_ms=now_ms()))
+                                   item_type=item_type, level=view["level"], source=source, ts_ms=now_ms()))
     db.commit()
     return view
 

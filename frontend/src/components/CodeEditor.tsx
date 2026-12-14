@@ -1,8 +1,23 @@
 "use client";
 
-import { useRef, useCallback, useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { EditorState } from "@codemirror/state";
+import {
+  EditorView,
+  drawSelection,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  keymap,
+  lineNumbers,
+} from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { bracketMatching, indentOnInput } from "@codemirror/language";
+import { javascript } from "@codemirror/lang-javascript";
+import { linter, lintGutter } from "@codemirror/lint";
+import { oneDark } from "@codemirror/theme-one-dark";
 import type { KeystrokeSummary } from "../lib/eventSchema";
 import { summarizeKeystrokes } from "../lib/telemetrySignals";
+import { editStats, syntaxDiagnostics } from "../lib/editorDiagnostics";
 
 interface CodeEditorProps {
   value: string;
@@ -10,36 +25,95 @@ interface CodeEditorProps {
   onKeystrokeMetrics: (metrics: KeystrokeSummary) => void;
 }
 
+/**
+ * CodeMirror 6 with JavaScript highlighting and inline syntax-error markers.
+ *
+ * Deliberately left out: auto-closing brackets and autocompletion. Both change
+ * what the learner types, and so the keystroke signals the load model reads,
+ * and they are help the study doesn't control.
+ *
+ * Typing is summarised every 2 s for telemetry (characters typed and deleted,
+ * inter-key intervals). Text the app sets (a new problem, a faded starter) is
+ * not counted: only transactions that come from the user are.
+ */
 export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: CodeEditorProps) {
-  const prevLenRef = useRef(value.length);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
   const keystrokeTimes = useRef<number[]>([]);
   const deletesRef = useRef(0);
   const charsRef = useRef(0);
-  const metricsTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Last edit of the previous batch, so intervals across batches are counted.
   const lastBatchTsRef = useRef<number | null>(null);
 
-  const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      const newVal = e.target.value;
-      const now = Date.now();
+  useEffect(() => {
+    if (!hostRef.current) return;
+    const view = new EditorView({
+      parent: hostRef.current,
+      state: EditorState.create({
+        doc: value,
+        extensions: [
+          lineNumbers(),
+          highlightActiveLineGutter(),
+          highlightActiveLine(),
+          drawSelection(),
+          history(),
+          indentOnInput(),
+          bracketMatching(),
+          keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+          javascript(),
+          linter((v) => syntaxDiagnostics(v.state), { delay: 600 }),
+          lintGutter(),
+          oneDark,
+          EditorView.contentAttributes.of({ "aria-label": "Code editor", spellcheck: "false" }),
+          EditorView.theme({
+            "&": { minHeight: "300px", fontSize: "14px", borderRadius: "0.5rem" },
+            ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", minHeight: "300px" },
+          }),
+          EditorView.updateListener.of((u) => {
+            if (!u.docChanged) return;
+            const fromUser = u.transactions.some((tr) => tr.isUserEvent("input") || tr.isUserEvent("delete")
+              || tr.isUserEvent("undo") || tr.isUserEvent("redo") || tr.isUserEvent("move"));
+            if (fromUser) {
+              const now = Date.now();
+              for (const tr of u.transactions) {
+                const { inserted, deleted } = editStats(tr);
+                charsRef.current += inserted;
+                deletesRef.current += deleted;
+              }
+              keystrokeTimes.current.push(now);
+              // Only the learner's own edits: text the app sets is already the parent's value.
+              onChangeRef.current(u.state.doc.toString());
+            }
+          }),
+        ],
+      }),
+    });
+    viewRef.current = view;
+    return () => {
+      view.destroy();
+      viewRef.current = null;
+    };
+    // The editor is created once; later `value` changes are applied below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-      const diff = newVal.length - prevLenRef.current;
-      if (diff < 0) {
-        deletesRef.current += Math.abs(diff);
-      } else {
-        charsRef.current += diff;
-      }
-      prevLenRef.current = newVal.length;
-      keystrokeTimes.current.push(now);
-
-      onChange(newVal);
-    },
-    [onChange]
-  );
+  // Text set by the app (not typed): replace the document without counting it as typing.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const current = view.state.doc.toString();
+    if (current !== value) {
+      view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+    }
+  }, [value]);
 
   useEffect(() => {
-    metricsTimerRef.current = setInterval(() => {
+    const timer = setInterval(() => {
       const times = keystrokeTimes.current;
       if (charsRef.current > 0 || deletesRef.current > 0) {
         onKeystrokeMetrics(summarizeKeystrokes(times, lastBatchTsRef.current, charsRef.current, deletesRef.current));
@@ -50,20 +124,8 @@ export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: Code
       deletesRef.current = 0;
       charsRef.current = 0;
     }, 2000);
-
-    return () => {
-      if (metricsTimerRef.current) clearInterval(metricsTimerRef.current);
-    };
+    return () => clearInterval(timer);
   }, [onKeystrokeMetrics]);
 
-  return (
-    <textarea
-      value={value}
-      onChange={handleChange}
-      spellCheck={false}
-      className="w-full min-h-[300px] p-4 bg-slate-950 border border-slate-700 rounded-lg font-mono text-sm text-green-300 resize-y focus:outline-none focus:border-blue-500 transition leading-relaxed"
-      placeholder="Write your solution here..."
-      aria-label="Code editor"
-    />
-  );
+  return <div ref={hostRef} className="border border-slate-700 rounded-lg overflow-hidden" data-testid="code-editor" />;
 }

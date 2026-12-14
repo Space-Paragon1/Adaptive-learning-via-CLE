@@ -21,7 +21,10 @@ graph LR
 - **Real-time cognitive load estimation** from 14 behavioral + visual signals
 - **Adaptive problem sequencing** — difficulty moves one level from the learner's current level based on estimated load (LOW → +1, HIGH → −1, otherwise stay)
 - **Privacy-first webcam pipeline** — MediaPipe Face Landmarker runs in the browser (wasm and model served by the app itself); only numeric features are transmitted, never video or landmarks. Blinks use a per-person calibrated eye-aspect-ratio threshold, gaze combines iris position and head pose, and head motion is angular speed from the facial transformation matrix. Gaze is relative (head facing the camera, irises centred), not calibrated to screen coordinates. Features recorded before this change (roadmap Phase 2) were simulated and should be discarded.
-- **38 CS problems** across 7 categories (basics, strings, arrays, sorting, recursion, dynamic programming, data structures), each with a server-side reference solution that CI grades on every push
+- **105 CS problems as data** over 12 skills with a prerequisite graph, visible and hidden tests, and SUBGOAL-annotated reference solutions that CI grades on every push
+- **Item types from cognitive load theory** — any problem as a worked example, subgoal walkthrough, Parsons, completion or faded problem, all derived from its reference solution
+- **Learner model and policy** — per-skill Elo mastery; load × mastery rules (or a Thompson-sampling bandit bounded by them) choose the next move, which the tutor offers and carries out; every decision is logged with its propensity for off-policy evaluation
+- **CodeMirror 6 editor** with inline syntax-error markers
 - **ML training pipeline** — gradient boosting, random forest and ridge plus a small temporal CNN, evaluated leave-one-participant-out (MAE, r, AUC, calibration error, bootstrap CIs), with a telemetry-only vs webcam ablation and SHAP
 - **Model versions and shadow mode** — `POST /admin/retrain` trains in the background; each model is a registered version that runs in shadow (logged, not served) until an admin promotes it, and every served estimate is logged with its model version
 - **A/B testing framework** — deterministic hash-based variant assignment with chi-squared significance testing
@@ -225,7 +228,7 @@ adaptive-load-tutor/
 │   │   │   └── dashboard/page.tsx     # Analytics dashboard
 │   │   ├── components/
 │   │   │   ├── Tutor.tsx              # Main tutor UI (loads persistent solved IDs)
-│   │   │   ├── CodeEditor.tsx         # Editor with keystroke metrics
+│   │   │   ├── CodeEditor.tsx         # CodeMirror 6: syntax markers + keystroke metrics
 │   │   │   ├── LoadGauge.tsx          # SVG cognitive load gauge
 │   │   │   ├── WebcamFeatures.tsx     # Webcam integration (consent-gated)
 │   │   │   ├── ErrorBoundary.tsx      # Catches runtime errors gracefully
@@ -285,6 +288,7 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/problems/next/{session_id}` | Adaptive next problem |
 | POST | `/problems/submit` | Submit + evaluate solution; updates per-skill mastery and rewards open policy decisions |
 | POST | `/policy/decide` | Next instructional move (worked example, Parsons, subgoals, hint, harder, continue) from load × mastery; logged with its propensity |
+| POST | `/policy/decisions/{id}/response` | Whether the learner took the suggested move |
 | GET | `/me/mastery` | The learner's mastery per skill (Elo) |
 
 ### Consent & privacy

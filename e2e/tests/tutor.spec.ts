@@ -329,7 +329,10 @@ test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ p
 
 test("practise one problem as a walkthrough, a completion problem and a Parsons problem", async ({ page }) => {
   await register(page, `items-${Date.now()}@example.com`);
-  await page.getByRole("button", { name: "Sum of Two Numbers" }).click();
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/problems/sum_two")),
+    page.getByRole("button", { name: "Sum of Two Numbers" }).click(),
+  ]);
   await expect(page.getByRole("heading", { name: "Sum of Two Numbers" })).toBeVisible();
 
   // Subgoal walkthrough: reveal the steps, then try it.
@@ -338,7 +341,7 @@ test("practise one problem as a walkthrough, a completion problem and a Parsons 
   await expect(page.getByRole("button", { name: "Submit" })).toHaveCount(0);  // studied, not submitted
   await page.getByRole("button", { name: "Try it yourself" }).click();
   const editor = page.getByLabel("Code editor");
-  await expect(editor).toHaveValue(/\/\/ TODO: Add the two numbers/);
+  await expect(editor).toContainText("// TODO: Add the two numbers");
 
   // Parsons: put the shuffled lines back in order, then submit.
   await page.getByRole("button", { name: "Parsons" }).click();
@@ -354,4 +357,38 @@ test("practise one problem as a walkthrough, a completion problem and a Parsons 
   }
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText(/Correct!/)).toBeVisible();
+});
+
+test("the tutor offers the policy's move after a wrong answer and carries it out", async ({ page }) => {
+  // Load can't be forced in a browser test, so the server's real decision is kept
+  // (and logged) but its move is set to a worked example. app/policy.py is unit-tested.
+  await page.route("**/policy/decide", async (route) => {
+    const real = await route.fetch();
+    const d = await real.json();
+    await route.fulfill({ response: real, json: { ...d, action: "worked_example", item_type: "worked" } });
+  });
+  await register(page, `policy-${Date.now()}@example.com`);
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/problems/sum_two")),
+    page.getByRole("button", { name: "Sum of Two Numbers" }).click(),
+  ]);
+  await page.getByLabel("Code editor").fill("function sum(a, b) { return a - b; }");
+  await expect(page.getByLabel("Code editor")).toContainText("return a - b;");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText(/Wrong \(\d+\/\d+ passed\)/)).toBeVisible();
+
+  const card = page.getByTestId("policy-suggestion");
+  await expect(card).toContainText("Study a worked example first?");
+  await card.getByRole("button", { name: "Show the example" }).click();
+  await expect(page.getByTestId("worked-example")).toContainText("Add the two numbers");
+  await expect(card).toHaveCount(0);
+
+  // The decision, the learner's answer and the policy-sourced view are all on record.
+  await expect.poll(async () => {
+    const data = await (await page.request.get(`http://localhost:${API_PORT}/me/data`)).json();
+    const s = data.sessions.find((x: { policy_decisions: unknown[] }) => x.policy_decisions.length > 0);
+    if (!s) return null;
+    return [s.policy_decisions[0].trigger, s.policy_decisions[0].accepted,
+      s.item_presentations.map((p: { source: string; item_type: string }) => `${p.source}:${p.item_type}`)];
+  }).toEqual(["wrong_answer", true, ["policy:worked"]]);
 });

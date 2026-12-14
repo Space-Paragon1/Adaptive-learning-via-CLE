@@ -8,20 +8,24 @@ interface Hint {
   level: number;
 }
 
+/** ``revealTo``: hints opened for the learner by the tutor (at least this many are shown). */
 export default function HintPanel({
   hints,
   onHintOpen,
+  revealTo = 0,
 }: {
   hints: Hint[];
   onHintOpen: (hintId: string) => void;
+  revealTo?: number;
 }) {
-  const [revealedLevel, setRevealedLevel] = useState(0);
+  const [opened, setOpened] = useState(0);
+  const revealedLevel = Math.max(opened, revealTo);
 
   const sorted = [...hints].sort((a, b) => a.level - b.level);
 
   function revealNext() {
     const nextLevel = revealedLevel + 1;
-    setRevealedLevel(nextLevel);
+    setOpened(nextLevel);
     const hint = sorted.find((h) => h.level === nextLevel);
     if (hint) onHintOpen(hint.id);
   }

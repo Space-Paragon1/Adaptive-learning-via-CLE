@@ -262,11 +262,11 @@ Goal: everything the README claims actually works.
   - Medium load → stay in the zone and keep going
 
   Start with explicit rules. Then move to a **contextual bandit** (Thompson sampling) that logs action propensities so you can evaluate policies offline.
-- [ ] **Act on `recommended_action`.** Make the UI actually show the decomposition, worked example or faded version.
+- [x] ~~**Act on `recommended_action`.** Make the UI actually show the decomposition, worked example or faded version.~~
 - [ ] **LLM tutor (optional, high impact).** Add a Claude-powered hint and explanation assistant whose scaffolding level depends on load and mastery. Add guardrails so it never outputs a full solution, log every response, and include it as its own experiment arm.
-- [ ] **Editor.** Switch to Monaco or CodeMirror 6 with inline error markers.
+- [x] ~~**Editor.** Switch to Monaco or CodeMirror 6 with inline error markers.~~
 
-> **Phase 4 status (2026-12-14):** content as data, item types, learner model and policy done.
+> **Phase 4 status (2026-12-14):** everything but the optional LLM tutor done.
 > - **Content as data:** the bank lives in `backend/content/`: `skills.yaml` (12 skills with a
 >   prerequisite graph) and `problems/<unit>.yaml` (105 items, difficulty 1–5, every skill
 >   covered). Each item has an integer `version`, `skills[]`, optional `prerequisites[]`
@@ -306,6 +306,19 @@ Goal: everything the README claims actually works.
 >   (control). `GET /analytics/policy` gives per-cell rewards and IPS / SNIPS estimates of the
 >   rules and of each "always this move" policy; a test checks IPS recovers a known value
 >   from simulated bandit logs. `GET /problems/next/{sid}?harder=true` serves the "harder" move.
+> - **The UI acts on it:** after a wrong answer, after a correct one, and when load first reads
+>   HIGH (at most once per 90 s per problem) the tutor asks `POST /policy/decide` and offers the
+>   move in a card: worked example, Parsons, subgoal walkthrough, first hint or a harder next
+>   problem. Accepting carries it out (views are logged with `source=policy`); the learner's
+>   answer is stored on the decision (`accepted`, migration 0015). No moves are offered during
+>   objective-anchor trials. The gauge no longer shows the old heuristic action, which nothing
+>   acted on. Found along the way: the hint panel kept its revealed level across problems.
+> - **Editor:** CodeMirror 6 with JavaScript highlighting and inline syntax-error markers from
+>   the editor's own parse tree (gutter dot, underline, message). Auto-closing brackets and
+>   autocompletion are left out on purpose: they change the keystroke signal and are help the
+>   study doesn't control. Keystroke telemetry now counts the characters each user transaction
+>   inserts and deletes; text the app sets is not counted as typing.
+> - **Still open:** the LLM tutor (needs an API key and its own experiment arm).
 
 ### Phase 5: Prove it (8–12 weeks, in parallel with Phase 4 polish)
 

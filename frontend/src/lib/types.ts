@@ -56,6 +56,19 @@ export interface ParsonsLine {
   indent: number;
 }
 
+/** An instructional move chosen by the server's policy (backend app/policy.py). */
+export interface PolicyDecision {
+  decision_id: number;
+  action: "worked_example" | "parsons" | "subgoals" | "hint" | "harder" | "continue";
+  item_type: ItemType | null;
+  policy: string;
+  propensity: number;
+  load_label: string | null;
+  mastery: number;
+  mastery_band: "low" | "mid" | "high";
+  candidates: string[];
+}
+
 export interface ProblemListItem {
   id: string;
   title: string;
@@ -69,6 +82,8 @@ export interface SubmissionResult {
   tests_total: number;
   hidden_passed?: number;
   hidden_total?: number;
+  /** Mastery per skill after this submission (0..1). */
+  mastery?: Record<string, number>;
   errors: string[];
   error_kind?: "compile" | "runtime" | "timeout" | "wrong" | "infra" | null;
   next_problem_id: string | null;

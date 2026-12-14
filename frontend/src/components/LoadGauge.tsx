@@ -2,12 +2,6 @@
 
 import type { LoadEstimate } from "../lib/types";
 
-const ACTION_LABELS: Record<string, string> = {
-  DECOMPOSE_TASK: "Breaking down task",
-  WORKED_EXAMPLE: "Showing worked example",
-  HARDER_NEXT: "Increasing difficulty",
-};
-
 function scoreToColor(score: number): string {
   if (score < 0.33) return "#22c55e";
   if (score < 0.66) return "#f59e0b";
@@ -23,7 +17,8 @@ export default function LoadGauge({ load }: { load: LoadEstimate | null }) {
     );
   }
 
-  const { load_score, label, confidence, recommended_action } = load;
+  // What the tutor does about load is the policy's job (app/policy.py); the gauge only shows it.
+  const { load_score, label, confidence } = load;
   const angle = load_score * 180;
   const color = scoreToColor(load_score);
 
@@ -78,14 +73,6 @@ export default function LoadGauge({ load }: { load: LoadEstimate | null }) {
         Confidence: {(confidence * 100).toFixed(0)}%
       </div>
 
-      {recommended_action && (
-        <div
-          className="mt-2 px-3 py-1 rounded-full text-xs font-medium"
-          style={{ backgroundColor: `${color}22`, color }}
-        >
-          {ACTION_LABELS[recommended_action] || recommended_action}
-        </div>
-      )}
     </div>
   );
 }

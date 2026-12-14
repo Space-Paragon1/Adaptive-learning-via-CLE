@@ -17,12 +17,14 @@ import EffortProbe from "./EffortProbe";
 import WorkedExample from "./WorkedExample";
 import ParsonsBoard from "./ParsonsBoard";
 import { ITEM_TYPE_LABELS, assembleParsons, isStudyOnly } from "../lib/itemTypes";
+import { shouldAsk, suggestionFor, type PolicyTrigger } from "../lib/policyMoves";
 import { ProbeScheduler, type ProbeTrigger } from "../lib/experienceSampling";
 import { formatRemaining, msUntil } from "../lib/study";
 import type {
   ItemType,
   ItemView,
   ParsonsLine,
+  PolicyDecision,
   Problem,
   ProblemListItem,
   LoadEstimate,
@@ -59,6 +61,14 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   const [itemType, setItemType] = useState<ItemType>("full");
   const [itemView, setItemView] = useState<ItemView | null>(null);
   const [parsonsLines, setParsonsLines] = useState<ParsonsLine[]>([]);
+
+  // The policy's suggested move (app/policy.py), shown until the learner answers it.
+  const [suggestion, setSuggestion] = useState<PolicyDecision | null>(null);
+  const suggestionRef = useRef<PolicyDecision | null>(null);
+  const lastLoadAskRef = useRef<number | null>(null);
+  // Hints opened for the learner by the policy (HintPanel shows at least this many).
+  const [hintFloor, setHintFloor] = useState(0);
+  const requestMoveRef = useRef<(t: PolicyTrigger) => void>(() => {});
 
   // When the current problem was fetched (device clock), to count down an anchor trial's cap.
   const [problemFetchedAt, setProblemFetchedAt] = useState(() => Date.now());
@@ -149,6 +159,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       try {
         const data = await getJSON(`/load/${sessionId}`); // window ends at server time
         setLoad(data);
+        if (data?.label === "HIGH") requestMoveRef.current("high_load");
       } catch {}
     }, 3000);
     return () => clearInterval(t);
@@ -326,25 +337,78 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     setItemType("full");
     setItemView(null);
     setParsonsLines([]);
+    setSuggestion(null);
+    suggestionRef.current = null;
+    lastLoadAskRef.current = null;
+    setHintFloor(0);
+  }
+
+  /** Ask the policy for a move; offer it unless it is "continue". */
+  async function requestMove(trigger: PolicyTrigger) {
+    const p = currentProblem;
+    // Anchor trials are a controlled manipulation: no help is offered during them.
+    if (!p || !sessionReady || p.move_on_at_ms != null || suggestionRef.current) return;
+    if (trigger === "high_load" && isStudyOnly(itemType)) return;
+    const now = Date.now();
+    if (!shouldAsk(trigger, lastLoadAskRef.current, now)) return;
+    if (trigger === "high_load") lastLoadAskRef.current = now;
+    try {
+      const d: PolicyDecision = await postJSON("/policy/decide", {
+        session_id: sessionId,
+        problem_id: p.id,
+        trigger,
+      });
+      if (suggestionFor(d)) {
+        suggestionRef.current = d;
+        setSuggestion(d);
+      }
+    } catch {}
+  }
+  useEffect(() => {
+    requestMoveRef.current = (t) => void requestMove(t);
+  });
+
+  function answerSuggestion(accepted: boolean) {
+    const d = suggestion;
+    if (!d) return;
+    setSuggestion(null);
+    suggestionRef.current = null;
+    postJSON(`/policy/decisions/${d.decision_id}/response`, { accepted }).catch(() => {});
+    if (!accepted) return;
+    if (d.item_type) presentAs(d.item_type, 1, "policy");
+    else if (d.action === "hint") {
+      const first = currentProblem?.hints.find((h) => h.level === 1);
+      if (first && hintFloor < 1) tlog("hint_open", { hint_id: first.id, problem_id: currentProblem?.id });
+      setHintFloor(1);
+    } else if (d.action === "harder") loadNextProblem(true);
   }
 
   /** Show the current problem as ``t``; the server builds the view and logs it. */
-  async function presentAs(t: ItemType, level = 1) {
+  async function presentAs(t: ItemType, level = 1, source: "learner" | "policy" = "learner") {
     if (!currentProblem || !sessionReady) return;
     try {
       const v: ItemView = await getJSON(
-        `/problems/${currentProblem.id}/as/${t}?session_id=${encodeURIComponent(sessionId)}&level=${level}`,
+        `/problems/${currentProblem.id}/as/${t}?session_id=${encodeURIComponent(sessionId)}&level=${level}&source=${source}`,
       );
       setItemView(v);
       setItemType(t);
       setLastResult(null);
       setLocalRun(null);
+      let starter: string | null = null;
       if (t === "parsons") {
         const ls = v.lines ?? [];
         setParsonsLines(ls);
-        setCode(assembleParsons(ls));
+        starter = assembleParsons(ls);
       } else if (!isStudyOnly(t)) {
-        setCode(v.starter_code);
+        starter = v.starter_code;
+      }
+      if (starter !== null) {
+        setCode(starter);
+        // Edit-trajectory telemetry measures distance from what the learner was given.
+        if (problemRef.current) {
+          problemRef.current.starter = starter;
+          problemRef.current.lastSnapshot = starter;
+        }
       }
     } catch {}
   }
@@ -428,6 +492,9 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       if (result.correct) {
         setSolvedIds((prev) => new Set([...prev, currentProblem.id]));
         if (schedulerRef.current?.dueAfterProblem(Date.now())) openProbe("after_problem");
+        requestMove("next_problem");
+      } else if (result.error_kind !== "infra") {
+        requestMove("wrong_answer");
       }
     } catch (err) {
       setLastResult({ correct: false, tests_passed: 0, tests_total: 0, errors: [errorMessage(err)], next_problem_id: null });
@@ -436,13 +503,16 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     }
   }
 
-  async function loadNextProblem() {
+  async function loadNextProblem(harder = false) {
     if (!sessionId) return;
     try {
       // Use the choice the server made at submit time so the two never disagree.
       // During an anchor block, ask the server: it holds the open trial.
-      const nextId = currentProblem?.move_on_at_ms != null ? null : lastResult?.next_problem_id;
-      const p = await getJSON(nextId ? `/problems/${nextId}` : `/problems/next/${sessionId}`);
+      // "harder" (the policy's move, accepted by the learner) asks for a level up.
+      const nextId = harder || currentProblem?.move_on_at_ms != null ? null : lastResult?.next_problem_id;
+      const p = await getJSON(
+        nextId ? `/problems/${nextId}` : `/problems/next/${sessionId}${harder ? "?harder=true" : ""}`,
+      );
       setProblemFetchedAt(Date.now());
       resetItem();
       setCurrentProblem(p);
@@ -503,6 +573,33 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
             >
               <ProblemDescription problem={currentProblem} />
             </div>
+
+            {suggestion && suggestionFor(suggestion) && (
+              <div
+                role="status"
+                data-testid="policy-suggestion"
+                className="bg-indigo-950/60 rounded-xl p-4 border border-indigo-700/60 flex items-start gap-4"
+              >
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-indigo-200">{suggestionFor(suggestion)!.title}</div>
+                  <div className="text-xs text-indigo-300/80 mt-1">{suggestionFor(suggestion)!.body}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => answerSuggestion(true)}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium"
+                >
+                  {suggestionFor(suggestion)!.accept}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => answerSuggestion(false)}
+                  className="px-3 py-1.5 text-indigo-300 hover:text-white text-sm"
+                >
+                  No thanks
+                </button>
+              </div>
+            )}
 
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
               {currentProblem && currentProblem.move_on_at_ms == null && (
@@ -595,7 +692,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                   ) : (
                     <button
                       type="button"
-                      onClick={loadNextProblem}
+                      onClick={() => loadNextProblem()}
                       className="px-4 py-2 bg-slate-600 hover:bg-slate-500 text-white rounded-lg text-sm font-medium transition"
                     >
                       Move on
@@ -606,7 +703,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                 {lastResult?.correct && lastResult.next_problem_id && (
                   <button
                     type="button"
-                    onClick={loadNextProblem}
+                    onClick={() => loadNextProblem()}
                     className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition"
                   >
                     Next Problem
@@ -669,6 +766,8 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
 
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
               <HintPanel
+                key={currentProblem?.id ?? "none"}
+                revealTo={hintFloor}
                 hints={currentProblem?.hints || []}
                 onHintOpen={(hintId) => tlog("hint_open", { hint_id: hintId, problem_id: currentProblem?.id })}
               />

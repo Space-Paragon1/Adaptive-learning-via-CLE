@@ -361,6 +361,8 @@ class PolicyDecision(Base):
     candidates: Mapped[list] = mapped_column(JSON, nullable=False)
     action: Mapped[str] = mapped_column(String, nullable=False)
     propensity: Mapped[float] = mapped_column(Float, nullable=False)
+    # Whether the learner took the suggested move (None: not shown, or no answer yet).
+    accepted: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     reward: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rewarded_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 

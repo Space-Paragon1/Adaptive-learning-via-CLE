@@ -284,6 +284,7 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/analytics/sessions/{id}/timeline` | Load over time for a session |
 | GET | `/analytics/feature_correlations` | Pearson r per feature vs effort |
 | GET | `/analytics/ab_results` | Variant comparison across all experiments |
+| GET | `/analytics/anchor?experiment_id=` | Objective anchor: estimated load and Paas effort on known-hard vs known-easy trials, within person (mean difference, dz, p, AUC) |
 | GET | `/analytics/problem_load` | Load per problem (`?experiment_id=` splits it by arm): the dashboard heatmap |
 | GET | `/analytics/export/csv` | Stream all events as CSV |
 | GET | `/experiments` | All experiments with participant counts |
@@ -309,6 +310,13 @@ they click "Rate my effort". The prompt doesn't take focus and closes as a skip 
 Each rating describes the 1–3 minutes before the prompt *appeared*, and its feature window for
 training and correlations is exactly that stretch (`backend/app/labels.py`). Old 1–7 slider labels
 are pooled on a 0–1 scale with their original 10 s window.
+
+### Objective anchor
+With `"anchor_pairs": 2` in a study config, each participant's learning phase starts with known-easy
+(difficulty 1) and known-hard (difficulty 4) problems in counterbalanced order (ABBA or BAAB),
+the same in every arm. A trial ends when solved or after 4 minutes, when the learner can move on.
+`/analytics/anchor` and the dashboard then show whether estimated load is higher on the hard trials
+within each person: evidence of validity that doesn't rest on self-report. See `backend/app/anchor.py`.
 
 ### Study flow
 Add a `study` block to an experiment's config to run it as a study:

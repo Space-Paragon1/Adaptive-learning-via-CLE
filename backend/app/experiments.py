@@ -16,7 +16,7 @@ An experiment's ``config`` names its variants and what each one changes::
 An optional top-level ``study`` block turns on the study flow (app/study.py):
 pre-test, learning phase, post-test, SUS, and an optional retention test::
 
-    {"variants": {...}, "study": {"learning_minutes": 20, "retention_days": 7}}
+    {"variants": {...}, "study": {"learning_minutes": 20, "retention_days": 7, "anchor_pairs": 2}}
 
 Assignment is per **user** and permanent for the experiment, made the first
 time the user starts a session while the experiment is active. Within each
@@ -65,6 +65,8 @@ class StudyConfig(BaseModel):
     learning_minutes: Annotated[int, Field(ge=0, le=180)] = 20
     # Days after the SUS before the delayed retention test opens; None: no retention test.
     retention_days: Annotated[int, Field(ge=1, le=90)] | None = None
+    # Objective anchor (app/anchor.py): easy/hard problem pairs at the start of learning; 0 = off.
+    anchor_pairs: Annotated[int, Field(ge=0, le=3)] = 0
 
 
 class ExperimentConfig(BaseModel):

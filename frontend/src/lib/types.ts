@@ -26,6 +26,9 @@ export interface Problem {
   hints: { id: string; text: string; level: number }[];
   test_cases: { input: unknown[]; expected: unknown }[];
   concepts: string[];
+  /** Objective-anchor trial: when "Move on" is allowed (server time), and the server clock then. */
+  move_on_at_ms?: number | null;
+  server_now_ms?: number | null;
 }
 
 export interface ProblemListItem {

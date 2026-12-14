@@ -241,7 +241,7 @@ test("an experiment arm decides whether the learner sees the load gauge", async 
 test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ page, browser }) => {
   const api = await researcherApi();
   const created = await api.post("/experiments", {
-    data: { name: "e2e-study", config: { variants: { a: {}, b: {} }, study: { learning_minutes: 0 } } },
+    data: { name: "e2e-study", config: { variants: { a: {}, b: {} }, study: { learning_minutes: 0, anchor_pairs: 1 } } },
   });
   expect(created.ok()).toBe(true);
   const expId = (await created.json()).id;
@@ -266,6 +266,8 @@ test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ p
     await expect(page.getByLabel("Code editor")).toBeVisible();
     const banner = page.getByRole("region", { name: "Study progress" });
     await expect(banner).toBeVisible();
+    // The objective anchor comes first: a capped trial the learner can leave after a few minutes.
+    await expect(page.getByText(/Stuck\? You can move on in \d:\d\d/)).toBeVisible();
     page.once("dialog", (d) => d.accept());
     await banner.getByRole("button", { name: "Finish learning phase" }).click();
 
@@ -312,6 +314,7 @@ test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ p
     await expect(outcomeTable.getByRole("row")).toHaveCount(3); // header + two arms
     await expect(rpage.getByRole("status").filter({ hasText: "Sample ratio" })).toContainText("OK");
     await expect(rpage.getByRole("status").filter({ hasText: "Pre-test equivalence" })).toBeVisible();
+    await expect(rpage.getByRole("heading", { name: /Objective anchor/ })).toBeVisible();
     // The learner spent under a second in the tutor, so there may be no activity to show yet.
     await expect(
       rpage.getByRole("table", { name: "Cognitive load per problem and arm" })

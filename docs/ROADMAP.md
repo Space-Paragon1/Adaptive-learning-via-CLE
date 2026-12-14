@@ -181,14 +181,14 @@ Goal: everything the README claims actually works.
 ### Phase 3: Real labels and a real model (4–6 weeks, overlaps with the Phase 5 pilot)
 
 - [x] ~~**Experience sampling.** Prompt a Paas 1–9 mental-effort rating every ~3 minutes and after each problem, and give NASA-TLX at the end. Set the feature window to match what the label covers (for example, the last 60–180 s).~~
-- [ ] **Objective anchor.** Include a within-session difficulty manipulation (known easy vs hard items) so the model is validated on something other than self-report.
+- [x] ~~**Objective anchor.** Include a within-session difficulty manipulation (known easy vs hard items) so the model is validated on something other than self-report.~~
 - [ ] **Features.** Use multi-scale windows (10 s, 60 s, 3 min) with per-user z-scoring against the first few minutes as a baseline.
 - [ ] **Models.** Start with gradient boosting on the window features, then try a small temporal model (GRU or temporal CNN) on event sequences.
 - [ ] **Evaluation.** Use leave-one-participant-out CV, report AUC, MAE and expected calibration error, run a **telemetry-only vs plus-webcam ablation** (a key result for the paper), and add SHAP for interpretability.
 - [ ] **MLOps.** Register model versions (MLflow, or a versioned `artifacts/` with a manifest), turn retraining into a background job instead of a blocking subprocess inside the request, run new models in **shadow mode** before promotion, and log `model_version` on every prediction.
 - [ ] **Synthetic data:** keep it only for smoke tests and never report metrics from it.
 
-> **Phase 3 status (2026-12-14):** experience sampling done.
+> **Phase 3 status (2026-12-14):** experience sampling and the objective anchor done.
 > - **Experience sampling:** a non-blocking Paas 1–9 prompt every ~3 min while the learner is
 >   active, after each solved problem (at least 1 min after the last prompt), and on demand
 >   ("Rate my effort" replaces the 1–7 slider). Unanswered prompts close after 1 min and are
@@ -197,6 +197,14 @@ Goal: everything the README claims actually works.
 >   both training exports use exactly that window. Old slider labels are pooled on 0–1.
 >   Raw NASA-TLX is a study step right after the learning phase (before the post-test, so it
 >   describes the learning, not the test); results report it per arm.
+> - **Objective anchor:** `anchor_pairs` (0–3) in a study config starts the learning phase with
+>   known-easy (difficulty 1) and known-hard (difficulty 4) problems, counterbalanced ABBA/BAAB per
+>   person, identical across arms, items rotated per person. A trial ends when solved or after 4
+>   minutes ("Move on"); the problem list is locked during a trial. `/analytics/anchor` compares,
+>   within each person, mean estimated load (sampled every 10 s while active) and Paas ratings on
+>   hard vs easy trials: mean difference, paired dz, t-test p, share of people higher on hard, and
+>   a pooled AUC. Shown on the dashboard. **Caveat:** difficulty-1 vs difficulty-4 is the bank's
+>   own rating; the pilot should confirm the items really differ in demand (solve rates, time).
 
 ### Phase 4: Real adaptivity (4–6 weeks)
 

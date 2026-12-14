@@ -6,6 +6,7 @@ export interface ExperimentSummary {
   active: boolean;
   study: boolean;
   participants: number;
+  config?: { study?: { anchor_pairs?: number } };
   created_at: string | null;
 }
 
@@ -94,4 +95,21 @@ export function heatColor(value: number): string {
   const v = Math.min(1, Math.max(0, value));
   const hue = Math.round(130 - 130 * v); // 130 green → 0 red
   return `hsl(${hue} 65% 32%)`;
+}
+
+export interface PairedResult {
+  n: number;
+  mean_diff: number | null;
+  dz: number | null;
+  p_value: number | null;
+  share_hard_higher: number | null;
+  auc?: number | null;
+}
+
+export interface AnchorValidity {
+  participants: number;
+  trials: { easy: number; hard: number };
+  timeouts: number;
+  load: PairedResult;
+  self_report: PairedResult;
 }

@@ -243,3 +243,23 @@ class StudyStep(Base):
 
 Index("ux_study_step", StudyStep.experiment_id, StudyStep.user_id, StudyStep.step, unique=True)
 Index("ix_study_step_user", StudyStep.user_id)
+
+
+
+class AnchorTrial(Base):
+    """One trial of the objective anchor: a known-easy or known-hard problem (app/anchor.py)."""
+    __tablename__ = "anchor_trials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    experiment_id: Mapped[str] = mapped_column(String, ForeignKey("experiments.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+    session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    problem_id: Mapped[str] = mapped_column(String, nullable=False)
+    condition: Mapped[str] = mapped_column(String, nullable=False)  # "easy" | "hard"
+    started_at_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    ended_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String, nullable=True)  # "solved" | "timeout"
+
+Index("ux_anchor_position", AnchorTrial.experiment_id, AnchorTrial.user_id, AnchorTrial.position, unique=True)
+Index("ix_anchor_session", AnchorTrial.session_id)

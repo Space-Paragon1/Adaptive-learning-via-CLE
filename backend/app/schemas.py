@@ -148,6 +148,10 @@ class ProblemOut(BaseModel):
     hints: list[HintOut] = []
     test_cases: list[TestCaseOut] = []
     concepts: list[str] = []
+    # Set while the problem is an objective-anchor trial: when "Move on" becomes
+    # available (server time) and the server's clock now.
+    move_on_at_ms: int | None = None
+    server_now_ms: int | None = None
 
 class ProblemListItem(BaseModel):
     id: str

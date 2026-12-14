@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { errorMessage, getJSON } from "../../lib/api";
+import AnchorPanel from "./AnchorPanel";
 import {
   VERDICT_TEXT,
   pct,
@@ -200,7 +201,7 @@ function BalancePanel({ balance }: { balance: Balance }) {
 }
 
 /** Outcomes and balance checks for one experiment. */
-export default function ExperimentPanel({ experimentId }: { experimentId: string }) {
+export default function ExperimentPanel({ experimentId, anchor = false }: { experimentId: string; anchor?: boolean }) {
   const [results, setResults] = useState<ExperimentResults | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -236,6 +237,12 @@ export default function ExperimentPanel({ experimentId }: { experimentId: string
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-gray-400 uppercase">Balance checks</h3>
           <BalancePanel balance={results.balance} />
+        </div>
+      )}
+      {anchor && (
+        <div className="space-y-4 xl:col-span-2">
+          <h3 className="text-sm font-semibold text-gray-400 uppercase">Objective anchor: easy vs hard problems</h3>
+          <AnchorPanel experimentId={experimentId} />
         </div>
       )}
     </div>

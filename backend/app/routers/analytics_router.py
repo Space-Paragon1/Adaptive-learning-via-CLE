@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import crud, models, research, schemas
+from .. import anchor, crud, models, research, schemas
 from ..auth import require_researcher
 from ..db import get_db
 from ..features import SessionWindows
@@ -116,6 +116,12 @@ def ab_results(db: Session = Depends(get_db)):
 def problem_load(experiment_id: str | None = None, db: Session = Depends(get_db)):
     """Load per problem (and per arm, for an experiment): the dashboard heatmap."""
     return research.problem_load(db, experiment_id)
+
+
+@router.get("/anchor")
+def anchor_validity(experiment_id: str, db: Session = Depends(get_db)):
+    """Objective anchor: does estimated load separate known-hard from known-easy trials?"""
+    return anchor.validity(db, experiment_id)
 
 
 @router.get("/export/csv")

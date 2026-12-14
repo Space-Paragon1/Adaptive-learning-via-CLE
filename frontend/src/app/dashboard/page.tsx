@@ -169,7 +169,11 @@ function DashboardContent() {
             )}
           </div>
           {experimentId ? (
-            <ExperimentPanel key={experimentId} experimentId={experimentId} />
+            <ExperimentPanel
+              key={experimentId}
+              experimentId={experimentId}
+              anchor={Boolean(experiments.find((e) => e.id === experimentId)?.config?.study?.anchor_pairs)}
+            />
           ) : (
             <div className="text-gray-500">
               {loading ? "Loading..." : experiments.length ? "Choose an experiment to see its results." : "No experiments yet."}

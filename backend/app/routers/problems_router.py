@@ -3,7 +3,7 @@ import time as _time
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .. import crud, experiments, models, schemas
+from .. import anchor, crud, experiments, models, schemas, study
 from ..auth import get_owned_session, require_user
 from ..db import get_db
 from ..features import aggregate_window, heuristic_load_score
@@ -52,7 +52,30 @@ def _current_load_label(db: Session, session_id: str, sequencing: str = "ml") ->
         return None
 
 
+def _anchor_problem(db: Session, session_id: str) -> dict | None:
+    """The objective-anchor trial to serve, during a study's learning phase (app/anchor.py)."""
+    found = study.study_experiment(db)
+    if not found or not found[2].anchor_pairs:
+        return None
+    exp, _, cfg = found
+    s = db.get(models.Session, session_id)
+    if s is None or s.user_id is None:
+        return None
+    if study.stage_of(cfg, study.steps_done(db, exp.id, s.user_id), now_ms()) != "learning":
+        return None
+    solved = set(crud.get_user_solved_problem_ids(db, s.user_id))
+    picked = anchor.next_anchor_problem(db, exp, cfg.anchor_pairs, s.user_id, session_id, solved)
+    db.commit()
+    if picked is None:
+        return None
+    problem, trial = picked
+    return {**problem, "move_on_at_ms": trial.started_at_ms + anchor.TRIAL_CAP_MS, "server_now_ms": now_ms()}
+
+
 def _choose_next(db: Session, session_id: str, current_difficulty: int | None) -> dict | None:
+    anchored = _anchor_problem(db, session_id)
+    if anchored is not None:
+        return anchored
     solved = crud.get_solved_problem_ids(db, session_id)
     if current_difficulty is None:
         current_difficulty = crud.get_last_solved_difficulty(db, session_id)

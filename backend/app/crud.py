@@ -322,6 +322,10 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
             delete(xmodel).where(or_(xmodel.user_id == user_id, xmodel.session_id.in_(sids)))
             .execution_options(synchronize_session=False)
         ).rowcount
+    counts["anchor_trials"] = db.execute(
+        delete(models.AnchorTrial).where(models.AnchorTrial.user_id == user_id)
+        .execution_options(synchronize_session=False)
+    ).rowcount
     counts["study_steps"] = db.execute(
         delete(models.StudyStep).where(models.StudyStep.user_id == user_id).execution_options(synchronize_session=False)
     ).rowcount
@@ -372,6 +376,8 @@ def export_user_data(db: Session, user: models.User) -> dict:
     exposures = db.execute(select(X).where(X.user_id == user.id).order_by(X.id)).scalars().all()
     T = models.StudyStep
     steps = db.execute(select(T).where(T.user_id == user.id).order_by(T.id)).scalars().all()
+    AT = models.AnchorTrial
+    anchor_rows = db.execute(select(AT).where(AT.user_id == user.id).order_by(AT.id)).scalars().all()
 
     consents = db.execute(
         select(models.ConsentRecord).where(models.ConsentRecord.user_id == user.id).order_by(models.ConsentRecord.id)
@@ -383,5 +389,6 @@ def export_user_data(db: Session, user: models.User) -> dict:
         "experiment_assignments": [row(a) for a in assignments],
         "experiment_exposures": [row(x) for x in exposures],
         "study_steps": [row(t) for t in steps],
+        "anchor_trials": [row(t) for t in anchor_rows],
         "sessions": list(by_session.values()),
     }

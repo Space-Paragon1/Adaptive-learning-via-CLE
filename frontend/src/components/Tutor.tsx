@@ -15,6 +15,7 @@ import ProblemSidebar from "./ProblemSidebar";
 import Navbar from "./Navbar";
 import EffortProbe from "./EffortProbe";
 import { ProbeScheduler, type ProbeTrigger } from "../lib/experienceSampling";
+import { formatRemaining, msUntil } from "../lib/study";
 import type { Problem, ProblemListItem, LoadEstimate, SubmissionResult, WebcamFeature } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 
@@ -41,6 +42,19 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   const [lastResult, setLastResult] = useState<SubmissionResult | null>(null);
   const [localRun, setLocalRun] = useState<RunResult | null>(null);
   const [runningLocal, setRunningLocal] = useState(false);
+
+  // When the current problem was fetched (device clock), to count down an anchor trial's cap.
+  const [problemFetchedAt, setProblemFetchedAt] = useState(() => Date.now());
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (currentProblem?.move_on_at_ms == null) return;
+    const t = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [currentProblem?.move_on_at_ms]);
+  const moveOnIn =
+    currentProblem?.move_on_at_ms != null && currentProblem.server_now_ms != null
+      ? msUntil(currentProblem.move_on_at_ms, currentProblem.server_now_ms, problemFetchedAt, clockNow)
+      : null;
 
   // Experience sampling (lib/experienceSampling.ts): one prompt at a time.
   const schedulerRef = useRef<ProbeScheduler | null>(null);
@@ -133,6 +147,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     if (!sessionReady) return;
     getJSON(`/problems/next/${sessionId}`)
       .then((p: Problem) => {
+        setProblemFetchedAt(Date.now());
         setCurrentProblem(p);
         setCode(p.starter_code);
         setLastResult(null);
@@ -291,6 +306,8 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   }, [telemetry]);
 
   async function selectProblem(id: string) {
+    // An anchor trial is part of the study design: it can't be swapped from the list.
+    if (currentProblem?.move_on_at_ms != null) return;
     try {
       const p = await getJSON(`/problems/${id}`);
       setCurrentProblem(p);
@@ -377,8 +394,10 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     if (!sessionId) return;
     try {
       // Use the choice the server made at submit time so the two never disagree.
-      const nextId = lastResult?.next_problem_id;
+      // During an anchor block, ask the server: it holds the open trial.
+      const nextId = currentProblem?.move_on_at_ms != null ? null : lastResult?.next_problem_id;
       const p = await getJSON(nextId ? `/problems/${nextId}` : `/problems/next/${sessionId}`);
+      setProblemFetchedAt(Date.now());
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
@@ -467,6 +486,20 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                       ? `Correct! (${lastResult.tests_passed}/${lastResult.tests_total} tests passed)`
                       : `Wrong (${lastResult.tests_passed}/${lastResult.tests_total} passed)`}
                   </div>
+                )}
+
+                {moveOnIn !== null && !lastResult?.correct && (
+                  moveOnIn > 0 ? (
+                    <span className="text-xs text-gray-500">Stuck? You can move on in {formatRemaining(moveOnIn)}.</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={loadNextProblem}
+                      className="px-4 py-2 bg-slate-600 hover:bg-slate-500 text-white rounded-lg text-sm font-medium transition"
+                    >
+                      Move on
+                    </button>
+                  )
                 )}
 
                 {lastResult?.correct && lastResult.next_problem_id && (

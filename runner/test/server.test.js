@@ -48,8 +48,23 @@ test("kills infinite loops", async () => {
 });
 
 test("caps output", async () => {
-  const { body } = await run("for (;;) process.stdout.write('x'.repeat(65536))", { timeout_ms: 3000 });
-  assert.equal(body.output_truncated, true);
+  // Waits for each chunk to flush, so output arrives as fast as the pipe allows
+  // without piling up in the child's memory: the output cap must stop it.
+  const code = "const w = () => process.stdout.write('x'.repeat(65536), w); w()";
+  const { body } = await run(code, { timeout_ms: 10_000 });
+  const seen = JSON.stringify({ ...body, stdout: `${body.stdout.length} chars`, stderr: body.stderr.slice(0, 200) });
+  assert.equal(body.output_truncated, true, seen);
+  assert.equal(body.timed_out, false, seen);
+  assert.ok(body.stdout.length <= 256 * 1024);
+});
+
+test("contains an unthrottled output flood", async () => {
+  // Writing without waiting buffers in the child; whichever limit trips first
+  // (output cap or heap cap), the job ends promptly and returns at most the cap.
+  const { body } = await run("for (;;) process.stdout.write('x'.repeat(65536))", { timeout_ms: 10_000 });
+  const seen = JSON.stringify({ ...body, stdout: `${body.stdout.length} chars`, stderr: body.stderr.slice(0, 200) });
+  assert.equal(body.timed_out, false, seen);
+  assert.ok(body.output_truncated || body.exit_code !== 0, seen);
   assert.ok(body.stdout.length <= 256 * 1024);
 });
 

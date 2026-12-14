@@ -319,7 +319,7 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
     sids = _user_session_ids(user_id)
     counts = {}
     for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.EffortProbe, models.Submission,
-                  models.LoadPrediction, models.ItemPresentation):
+                  models.LoadPrediction, models.ItemPresentation, models.PolicyDecision):
         counts[model.__tablename__] = db.execute(
             delete(model).where(model.session_id.in_(sids)).execution_options(synchronize_session=False)
         ).rowcount
@@ -331,6 +331,10 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
         ).rowcount
     counts["anchor_trials"] = db.execute(
         delete(models.AnchorTrial).where(models.AnchorTrial.user_id == user_id)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    counts["skill_mastery"] = db.execute(
+        delete(models.SkillMastery).where(models.SkillMastery.user_id == user_id)
         .execution_options(synchronize_session=False)
     ).rowcount
     counts["study_steps"] = db.execute(
@@ -365,7 +369,7 @@ def export_user_data(db: Session, user: models.User) -> dict:
     ).scalars().all()
     by_session: dict[str, dict] = {s.id: {**row(s), "events": [], "webcam_features": [], "effort_labels": [],
                                           "effort_probes": [], "submissions": [], "load_predictions": [],
-                                          "item_presentations": [],
+                                          "item_presentations": [], "policy_decisions": [],
                                           "experiment_assignment": None}
                                   for s in sessions}
     sids = _user_session_ids(user.id)
@@ -373,7 +377,7 @@ def export_user_data(db: Session, user: models.User) -> dict:
         (models.Event, "events"), (models.WebcamFeature, "webcam_features"),
         (models.EffortLabel, "effort_labels"), (models.EffortProbe, "effort_probes"),
         (models.Submission, "submissions"), (models.LoadPrediction, "load_predictions"),
-        (models.ItemPresentation, "item_presentations"),
+        (models.ItemPresentation, "item_presentations"), (models.PolicyDecision, "policy_decisions"),
     ]
     for model, key in per_session:
         for obj in db.execute(select(model).where(model.session_id.in_(sids)).order_by(model.id)).scalars():
@@ -389,6 +393,9 @@ def export_user_data(db: Session, user: models.User) -> dict:
     AT = models.AnchorTrial
     anchor_rows = db.execute(select(AT).where(AT.user_id == user.id).order_by(AT.id)).scalars().all()
 
+    SM = models.SkillMastery
+    mastery_rows = db.execute(select(SM).where(SM.user_id == user.id).order_by(SM.id)).scalars().all()
+
     consents = db.execute(
         select(models.ConsentRecord).where(models.ConsentRecord.user_id == user.id).order_by(models.ConsentRecord.id)
     ).scalars().all()
@@ -400,5 +407,6 @@ def export_user_data(db: Session, user: models.User) -> dict:
         "experiment_exposures": [row(x) for x in exposures],
         "study_steps": [row(t) for t in steps],
         "anchor_trials": [row(t) for t in anchor_rows],
+        "skill_mastery": [row(m) for m in mastery_rows],
         "sessions": list(by_session.values()),
     }

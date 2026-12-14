@@ -283,7 +283,9 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/problems/{id}` | Problem detail with hints |
 | GET | `/problems/{id}/as/{type}?session_id=` | The problem as a worked example, walkthrough, Parsons, completion, faded or full problem (logged) |
 | GET | `/problems/next/{session_id}` | Adaptive next problem |
-| POST | `/problems/submit` | Submit + evaluate solution |
+| POST | `/problems/submit` | Submit + evaluate solution; updates per-skill mastery and rewards open policy decisions |
+| POST | `/policy/decide` | Next instructional move (worked example, Parsons, subgoals, hint, harder, continue) from load × mastery; logged with its propensity |
+| GET | `/me/mastery` | The learner's mastery per skill (Elo) |
 
 ### Consent & privacy
 | Method | Endpoint | Purpose |
@@ -299,6 +301,7 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/analytics/aggregate` | Global stats (sessions, events, mean load) |
 | GET | `/analytics/sessions` | Session summaries with mean load |
 | GET | `/analytics/sessions/{id}/timeline` | Load over time for a session |
+| GET | `/analytics/policy` | Logged policy decisions and rewards, with IPS / SNIPS off-policy value estimates |
 | GET | `/analytics/feature_correlations` | Pearson r per feature vs effort |
 | GET | `/analytics/ab_results` | Variant comparison across all experiments |
 | GET | `/analytics/anchor?experiment_id=` | Objective anchor: estimated load and Paas effort on known-hard vs known-easy trials, within person (mean difference, dz, p, AUC) |

@@ -10,6 +10,9 @@ An experiment's ``config`` names its variants and what each one changes::
   works through the difficulty levels in order; ``heuristic`` adapts to the
   rule-based load estimate; ``ml`` adapts to the model's estimate (falling back
   to the heuristic when no model is trained).
+* ``policy``: how instructional moves (worked example, Parsons, hint, harder...)
+  are chosen (app/policy.py): ``rules`` (default), ``bandit`` (Thompson sampling
+  within the rules' moves, propensities logged) or ``off`` (always continue).
 * ``show_load``: whether the learner sees the load gauge and its suggestions.
 * ``weight``: relative allocation (default 1).
 
@@ -28,7 +31,8 @@ prior knowledge is balanced across arms; otherwise everyone is in the
 
 Every time a variant actually changes what a learner gets, an exposure row is
 written (``session`` when a session starts with the variant's UI settings,
-``sequencing`` for each next-problem decision), so analyses can use
+``sequencing`` for each next-problem decision, ``policy`` for each instructional
+move), so analyses can use
 exposure rather than assignment alone.
 """
 from __future__ import annotations
@@ -48,6 +52,7 @@ from .timestamps import now_ms
 logger = logging.getLogger(__name__)
 
 Sequencing = Literal["fixed", "heuristic", "ml"]
+Policy = Literal["rules", "bandit", "off"]
 VariantName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 NO_PRETEST = "no_pretest"
 
@@ -55,6 +60,9 @@ NO_PRETEST = "no_pretest"
 class VariantConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sequencing: Sequencing = "ml"
+    # Instructional moves (app/policy.py): load x mastery rules, a Thompson bandit
+    # bounded by the rules, or none ("continue" always).
+    policy: Policy = "rules"
     show_load: bool = True
     weight: Annotated[int, Field(ge=1, le=10)] = 1
 

@@ -4,13 +4,13 @@ import time as _time
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
-from .. import anchor, crud, experiments, item_types, models, predictions, schemas, study
+from .. import anchor, crud, experiments, item_types, learner_model, models, policy, predictions, schemas, study
 from ..auth import get_owned_session, require_user
 from ..db import get_db
 from ..observability import observe_grading
 from ..problems import get_all_problems, get_problem
 from ..ratelimit import limiter
-from ..sequencer import evaluate_submission, select_next_problem
+from ..sequencer import MAX_DIFFICULTY, MIN_DIFFICULTY, evaluate_submission, select_next_problem
 from ..settings import settings
 from ..timestamps import now_ms
 
@@ -97,13 +97,16 @@ def _anchor_problem(db: Session, session_id: str) -> dict | None:
     return {**problem, "move_on_at_ms": trial.started_at_ms + anchor.TRIAL_CAP_MS, "server_now_ms": now_ms()}
 
 
-def _choose_next(db: Session, session_id: str, current_difficulty: int | None) -> dict | None:
+def _choose_next(db: Session, session_id: str, current_difficulty: int | None, harder: bool = False) -> dict | None:
     anchored = _anchor_problem(db, session_id)
     if anchored is not None:
         return anchored
     solved = crud.get_solved_problem_ids(db, session_id)
     if current_difficulty is None:
         current_difficulty = crud.get_last_solved_difficulty(db, session_id)
+    if harder:  # the policy's "harder" move: one level up, whatever the load estimate says
+        level = min(MAX_DIFFICULTY, (current_difficulty or MIN_DIFFICULTY) + 1)
+        return select_next_problem(solved, None, level)
     assigned = experiments.variant_for_session(db, session_id)
     sequencing = assigned[1].sequencing if assigned else experiments.DEFAULT_VARIANT.sequencing
     choice = select_next_problem(solved, _current_load_label(db, session_id, sequencing), current_difficulty)
@@ -116,11 +119,12 @@ def _choose_next(db: Session, session_id: str, current_difficulty: int | None) -
 @router.get("/next/{session_id}", response_model=schemas.ProblemOut)
 def get_next_problem(
     session_id: str,
+    harder: bool = False,
     db: Session = Depends(get_db),
     user: models.User = Depends(require_user),
 ):
     get_owned_session(db, session_id, user)
-    problem = _choose_next(db, session_id, None)
+    problem = _choose_next(db, session_id, None, harder=harder)
     if not problem:
         raise HTTPException(status_code=404, detail="All problems solved")
     return problem
@@ -159,6 +163,11 @@ def submit_solution(
         problem_version=problem.get("version"),
         item_type=payload.item_type,
     )
+    mastery: dict[str, float] = {}
+    if result.get("error_kind") != "infra":  # a grader failure says nothing about the learner
+        support = learner_model.support_seen(db, payload.session_id, problem["id"], payload.item_type)
+        mastery = learner_model.update(db, user.id, problem, result["correct"], support)
+        policy.reward_open(db, payload.session_id, result["correct"])
     db.commit()
 
     next_problem_id = None
@@ -173,6 +182,7 @@ def submit_solution(
         "tests_total": result["tests_total"],
         "hidden_passed": result.get("hidden_passed", 0),
         "hidden_total": result.get("hidden_total", 0),
+        "mastery": mastery,
         "errors": result.get("errors", []),
         "error_kind": result.get("error_kind"),
         "next_problem_id": next_problem_id,

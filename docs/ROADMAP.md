@@ -254,8 +254,8 @@ Goal: everything the README claims actually works.
 
 - [x] ~~**Content as data.** Move problems to versioned YAML or JSON with `skills[]`, `prerequisites[]`, `difficulty`, a hidden test set and a reference solution. Grow the bank to 100+ items.~~
 - [x] ~~**Item types from cognitive load theory.** Add worked examples, faded examples, completion problems, **Parsons problems**, subgoal-labelled walkthroughs and full problems.~~
-- [ ] **Learner model.** Track per-skill mastery with Bayesian Knowledge Tracing, or Elo/IRT, which is simpler and works well with little data.
-- [ ] **Policy.** Pick the next instructional move from mastery and load together:
+- [x] ~~**Learner model.** Track per-skill mastery with Bayesian Knowledge Tracing, or Elo/IRT, which is simpler and works well with little data.~~
+- [x] ~~**Policy.** Pick the next instructional move from mastery and load together:~~
   - High load + low mastery → worked example or Parsons problem
   - High load + mid mastery → subgoal decomposition or a level-1 hint
   - Low load + high mastery → harder item or a new skill
@@ -266,7 +266,7 @@ Goal: everything the README claims actually works.
 - [ ] **LLM tutor (optional, high impact).** Add a Claude-powered hint and explanation assistant whose scaffolding level depends on load and mastery. Add guardrails so it never outputs a full solution, log every response, and include it as its own experiment arm.
 - [ ] **Editor.** Switch to Monaco or CodeMirror 6 with inline error markers.
 
-> **Phase 4 status (2026-12-14):** content as data and item types done.
+> **Phase 4 status (2026-12-14):** content as data, item types, learner model and policy done.
 > - **Content as data:** the bank lives in `backend/content/`: `skills.yaml` (12 skills with a
 >   prerequisite graph) and `problems/<unit>.yaml` (105 items, difficulty 1–5, every skill
 >   covered). Each item has an integer `version`, `skills[]`, optional `prerequisites[]`
@@ -292,6 +292,20 @@ Goal: everything the README claims actually works.
 >   view and logs it in `item_presentations` (migration 0013), and each submission records
 >   its item type, so the learner model can discount answers given with support in view.
 >   The tutor has a "Practice as" switch; 4d lets the policy choose instead.
+> - **Learner model:** Elo / one-parameter IRT per (learner, skill) in `app/learner_model.py`:
+>   P(correct) = σ(θ − b), b from the item's difficulty, θ moved by K·w·(y − p) after every
+>   graded submission (K shrinks with attempts; secondary skills get half weight; w is
+>   discounted by the most support the learner had in view for that item, from the
+>   presentation log). Mastery = P(solving a difficulty-3 item unaided), banded low/mid/high.
+>   `GET /me/mastery`; included in data export and deletion.
+> - **Policy:** `app/policy.py` turns (load, mastery band) into the roadmap's moves.
+>   `POST /policy/decide` logs every decision with its context, candidate moves, move and
+>   propensity; the next graded submission in the session sets its reward. A variant's
+>   `policy` is `rules` (first move), `bandit` (Thompson sampling over Beta posteriors per
+>   context and move, bounded by the rules' moves, propensity from 2 000 extra draws) or `off`
+>   (control). `GET /analytics/policy` gives per-cell rewards and IPS / SNIPS estimates of the
+>   rules and of each "always this move" policy; a test checks IPS recovers a known value
+>   from simulated bandit logs. `GET /problems/next/{sid}?harder=true` serves the "harder" move.
 
 ### Phase 5: Prove it (8–12 weeks, in parallel with Phase 4 polish)
 

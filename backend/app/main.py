@@ -15,6 +15,7 @@ from .routers.admin_router import router as admin_router
 from .routers.analytics_router import router as analytics_router
 from .routers.auth_router import router as auth_router
 from .routers.experiments_router import router as experiments_router
+from .routers.policy_router import router as policy_router
 from .routers.privacy_router import router as privacy_router
 from .routers.problems_router import router as problems_router
 from .routers.study_router import router as study_router
@@ -56,6 +57,7 @@ app.include_router(analytics_router)
 app.include_router(admin_router)
 app.include_router(privacy_router)
 app.include_router(study_router)
+app.include_router(policy_router)
 
 
 @app.get("/health")

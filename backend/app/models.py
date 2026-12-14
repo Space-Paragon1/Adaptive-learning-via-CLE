@@ -1,7 +1,19 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -283,7 +295,7 @@ class LoadPrediction(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
     ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)  # end of the feature window
-    context: Mapped[str] = mapped_column(String, nullable=False)  # "load" | "sequencing"
+    context: Mapped[str] = mapped_column(String, nullable=False)  # "load" | "sequencing" | "policy"
     model_version: Mapped[str] = mapped_column(String, nullable=False)  # "heuristic" if no model
     load_score: Mapped[float] = mapped_column(Float, nullable=False)
     label: Mapped[str] = mapped_column(String, nullable=False)
@@ -312,6 +324,48 @@ class ItemPresentation(Base):
     ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 Index("ix_item_presentations_session", ItemPresentation.session_id, ItemPresentation.ts_ms)
+
+
+class SkillMastery(Base):
+    """A learner's Elo ability on one skill (app/learner_model.py)."""
+    __tablename__ = "skill_mastery"
+    __table_args__ = (UniqueConstraint("user_id", "skill", name="uq_skill_mastery_user_skill"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+    skill: Mapped[str] = mapped_column(String, nullable=False)
+    theta: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class PolicyDecision(Base):
+    """One instructional move chosen by the policy (app/policy.py), with its propensity.
+
+    ``reward`` (0/1) is set from the learner's next graded submission in the session,
+    so logged decisions support off-policy evaluation.
+    """
+    __tablename__ = "policy_decisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
+    user_id: Mapped[str | None] = mapped_column(String, ForeignKey("users.id"), nullable=True)
+    problem_id: Mapped[str] = mapped_column(String, nullable=False)
+    skill: Mapped[str] = mapped_column(String, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    trigger: Mapped[str] = mapped_column(String, nullable=False)
+    load_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    mastery: Mapped[float] = mapped_column(Float, nullable=False)
+    context: Mapped[str] = mapped_column(String, nullable=False)  # "<load>:<mastery band>"
+    policy: Mapped[str] = mapped_column(String, nullable=False)  # "rules" | "bandit" | "off"
+    candidates: Mapped[list] = mapped_column(JSON, nullable=False)
+    action: Mapped[str] = mapped_column(String, nullable=False)
+    propensity: Mapped[float] = mapped_column(Float, nullable=False)
+    reward: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rewarded_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+Index("ix_policy_decisions_session", PolicyDecision.session_id, PolicyDecision.reward)
+Index("ix_policy_decisions_context", PolicyDecision.context, PolicyDecision.action)
 Index("ix_load_predictions_shadow", LoadPrediction.shadow_version)
 
 

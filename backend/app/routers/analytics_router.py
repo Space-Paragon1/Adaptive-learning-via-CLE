@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import anchor, crud, models, research, schemas
+from .. import anchor, crud, models, policy, research, schemas
 from ..auth import require_researcher
 from ..db import get_db
 from ..features import SessionWindows
@@ -126,6 +126,12 @@ def problem_load(experiment_id: str | None = None, db: Session = Depends(get_db)
 def anchor_validity(experiment_id: str, db: Session = Depends(get_db)):
     """Objective anchor: does estimated load separate known-hard from known-easy trials?"""
     return anchor.validity(db, experiment_id)
+
+
+@router.get("/policy")
+def policy_report(db: Session = Depends(get_db)):
+    """Logged instructional moves and their rewards, with off-policy (IPS) value estimates."""
+    return policy.ips_report(db)
 
 
 @router.get("/export/csv")

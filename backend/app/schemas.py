@@ -200,6 +200,7 @@ class SubmissionOut(BaseModel):
     tests_total: int
     hidden_passed: int = 0
     hidden_total: int = 0
+    mastery: dict[str, float] = {}  # skill -> mastery after this submission (app/learner_model.py)
     errors: list[str] = []
     # "compile" | "runtime" | "timeout" | "wrong" | "infra" | None (correct)
     error_kind: str | None = None

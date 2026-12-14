@@ -19,6 +19,7 @@ import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKEND_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), "backend")
 OUTPUT_PATH = os.environ.get("TRAINING_DATA_PATH", os.path.join(SCRIPT_DIR, "training_data.csv"))
+SEQUENCES_PATH = os.environ.get("TRAINING_SEQUENCES_PATH", os.path.join(SCRIPT_DIR, "training_sequences.npz"))
 
 
 def main() -> int:
@@ -36,11 +37,11 @@ def main() -> int:
     from app.training_data import write_csv
 
     with SessionLocal() as db:
-        n = write_csv(db, OUTPUT_PATH)
+        n = write_csv(db, OUTPUT_PATH, SEQUENCES_PATH)
     if n == 0:
         print("No effort labels found in the database. Nothing to export.")
         return 0
-    print(f"Wrote {n} rows to {OUTPUT_PATH}")
+    print(f"Wrote {n} rows to {OUTPUT_PATH} (sequences: {SEQUENCES_PATH})")
     return 0
 
 

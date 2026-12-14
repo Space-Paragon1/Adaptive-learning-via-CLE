@@ -1,0 +1,14 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "EXE"]
+ignore = [
+  "E402",  # train.py and the tests put ml/ on sys.path before importing its modules
+  "S101",  # assert is fine in tests
+  "S603",  # tests run train.py with an argument list
+  "S311",  # synthetic data doesn't need a cryptographic RNG
+]
+
+[lint.isort]
+known-first-party = ["evaluation", "temporal"]

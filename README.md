@@ -22,7 +22,7 @@ graph LR
 - **Adaptive problem sequencing** — difficulty moves one level from the learner's current level based on estimated load (LOW → +1, HIGH → −1, otherwise stay)
 - **Privacy-first webcam pipeline** — MediaPipe Face Landmarker runs in the browser (wasm and model served by the app itself); only numeric features are transmitted, never video or landmarks. Blinks use a per-person calibrated eye-aspect-ratio threshold, gaze combines iris position and head pose, and head motion is angular speed from the facial transformation matrix. Gaze is relative (head facing the camera, irises centred), not calibrated to screen coordinates. Features recorded before this change (roadmap Phase 2) were simulated and should be discarded.
 - **38 CS problems** across 7 categories (basics, strings, arrays, sorting, recursion, dynamic programming, data structures), each with a server-side reference solution that CI grades on every push
-- **ML training pipeline** — GradientBoosting / RandomForest / Ridge with 5-fold CV
+- **ML training pipeline** — gradient boosting, random forest and ridge plus a small temporal CNN, evaluated leave-one-participant-out (MAE, r, AUC, calibration error, bootstrap CIs), with a telemetry-only vs webcam ablation and SHAP
 - **Admin retraining endpoint** — `POST /admin/retrain` exports real labeled data and hot-swaps the model
 - **A/B testing framework** — deterministic hash-based variant assignment with chi-squared significance testing
 - **Research dashboard** — load timelines, feature correlations, experiment comparisons
@@ -106,7 +106,7 @@ npm run dev
 cd ml
 pip install -r requirements.txt
 python generate_synthetic_data.py   # Generate 600 synthetic training samples
-python train.py                      # Train + evaluate (5-fold CV)
+python train.py                      # Train + evaluate (smoke test: synthetic rows have no participants)
 # Best model saved to ml/artifacts/load_model.joblib
 ```
 
@@ -233,7 +233,10 @@ adaptive-load-tutor/
 │   ├── train_config.yaml              # Model hyperparameters
 │   ├── generate_synthetic_data.py     # Bootstrap 600 training samples
 │   ├── export_training_data.py        # Database → CSV, via backend/app/training_data.py
-│   ├── train.py                       # Training + 5-fold CV + artifact export
+│   ├── train.py                       # Candidates, LOPO evaluation, ablation, SHAP, artifacts
+│   ├── evaluation.py                  # Participant-grouped splits, MAE/r/AUC/ECE, cluster bootstrap
+│   ├── temporal.py                    # Small temporal CNN over the 3-min sequence (numpy)
+│   └── tests/                         # ml tests (gradient check, metrics, end-to-end train.py)
 │   └── artifacts/                     # Saved models + reports + plots
 └── docs/
     ├── architecture.md
@@ -323,6 +326,17 @@ how this learner compares with their usual self. Counts are compared as rates pe
 names, so the heuristic and older models still work. `ml/export_training_data.py` and
 `POST /admin/retrain` both write rows through `backend/app/training_data.py`, with a `participant`
 column for leave-one-participant-out evaluation.
+
+### Training and evaluation
+`ml/train.py` scores every candidate with **leave-one-participant-out** cross-validation (grouped
+10-fold above 40 people), so the numbers say how the model does on people it has never seen:
+gradient boosting, random forest and ridge on the window features, and a small causal **temporal
+CNN** on the 3-minute sequence of 10 s features before each label (`ml/temporal.py`; reported for
+comparison, not deployed). Metrics: MAE (1–7 points), Pearson r, AUC for high vs low effort, and
+expected calibration error of the 0–1 load score, each with a 95% interval from a bootstrap over
+participants. With the best model it runs an **ablation** (telemetry only vs plus webcam, and the
+old 10 s raw features vs the full set), refits on all data, and writes **SHAP** values and a
+calibration plot. Everything lands in `ml/artifacts/evaluation_report.json`.
 
 ### Objective anchor
 With `"anchor_pairs": 2` in a study config, each participant's learning phase starts with known-easy

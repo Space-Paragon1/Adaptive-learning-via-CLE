@@ -29,7 +29,7 @@ COPY backend/alembic ./alembic
 COPY backend/app ./app
 COPY backend/scripts ./scripts
 COPY runner/harness.js ./runner/harness.js
-COPY ml/train.py ml/train_config.yaml ./ml/
+COPY ml/train.py ml/train_config.yaml ml/evaluation.py ml/temporal.py ./ml/
 COPY backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh && mkdir -p /code/ml/artifacts/plots \
     && useradd --create-home --uid 10001 app && chown -R app /code

@@ -183,12 +183,12 @@ Goal: everything the README claims actually works.
 - [x] ~~**Experience sampling.** Prompt a Paas 1–9 mental-effort rating every ~3 minutes and after each problem, and give NASA-TLX at the end. Set the feature window to match what the label covers (for example, the last 60–180 s).~~
 - [x] ~~**Objective anchor.** Include a within-session difficulty manipulation (known easy vs hard items) so the model is validated on something other than self-report.~~
 - [x] ~~**Features.** Use multi-scale windows (10 s, 60 s, 3 min) with per-user z-scoring against the first few minutes as a baseline.~~
-- [ ] **Models.** Start with gradient boosting on the window features, then try a small temporal model (GRU or temporal CNN) on event sequences.
-- [ ] **Evaluation.** Use leave-one-participant-out CV, report AUC, MAE and expected calibration error, run a **telemetry-only vs plus-webcam ablation** (a key result for the paper), and add SHAP for interpretability.
+- [x] ~~**Models.** Start with gradient boosting on the window features, then try a small temporal model (GRU or temporal CNN) on event sequences.~~
+- [x] ~~**Evaluation.** Use leave-one-participant-out CV, report AUC, MAE and expected calibration error, run a **telemetry-only vs plus-webcam ablation** (a key result for the paper), and add SHAP for interpretability.~~
 - [ ] **MLOps.** Register model versions (MLflow, or a versioned `artifacts/` with a manifest), turn retraining into a background job instead of a blocking subprocess inside the request, run new models in **shadow mode** before promotion, and log `model_version` on every prediction.
 - [ ] **Synthetic data:** keep it only for smoke tests and never report metrics from it.
 
-> **Phase 3 status (2026-12-14):** experience sampling, the objective anchor and the feature set done.
+> **Phase 3 status (2026-12-14):** experience sampling, the objective anchor, the feature set, models and evaluation done.
 > - **Experience sampling:** a non-blocking Paas 1–9 prompt every ~3 min while the learner is
 >   active, after each solved problem (at least 1 min after the last prompt), and on demand
 >   ("Rate my effort" replaces the 1–7 slider). Unanswered prompts close after 1 min and are
@@ -219,6 +219,20 @@ Goal: everything the README claims actually works.
 >   and 3 min scales bracket it instead, which is what a live estimate can see. The longer scales
 >   are compared with a 10 s baseline, so their z-scores are conservative. The baseline also covers
 >   the learner's first minutes on the tutor, which include getting used to it.
+> - **Models and evaluation:** `ml/train.py` compares gradient boosting, random forest and ridge on
+>   the 145 features, plus a small causal temporal CNN (1-D convolution, ReLU, mean and last-step
+>   pooling) on the 18-step sequence of 10 s features before each label, exported alongside the
+>   CSV (`training_sequences.npz`). All are scored leave-one-participant-out (grouped 10-fold above
+>   40 people) with MAE, Pearson r, AUC (labels above vs below the scale midpoint) and ECE of the
+>   0-1 load score, each with a 95% cluster bootstrap over participants. The best tabular model
+>   runs the ablation (all / telemetry only / old 10 s raw features), is refit on all rows and
+>   saved with SHAP values and a calibration plot. New `ml` CI job: lint, a numerical gradient check
+>   of the CNN, metric tests and an end-to-end `train.py` run.
+>   **Caveats:** the temporal model is written in numpy (PyTorch's wheels are too heavy for this
+>   setup) and isn't deployed, because live estimates use the tabular model; a GRU would need
+>   PyTorch. The model is still chosen on the same LOPO folds that report its score, which
+>   flatters the winner slightly; with real data, add a held-out set of participants or nested CV.
+>   No real-data results yet: the pipeline has only seen synthetic data.
 
 ### Phase 4: Real adaptivity (4–6 weeks)
 

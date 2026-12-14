@@ -29,10 +29,11 @@ router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(requir
 ML_DIR = settings.ML_DIR
 TRAIN_SCRIPT = ML_DIR / "train.py"
 DATA_PATH = ML_DIR / "training_data.csv"
+SEQUENCES_PATH = ML_DIR / "training_sequences.npz"
 
 def _export_training_data(db: Session) -> int:
     """Write training_data.csv from real labels (app/training_data.py)."""
-    return write_csv(db, DATA_PATH)
+    return write_csv(db, DATA_PATH, SEQUENCES_PATH)
 
 
 @router.post("/retrain")
@@ -62,6 +63,7 @@ def retrain(db: Session = Depends(get_db)):
             **os.environ,
             "ML_ARTIFACTS_DIR": str(settings.ml_artifacts_dir),
             "TRAINING_DATA_PATH": str(DATA_PATH),
+            "TRAINING_SEQUENCES_PATH": str(SEQUENCES_PATH),
         },
     )
 

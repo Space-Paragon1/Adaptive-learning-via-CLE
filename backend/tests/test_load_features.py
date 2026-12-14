@@ -122,3 +122,19 @@ def test_training_rows_match_live_features(client, test_db):
     assert row["participant"] == client.user.id and row["effort"] == 1.0
     live = LoadFeatures(test_db).at("t", client.user.id, 250_000)
     assert {c: row[c] for c in FEATURE_COLUMNS} == live
+
+
+def test_sequences_end_at_the_label(client, test_db, tmp_path):
+    import numpy as np
+
+    from app.training_data import SEQ_FEATURES, SEQ_STEPS, write_csv
+    client.post("/sessions", json={"session_id": "q"})
+    _typing(test_db, "q", 0, 300, pause_ms=700)
+    test_db.add(models.Event(session_id="q", ts_ms=245_000, name="compile_error", payload={}))
+    test_db.add(models.EffortLabel(session_id="q", ts_ms=250_000, rating_1_7=4))
+    test_db.commit()
+    assert write_csv(test_db, tmp_path / "d.csv", tmp_path / "s.npz") == 1
+    data = np.load(tmp_path / "s.npz")
+    assert data["X"].shape == (1, SEQ_STEPS, len(SEQ_FEATURES))
+    col = list(data["features"]).index("compile_errors")
+    assert data["X"][0, -1, col] == 1 and data["X"][0, :-1, col].sum() == 0  # only the last step

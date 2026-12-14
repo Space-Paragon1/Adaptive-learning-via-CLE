@@ -8,7 +8,13 @@ models:
     max_depth: 8
   ridge:
     alpha: 1.0
+  temporal_cnn:  # ml/temporal.py
+    channels: 16
+    kernel: 3
+    epochs: 300
+    lr: 0.01
+    weight_decay: 0.001
 
-cv_folds: 5
 target_column: effort_label
 random_seed: 42
+bootstrap: 1000  # cluster-bootstrap resamples for the 95% intervals

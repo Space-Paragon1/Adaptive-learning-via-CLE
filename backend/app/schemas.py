@@ -120,10 +120,13 @@ class EffortProbeIn(BaseModel):
 # --- Load ---
 
 class LoadEstimateOut(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())  # model_version is ours, not pydantic's
+
     load_score: float
     label: str
     confidence: float
     recommended_action: str | None = None
+    model_version: str | None = None  # "heuristic" when no trained model is in use
 
 # --- Problems ---
 

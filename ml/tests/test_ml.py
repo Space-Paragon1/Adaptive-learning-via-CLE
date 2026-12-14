@@ -72,25 +72,57 @@ def test_temporal_cnn_learns_a_late_burst():
     assert np.mean(np.abs(model.predict(X[150:]) - y[150:])) < 0.5
 
 
-def test_train_script_end_to_end(tmp_path):
+def _rows(source=None):
     rng = np.random.default_rng(2)
     rows = []
     for p in range(5):
         for _ in range(12):
             e = rng.uniform(1, 7)
             rows.append({"participant": f"p{p}", "session_id": f"s{p}", "ts_ms": len(rows), "window_ms": 120000,
-                         "source": "paas_1_9", "compile_errors": e + rng.normal(0, 0.5),
+                         "source": source or "paas_1_9", "compile_errors": e + rng.normal(0, 0.5),
                          "z_compile_errors_60s": e / 2, "blink_rate": rng.normal(15, 2),
                          "baseline_ready": 1, "effort": (e - 1) / 6, "effort_label": e})
+    return rows
+
+
+def _train(tmp_path, rows, *args):
     pd.DataFrame(rows).to_csv(tmp_path / "d.csv", index=False)
     env = {**os.environ, "TRAINING_DATA_PATH": str(tmp_path / "d.csv"), "ML_ARTIFACTS_DIR": str(tmp_path),
            "TRAINING_SEQUENCES_PATH": str(tmp_path / "none.npz")}
-    out = subprocess.run([sys.executable, os.path.join(ML_DIR, "train.py")], env=env, capture_output=True, text=True)
+    return subprocess.run([sys.executable, os.path.join(ML_DIR, "train.py"), *args], env=env,
+                          capture_output=True, text=True, check=False)
+
+
+def test_train_script_end_to_end(tmp_path):
+    out = _train(tmp_path, _rows())
     assert out.returncode == 0, out.stderr
-    report = json.loads((tmp_path / "evaluation_report.json").read_text())
+    version = out.stdout.strip().splitlines()[-1].removeprefix("MODEL_VERSION=")
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["shadow"] == version and manifest["production"] is None  # shadow until promoted
+    meta = manifest["versions"][version]
+    assert meta["data_source"] == "real" and meta["reportable"] is True
+    vdir = tmp_path / "models" / version
+    report = json.loads((vdir / "evaluation_report.json").read_text())
     assert report["evaluation"] == "leave_one_participant_out" and report["n_participants"] == 5
     assert set(report["ablation"]) == {"all", "telemetry_only", "raw_10s"}
     assert report["ablation"]["telemetry_only"]["n_features"] == 3  # blink_rate dropped
     assert report["results"][report["best_model"]]["auc"] > 0.8
-    assert json.loads((tmp_path / "feature_names.json").read_text()) == [
+    assert json.loads((vdir / "feature_names.json").read_text()) == [
         "compile_errors", "z_compile_errors_60s", "blink_rate", "baseline_ready"]
+    assert (vdir / "model.joblib").exists()
+
+    out = _train(tmp_path, _rows(), "--promote")
+    v2 = out.stdout.strip().splitlines()[-1].removeprefix("MODEL_VERSION=")
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert v2 != version and manifest["production"] == v2 and manifest["shadow"] == version
+
+
+def test_synthetic_data_is_never_reportable(tmp_path):
+    out = _train(tmp_path, _rows("synthetic"))
+    assert out.returncode == 0, out.stderr
+    assert "SYNTHETIC DATA" in out.stdout
+    meta = next(iter(json.loads((tmp_path / "manifest.json").read_text())["versions"].values()))
+    assert meta["data_source"] == "synthetic" and meta["reportable"] is False
+    mixed = _rows("synthetic")[:30] + _rows()[30:]
+    out = _train(tmp_path, mixed)
+    assert out.returncode == 2 and "mixes synthetic and real" in out.stdout

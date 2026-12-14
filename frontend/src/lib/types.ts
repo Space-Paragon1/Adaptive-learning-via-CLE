@@ -52,4 +52,6 @@ export interface LoadEstimate {
   label: string;
   confidence: number;
   recommended_action?: string;
+  /** The model that made the estimate ("heuristic" if none is in use). */
+  model_version?: string;
 }

@@ -6,11 +6,9 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.orm import Session as DBSession
 
-from . import crud, event_schema, experiments, models, observability, schemas, study
+from . import crud, event_schema, experiments, models, observability, predictions, schemas, study
 from .auth import get_owned_session, require_user
 from .db import Base, engine, get_db
-from .features import heuristic_load_score
-from .load_features import LoadFeatures
 from .observability import EVENTS_REJECTED
 from .ratelimit import limiter
 from .routers.admin_router import router as admin_router
@@ -209,19 +207,14 @@ def get_load(
 ):
     sess = get_owned_session(db, session_id, user)
     # Stored events are in server time, so the window defaults to server "now".
-    feat = LoadFeatures(db).at(session_id, sess.user_id, end_ts_ms if end_ts_ms is not None else now_ms())
-    if use_ml:
-        try:
-            from .ml_inference import predict_load
-            score, conf, label, action = predict_load(feat)
-        except Exception:
-            score, conf, label, action = heuristic_load_score(feat)
-    else:
-        score, conf, label, action = heuristic_load_score(feat)
+    est = predictions.serve(db, session_id, sess.user_id, end_ts_ms if end_ts_ms is not None else now_ms(),
+                            "load", use_ml=use_ml)
+    db.commit()
     return {
-        "load_score": score,
-        "label": label,
-        "confidence": conf,
-        "recommended_action": action,
+        "load_score": est.score,
+        "label": est.label,
+        "confidence": est.confidence,
+        "recommended_action": est.action,
+        "model_version": est.model_version,
     }
 

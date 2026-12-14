@@ -185,10 +185,10 @@ Goal: everything the README claims actually works.
 - [x] ~~**Features.** Use multi-scale windows (10 s, 60 s, 3 min) with per-user z-scoring against the first few minutes as a baseline.~~
 - [x] ~~**Models.** Start with gradient boosting on the window features, then try a small temporal model (GRU or temporal CNN) on event sequences.~~
 - [x] ~~**Evaluation.** Use leave-one-participant-out CV, report AUC, MAE and expected calibration error, run a **telemetry-only vs plus-webcam ablation** (a key result for the paper), and add SHAP for interpretability.~~
-- [ ] **MLOps.** Register model versions (MLflow, or a versioned `artifacts/` with a manifest), turn retraining into a background job instead of a blocking subprocess inside the request, run new models in **shadow mode** before promotion, and log `model_version` on every prediction.
-- [ ] **Synthetic data:** keep it only for smoke tests and never report metrics from it.
+- [x] ~~**MLOps.** Register model versions (MLflow, or a versioned `artifacts/` with a manifest), turn retraining into a background job instead of a blocking subprocess inside the request, run new models in **shadow mode** before promotion, and log `model_version` on every prediction.~~
+- [x] ~~**Synthetic data:** keep it only for smoke tests and never report metrics from it.~~
 
-> **Phase 3 status (2026-12-14):** experience sampling, the objective anchor, the feature set, models and evaluation done.
+> **Phase 3 status (2026-12-14):** every line built and tested; what's missing is real data (the pilot).
 > - **Experience sampling:** a non-blocking Paas 1–9 prompt every ~3 min while the learner is
 >   active, after each solved problem (at least 1 min after the last prompt), and on demand
 >   ("Rate my effort" replaces the 1–7 slider). Unanswered prompts close after 1 min and are
@@ -233,6 +233,22 @@ Goal: everything the README claims actually works.
 >   PyTorch. The model is still chosen on the same LOPO folds that report its score, which
 >   flatters the winner slightly; with real data, add a held-out set of participants or nested CV.
 >   No real-data results yet: the pipeline has only seen synthetic data.
+> - **MLOps:** a versioned `ml/artifacts/` (`models/<version>/` with model, feature names,
+>   evaluation report and plots; `manifest.json` names production and shadow). `POST /admin/retrain`
+>   starts a background job (thread, own DB session, one at a time, stale jobs failed) and returns
+>   202; the new model is registered as the **shadow**: it predicts on every live estimate, logged
+>   but never shown, and `GET /admin/models` compares it with production (label agreement, score
+>   difference, and each one's error against Paas ratings in the same windows) before an admin
+>   promotes it. Every served estimate (`/load` and sequencing) is stored in `load_predictions`
+>   with `model_version` (and the shadow's), returned by `/load`, and included in participant
+>   export and deletion. Workers re-read the manifest when it changes, so a promotion reaches all of
+>   them. **Caveat:** the job runs in a thread of the API process, not a separate worker queue;
+>   fine for one server, and a restart marks a running job failed. Logging every 3 s poll adds a
+>   row per learner per 3 s.
+> - **Synthetic data:** the generator marks its rows `source=synthetic`; `train.py` warns, marks the
+>   report and the version `reportable: false`, refuses data mixing synthetic and real rows, and
+>   the API refuses to promote a synthetic model (`train.py --promote` still can, for local
+>   development).
 
 ### Phase 4: Real adaptivity (4–6 weeks)
 

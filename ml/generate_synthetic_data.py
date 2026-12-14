@@ -101,12 +101,16 @@ def main():
     df = pd.DataFrame(rows)
     # shuffle
     df = df.sample(frac=1.0, random_state=SEED).reset_index(drop=True)
+    # Smoke tests only: ml/train.py marks models from these rows unreportable,
+    # and the API won't promote them.
+    df.insert(0, "source", "synthetic")
 
     out_path = os.path.join(os.path.dirname(__file__), "training_data.csv")
     df.to_csv(out_path, index=False)
     print(f"Wrote {len(df)} rows to {out_path}")
     print(f"Effort-label distribution:\n{df['effort_label'].value_counts().sort_index()}")
-    print(f"\nFeature summary:\n{df.describe().round(2)}")
+    print(f"\nFeature summary:\n{df.describe(include="number").round(2)}")
+    print("\nSYNTHETIC DATA: for smoke tests only. Never report metrics from it.")
 
 
 if __name__ == "__main__":

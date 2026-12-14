@@ -3,7 +3,8 @@
 Train and evaluate the cognitive-load model.
 
 Usage:
-    python ml/train.py
+    python ml/train.py            # register the new model as the shadow model
+    python ml/train.py --promote  # ...or serve it straight away (development)
 
 Reads ``training_data.csv`` (one row per self-report label, from
 backend/app/training_data.py) and, when present, ``training_sequences.npz``
@@ -20,16 +21,24 @@ backend/app/training_data.py) and, when present, ``training_sequences.npz``
 4. The best tabular model (lowest MAE) is refit on all rows and saved, with
    **SHAP** values (tree models) for the features that drive it.
 
-Writes load_model.joblib, feature_names.json and evaluation_report.json to
-the artifacts directory, plus plots.
+Each run is a new **version** (ml/registry.py): models/<version>/ holds the
+model, its feature names, the evaluation report and plots, and manifest.json
+registers it as the shadow model (logged next to production, not served) until
+an admin promotes it (POST /admin/models/<version>/promote).
+
+**Synthetic data** (generate_synthetic_data.py, ``source == "synthetic"``) is
+for smoke tests only: the report is marked ``reportable: false`` and the API
+refuses to promote such a model. Mixing synthetic and real rows is an error.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
 import sys
+import time
 import warnings
 
 import joblib
@@ -45,14 +54,14 @@ from sklearn.preprocessing import StandardScaler
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 
-from evaluation import bootstrap_ci, cv_predict, metrics, splits
-from temporal import TemporalCNN
+from evaluation import bootstrap_ci, cv_predict, metrics, splits  # noqa: E402
+from registry import new_version, register  # noqa: E402
+from temporal import TemporalCNN  # noqa: E402
 
 CONFIG_PATH = os.path.join(SCRIPT_DIR, "train_config.yaml")
 DATA_PATH = os.environ.get("TRAINING_DATA_PATH", os.path.join(SCRIPT_DIR, "training_data.csv"))
 SEQUENCES_PATH = os.environ.get("TRAINING_SEQUENCES_PATH", os.path.join(SCRIPT_DIR, "training_sequences.npz"))
 ARTIFACTS_DIR = os.environ.get("ML_ARTIFACTS_DIR", os.path.join(SCRIPT_DIR, "artifacts"))
-PLOTS_DIR = os.path.join(ARTIFACTS_DIR, "plots")
 
 # Columns of training_data.csv that aren't model inputs (backend/app/training_data.py).
 NON_FEATURE_COLS = {"participant", "session_id", "ts_ms", "window_ms", "source", "effort", "effort_label"}
@@ -115,7 +124,17 @@ def _fmt(r: dict) -> str:
     return f"MAE {f('mae')}  r {f('pearson_r')}  AUC {f('auc')}  ECE {f('ece')}"
 
 
-def shap_summary(model, X: pd.DataFrame, top: int = 20) -> list[dict] | None:
+def data_source(df: pd.DataFrame) -> str:
+    """'real' or 'synthetic'; raises on a mix."""
+    synthetic = (df["source"] == "synthetic") if "source" in df else pd.Series(False, index=df.index)
+    if synthetic.all():
+        return "synthetic"
+    if synthetic.any():
+        raise ValueError("training data mixes synthetic and real rows; train on real data only")
+    return "real"
+
+
+def shap_summary(model, X: pd.DataFrame, plots_dir: str, top: int = 20) -> list[dict] | None:
     """Mean |SHAP| per feature for tree models; None if shap isn't installed or doesn't apply."""
     try:
         import shap
@@ -133,7 +152,7 @@ def shap_summary(model, X: pd.DataFrame, top: int = 20) -> list[dict] | None:
         import matplotlib.pyplot as plt
         shap.summary_plot(values, X, max_display=top, show=False)
         plt.tight_layout()
-        plt.savefig(os.path.join(PLOTS_DIR, "shap_summary.png"), dpi=150)
+        plt.savefig(os.path.join(plots_dir, "shap_summary.png"), dpi=150)
         plt.close()
     except Exception as e:  # plots are a nice-to-have
         print(f"  SHAP plot skipped: {e}")
@@ -160,7 +179,10 @@ def plot_calibration(y, pred, path: str) -> None:
     plt.close(fig)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Train and evaluate the cognitive-load model.")
+    ap.add_argument("--promote", action="store_true", help="serve the new model now instead of as the shadow")
+    args = ap.parse_args(argv)
     print("=" * 60)
     print("Adaptive Load Tutor -- training and evaluation")
     print("=" * 60)
@@ -174,6 +196,13 @@ def main() -> int:
               "(or generate_synthetic_data.py, for smoke tests only).")
         return 1
     df = pd.read_csv(DATA_PATH)
+    try:
+        source = data_source(df)
+    except ValueError as e:
+        print(f"ERROR: {e}")
+        return 2
+    if source == "synthetic":
+        print("\n*** SYNTHETIC DATA: smoke test only. Never report these metrics. ***")
     cols = [c for c in df.columns if c not in NON_FEATURE_COLS and c != target]
     y = df[target].to_numpy(dtype=float)
     groups = df["participant"].astype(str).to_numpy() if "participant" in df else None
@@ -181,7 +210,10 @@ def main() -> int:
     n_people = len(set(groups)) if groups is not None else None
     print(f"\n{len(df)} labels, {n_people or '?'} participants, {len(cols)} features")
     print(f"Evaluation: {scheme} ({len(folds)} folds)\n")
-    os.makedirs(PLOTS_DIR, exist_ok=True)
+    version = new_version(ARTIFACTS_DIR)
+    out_dir = os.path.join(ARTIFACTS_DIR, "models", version)
+    plots_dir = os.path.join(out_dir, "plots")
+    os.makedirs(plots_dir, exist_ok=True)
 
     def tabular_preds(model, use_cols):
         X = df[use_cols].to_numpy(dtype=float)
@@ -217,13 +249,17 @@ def main() -> int:
 
     # 3. Refit the best on everything and save.
     final = clone(models[best]).fit(df[cols].to_numpy(dtype=float), y)
-    joblib.dump(final, os.path.join(ARTIFACTS_DIR, "load_model.joblib"))
-    with open(os.path.join(ARTIFACTS_DIR, "feature_names.json"), "w") as f:
+    joblib.dump(final, os.path.join(out_dir, "model.joblib"))
+    with open(os.path.join(out_dir, "feature_names.json"), "w") as f:
         json.dump(cols, f, indent=2)
-    shap_top = shap_summary(final, df[cols].astype(float))
-    plot_calibration(y, preds[best], os.path.join(PLOTS_DIR, "calibration.png"))
+    shap_top = shap_summary(final, df[cols].astype(float), plots_dir)
+    plot_calibration(y, preds[best], os.path.join(plots_dir, "calibration.png"))
 
+    reportable = source == "real" and groups is not None
     report = {
+        "model_version": version,
+        "data_source": source,
+        "reportable": reportable,
         "evaluation": scheme,
         "participant_independent": groups is not None,
         "n_samples": len(df),
@@ -240,11 +276,19 @@ def main() -> int:
             "Intervals: 95% cluster bootstrap over participants.",
         ],
     }
-    with open(os.path.join(ARTIFACTS_DIR, "evaluation_report.json"), "w") as f:
+    with open(os.path.join(out_dir, "evaluation_report.json"), "w") as f:
         json.dump(report, f, indent=2)
+    best_m = results[best]
+    register(ARTIFACTS_DIR, version, {
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "best_model": best, "n_features": len(cols), "n_samples": int(len(df)), "n_participants": n_people,
+        "data_source": source, "evaluation": scheme, "reportable": reportable,
+        "metrics": {k: best_m[k] for k in ("mae", "pearson_r", "auc", "ece")},
+    }, promote=args.promote)
     if shap_top:
         print("\nTop features (mean |SHAP|): " + ", ".join(s["feature"] for s in shap_top[:8]))
-    print(f"\nSaved model, features and report to {ARTIFACTS_DIR}")
+    print(f"\nSaved {out_dir}; registered as the {'production' if args.promote else 'shadow'} model.")
+    print(f"MODEL_VERSION={version}")
     return 0
 
 

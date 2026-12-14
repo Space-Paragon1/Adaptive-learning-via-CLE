@@ -1,20 +1,20 @@
+import logging
 import time as _time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .. import anchor, crud, experiments, models, schemas, study
+from .. import anchor, crud, experiments, models, predictions, schemas, study
 from ..auth import get_owned_session, require_user
 from ..db import get_db
-from ..features import heuristic_load_score
-from ..load_features import LoadFeatures
-from ..ml_inference import predict_load
 from ..observability import observe_grading
 from ..problems import get_all_problems, get_problem
 from ..ratelimit import limiter
 from ..sequencer import evaluate_submission, select_next_problem
 from ..settings import settings
 from ..timestamps import now_ms
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/problems", tags=["problems"])
 
@@ -45,12 +45,11 @@ def _current_load_label(db: Session, session_id: str, sequencing: str = "ml") ->
         return None
     try:
         sess = db.get(models.Session, session_id)
-        feat = LoadFeatures(db).at(session_id, sess.user_id if sess else None, now_ms())
-        if sequencing == "heuristic":
-            return heuristic_load_score(feat)[2]
-        _, _, label, _ = predict_load(feat)
-        return label
+        est = predictions.serve(db, session_id, sess.user_id if sess else None, now_ms(), "sequencing",
+                                use_ml=sequencing != "heuristic")
+        return est.label
     except Exception:
+        logger.exception("Load estimate for sequencing failed")
         return None
 
 
@@ -86,7 +85,7 @@ def _choose_next(db: Session, session_id: str, current_difficulty: int | None) -
     choice = select_next_problem(solved, _current_load_label(db, session_id, sequencing), current_difficulty)
     if assigned:
         experiments.log_exposure(db, assigned[0], "sequencing", session_id)
-        db.commit()
+    db.commit()  # the exposure and the logged load estimate
     return choice
 
 

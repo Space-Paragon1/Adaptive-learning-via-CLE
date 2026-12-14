@@ -23,7 +23,7 @@ graph LR
 - **Privacy-first webcam pipeline** — MediaPipe Face Landmarker runs in the browser (wasm and model served by the app itself); only numeric features are transmitted, never video or landmarks. Blinks use a per-person calibrated eye-aspect-ratio threshold, gaze combines iris position and head pose, and head motion is angular speed from the facial transformation matrix. Gaze is relative (head facing the camera, irises centred), not calibrated to screen coordinates. Features recorded before this change (roadmap Phase 2) were simulated and should be discarded.
 - **38 CS problems** across 7 categories (basics, strings, arrays, sorting, recursion, dynamic programming, data structures), each with a server-side reference solution that CI grades on every push
 - **ML training pipeline** — gradient boosting, random forest and ridge plus a small temporal CNN, evaluated leave-one-participant-out (MAE, r, AUC, calibration error, bootstrap CIs), with a telemetry-only vs webcam ablation and SHAP
-- **Admin retraining endpoint** — `POST /admin/retrain` exports real labeled data and hot-swaps the model
+- **Model versions and shadow mode** — `POST /admin/retrain` trains in the background; each model is a registered version that runs in shadow (logged, not served) until an admin promotes it, and every served estimate is logged with its model version
 - **A/B testing framework** — deterministic hash-based variant assignment with chi-squared significance testing
 - **Research dashboard** — load timelines, feature correlations, experiment comparisons
 - **Role-based auth** (student / researcher / admin) with an httpOnly-cookie JWT; sessions belong to their user, and research data needs the researcher role
@@ -101,24 +101,32 @@ npm run dev
 
 ### ML Pipeline
 
-#### Option A — Synthetic bootstrap (no real data needed)
+#### Option A — Synthetic smoke test (no real data needed)
 ```bash
 cd ml
 pip install -r requirements.txt
-python generate_synthetic_data.py   # Generate 600 synthetic training samples
-python train.py                      # Train + evaluate (smoke test: synthetic rows have no participants)
-# Best model saved to ml/artifacts/load_model.joblib
+python generate_synthetic_data.py   # 600 synthetic rows, marked source=synthetic
+python train.py --promote            # serve it at once (development only)
+# Saved under ml/artifacts/models/<version>/ and registered in ml/artifacts/manifest.json
 ```
+Synthetic data exists to check the pipeline runs. Its models are marked `reportable: false`, the API
+refuses to promote them, and **their metrics must never be reported**. Mixing synthetic and real rows
+is an error.
 
-#### Option B — Retrain on real collected data (via API)
+#### Option B — Retrain on real collected data (via API, admin)
 ```bash
-# Once users have submitted effort ratings, call the admin endpoint:
-curl -X POST http://localhost:8000/admin/retrain
-# Exports real labeled data from DB → retrains → hot-swaps model in-process
-# Requires >= 10 labeled samples (effort ratings submitted by users)
+curl -X POST http://localhost:8000/admin/retrain             # 202 {"id": ...}: runs in the background
+curl http://localhost:8000/admin/retrain/jobs/<id>           # queued / running / succeeded / failed
+curl http://localhost:8000/admin/models                      # versions, metrics, shadow vs production
+curl -X POST http://localhost:8000/admin/models/<version>/promote
 ```
-
-Once trained, the backend automatically loads the model and uses ML predictions instead of the heuristic fallback.
+A job exports the real labels (at least 10), runs `ml/train.py` and registers the new model as the
+**shadow**: on every live estimate it predicts alongside the production model, and its predictions
+are logged but never shown. `GET /admin/models` compares the two (label agreement, score difference,
+and each one's error against the Paas ratings given meanwhile) so you can promote with evidence.
+Every served estimate is stored in `load_predictions` with its `model_version` (`heuristic` when no
+model is in use), and `/load` returns it. Workers pick up a promotion by themselves (the manifest is
+re-read when it changes). An old single-file `load_model.joblib` is served as version `legacy`.
 
 ## Tech Stack
 
@@ -236,6 +244,7 @@ adaptive-load-tutor/
 │   ├── train.py                       # Candidates, LOPO evaluation, ablation, SHAP, artifacts
 │   ├── evaluation.py                  # Participant-grouped splits, MAE/r/AUC/ECE, cluster bootstrap
 │   ├── temporal.py                    # Small temporal CNN over the 3-min sequence (numpy)
+│   ├── registry.py                    # Versioned models + manifest (shadow / production)
 │   └── tests/                         # ml tests (gradient check, metrics, end-to-end train.py)
 │   └── artifacts/                     # Saved models + reports + plots
 └── docs/
@@ -370,8 +379,12 @@ balanced across arms.
 ### Admin
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| POST | `/admin/retrain` | Export real data → retrain → hot-swap model |
-| GET | `/admin/retrain/status` | Check model artifact age |
+| POST | `/admin/retrain` | Start a background training job (the new model becomes the shadow) |
+| GET | `/admin/retrain/status` | Latest job, and the production and shadow versions |
+| GET | `/admin/retrain/jobs/{id}` | One training job |
+| GET | `/admin/models` | Registered versions with metrics, and the shadow vs production comparison |
+| POST | `/admin/models/{version}/promote` | Serve this version (synthetic-data models are refused) |
+| PUT | `/admin/models/shadow` | Set or clear the shadow model: `{"version": "..."}` or `null` |
 
 ## Roles and Security
 

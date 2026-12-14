@@ -1,100 +1,106 @@
 """
 Admin endpoints (admin role required).
 
-POST /admin/retrain          export real DB labels -> CSV -> run ml/train.py -> hot-swap model
-GET  /admin/retrain/status   model artifact age
+POST /admin/retrain                  start a background training job (app/training_jobs.py)
+GET  /admin/retrain/status           the latest job and the production / shadow models
+GET  /admin/retrain/jobs/{id}        one job
+GET  /admin/models                   registered versions, and the shadow vs production comparison
+POST /admin/models/{version}/promote serve this version to learners
+PUT  /admin/models/shadow            set or clear the shadow model
 GET  /admin/users            list users and roles
 PUT  /admin/users/{id}/role  grant or revoke researcher/admin
 """
 
 import logging
-import os
-import subprocess
-import sys
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from .. import models, schemas
+from .. import model_registry, models, predictions, schemas, training_jobs
 from ..auth import ROLES, require_admin
 from ..db import get_db
-from ..settings import settings
 from ..training_data import write_csv
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
-ML_DIR = settings.ML_DIR
-TRAIN_SCRIPT = ML_DIR / "train.py"
-DATA_PATH = ML_DIR / "training_data.csv"
-SEQUENCES_PATH = ML_DIR / "training_sequences.npz"
-
 def _export_training_data(db: Session) -> int:
     """Write training_data.csv from real labels (app/training_data.py)."""
-    return write_csv(db, DATA_PATH, SEQUENCES_PATH)
+    return write_csv(db, training_jobs.DATA_PATH, training_jobs.SEQUENCES_PATH)
 
 
-@router.post("/retrain")
-def retrain(db: Session = Depends(get_db)):
+def _models_state() -> dict:
+    m = model_registry.read_manifest()
+    return {"production": m.get("production"), "shadow": m.get("shadow")}
+
+
+@router.post("/retrain", status_code=202)
+def retrain(db: Session = Depends(get_db), admin: models.User = Depends(require_admin)):
+    """Start retraining in the background; poll ``/admin/retrain/jobs/{id}``.
+
+    The new model becomes the shadow model; promote it with
+    ``POST /admin/models/{version}/promote`` once the comparison looks right.
     """
-    Export real labeled data from the DB, retrain the ML model, and hot-swap it.
-    Runs synchronously — may take 10-30 seconds depending on data size.
-    """
-    if not TRAIN_SCRIPT.exists():
-        raise HTTPException(status_code=500, detail="Training script not found")
-
-    n_samples = _export_training_data(db)
-    if n_samples < 10:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Not enough labeled data to retrain (found {n_samples} samples, need >= 10). "
-                   "Collect more effort ratings first.",
-        )
-
-    result = subprocess.run(
-        [sys.executable, str(TRAIN_SCRIPT)],
-        capture_output=True,
-        text=True,
-        timeout=120,
-        cwd=str(ML_DIR),
-        env={
-            **os.environ,
-            "ML_ARTIFACTS_DIR": str(settings.ml_artifacts_dir),
-            "TRAINING_DATA_PATH": str(DATA_PATH),
-            "TRAINING_SEQUENCES_PATH": str(SEQUENCES_PATH),
-        },
-    )
-
-    if result.returncode != 0:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Training failed:\n{result.stderr[-2000:]}",
-        )
-
-    # Hot-swap the in-process model
-    from ..ml_inference import reload_model
-    model, _ = reload_model()
-
-    return {
-        "ok": True,
-        "samples_used": n_samples,
-        "model_loaded": model is not None,
-        "stdout_tail": result.stdout[-500:] if result.stdout else "",
-    }
+    factory = sessionmaker(bind=db.get_bind(), autocommit=False, autoflush=False)
+    try:
+        job = training_jobs.start(db, admin.id, factory)
+    except training_jobs.JobConflict as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    return training_jobs.job_out(job)
 
 
 @router.get("/retrain/status")
-def retrain_status():
-    """Check if a trained model artifact exists and when it was last modified."""
-    from ..ml_inference import MODEL_PATH
-    if not MODEL_PATH.exists():
-        return {"model_exists": False, "last_trained": None}
-    import datetime
-    mtime = MODEL_PATH.stat().st_mtime
-    last_trained = datetime.datetime.fromtimestamp(mtime, tz=datetime.UTC).isoformat()
-    return {"model_exists": True, "last_trained": last_trained}
+def retrain_status(db: Session = Depends(get_db)):
+    return {"job": training_jobs.job_out(training_jobs.latest_job(db)), **_models_state()}
+
+
+@router.get("/retrain/jobs/{job_id}")
+def retrain_job(job_id: str, db: Session = Depends(get_db)):
+    job = db.get(models.TrainingJob, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return training_jobs.job_out(job)
+
+
+@router.get("/models")
+def list_models(db: Session = Depends(get_db)):
+    m = model_registry.read_manifest()
+    shadow = m.get("shadow")
+    return {
+        "production": m.get("production"),
+        "shadow": shadow,
+        "previous_production": m.get("previous_production"),
+        "versions": m.get("versions", {}),
+        "shadow_comparison": predictions.shadow_report(db, shadow) if shadow else None,
+    }
+
+
+def _registry_call(fn, *args) -> dict:
+    try:
+        fn(*args)
+    except model_registry.RegistryError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    model_registry.registry.clear()
+    return _models_state()
+
+
+@router.post("/models/{version}/promote")
+def promote_model(version: str, admin: models.User = Depends(require_admin)):
+    state = _registry_call(model_registry.promote, version)
+    logger.info("Admin %s promoted model %s", admin.id, version)
+    return state
+
+
+class ShadowIn(BaseModel):
+    version: str | None
+
+
+@router.put("/models/shadow")
+def set_shadow_model(payload: ShadowIn):
+    return _registry_call(model_registry.set_shadow, payload.version)
 
 
 @router.get("/users", response_model=list[schemas.UserOut])

@@ -312,7 +312,8 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
     """
     sids = _user_session_ids(user_id)
     counts = {}
-    for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.EffortProbe, models.Submission):
+    for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.EffortProbe, models.Submission,
+                  models.LoadPrediction):
         counts[model.__tablename__] = db.execute(
             delete(model).where(model.session_id.in_(sids)).execution_options(synchronize_session=False)
         ).rowcount
@@ -357,13 +358,14 @@ def export_user_data(db: Session, user: models.User) -> dict:
         select(models.Session).where(models.Session.user_id == user.id).order_by(models.Session.created_at)
     ).scalars().all()
     by_session: dict[str, dict] = {s.id: {**row(s), "events": [], "webcam_features": [], "effort_labels": [],
-                                          "effort_probes": [], "submissions": [], "experiment_assignment": None}
+                                          "effort_probes": [], "submissions": [], "load_predictions": [],
+                                          "experiment_assignment": None}
                                   for s in sessions}
     sids = _user_session_ids(user.id)
     per_session: list[tuple[Any, str]] = [
         (models.Event, "events"), (models.WebcamFeature, "webcam_features"),
         (models.EffortLabel, "effort_labels"), (models.EffortProbe, "effort_probes"),
-        (models.Submission, "submissions"),
+        (models.Submission, "submissions"), (models.LoadPrediction, "load_predictions"),
     ]
     for model, key in per_session:
         for obj in db.execute(select(model).where(model.session_id.in_(sids)).order_by(model.id)).scalars():

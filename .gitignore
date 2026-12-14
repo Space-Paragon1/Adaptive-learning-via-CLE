@@ -101,6 +101,8 @@ ml/training_data.csv
 ml/training_sequences.npz
 ml/artifacts/*.joblib
 ml/artifacts/*.json
+ml/artifacts/models/
+ml/artifacts/.manifest-*
 ml/artifacts/plots/*.png
 !ml/artifacts/plots/.gitkeep
 

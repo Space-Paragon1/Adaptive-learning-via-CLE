@@ -263,3 +263,40 @@ class AnchorTrial(Base):
 
 Index("ux_anchor_position", AnchorTrial.experiment_id, AnchorTrial.user_id, AnchorTrial.position, unique=True)
 Index("ix_anchor_session", AnchorTrial.session_id)
+
+
+class LoadPrediction(Base):
+    """A load estimate served to a learner, with the model that made it (app/model_registry.py).
+
+    ``shadow_*``: what the shadow model, if one was set, said at the same moment.
+    It is logged, never shown, so a new model can be compared before promotion.
+    """
+    __tablename__ = "load_predictions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)  # end of the feature window
+    context: Mapped[str] = mapped_column(String, nullable=False)  # "load" | "sequencing"
+    model_version: Mapped[str] = mapped_column(String, nullable=False)  # "heuristic" if no model
+    load_score: Mapped[float] = mapped_column(Float, nullable=False)
+    label: Mapped[str] = mapped_column(String, nullable=False)
+    shadow_version: Mapped[str | None] = mapped_column(String, nullable=True)
+    shadow_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    shadow_label: Mapped[str | None] = mapped_column(String, nullable=True)
+
+Index("ix_load_predictions_session_ts", LoadPrediction.session_id, LoadPrediction.ts_ms)
+Index("ix_load_predictions_shadow", LoadPrediction.shadow_version)
+
+
+class TrainingJob(Base):
+    """A background retraining run (POST /admin/retrain)."""
+    __tablename__ = "training_jobs"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid4()))
+    status: Mapped[str] = mapped_column(String, nullable=False)  # queued | running | succeeded | failed
+    requested_by: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    finished_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    n_samples: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    model_version: Mapped[str | None] = mapped_column(String, nullable=True)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)

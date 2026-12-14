@@ -104,3 +104,27 @@ def test_v2_signals_reach_the_feature_vector():
     assert f["tab_switches"] == 1 and f["tab_hidden_ms"] == 12_000
     assert f["runs_without_change"] == 1
     assert f["run_code"] == 3
+
+
+def test_v3_events_need_v3():
+    validate_event("edit_progress", DEFAULT_PAYLOADS["edit_progress"], 3)
+    for v in (1, 2):
+        with pytest.raises(EventRejected, match="unknown event"):
+            validate_event("problem_reread", DEFAULT_PAYLOADS["problem_reread"], v)
+    # v2 still accepts its own events.
+    validate_event("idle", {"duration_ms": 1}, 2)
+
+
+def test_edit_trajectory_and_rereads_reach_features():
+    events = [
+        _E("edit_progress", {"problem_id": "a", "edit_distance_from_last": 10, "edit_distance_from_start": 10}),
+        _E("edit_progress", {"problem_id": "a", "edit_distance_from_last": 5, "edit_distance_from_start": 15}),
+        _E("edit_progress", {"problem_id": "a", "edit_distance_from_last": 12, "edit_distance_from_start": 3}),
+        _E("edit_progress", {"problem_id": "b", "edit_distance_from_last": 4, "edit_distance_from_start": 4}),
+        _E("problem_reread", {"via": "pointer", "dwell_ms": 1500}),
+        _E("problem_reread", {"via": "scroll"}),
+    ]
+    f = compute_features(events, [])
+    assert f["edit_churn"] == 31
+    assert f["edit_reverts"] == 1
+    assert f["rereads"] == 2 and f["reread_ms"] == 1500

@@ -1,9 +1,9 @@
 /**
- * Telemetry event schema, version 2. Mirrors backend/app/event_schema.py,
+ * Telemetry event schema, version 3. Mirrors backend/app/event_schema.py,
  * which rejects anything not listed there; GET /events/schema serves it.
  * Keep the two in step and bump the version together.
  */
-export const EVENT_SCHEMA_VERSION = 2;
+export const EVENT_SCHEMA_VERSION = 3;
 
 type Mode = "local" | "submit";
 
@@ -23,6 +23,13 @@ export interface EventPayloads {
   consent_webcam_changed: { enabled: boolean };
   idle: { duration_ms: number };
   visibility_change: { state: "hidden" | "visible"; hidden_ms?: number };
+  edit_progress: {
+    problem_id: string;
+    code_len: number;
+    edit_distance_from_last: number;
+    edit_distance_from_start: number;
+  };
+  problem_reread: { problem_id: string; via: "pointer" | "scroll"; dwell_ms?: number };
 }
 
 export type EventName = keyof EventPayloads;

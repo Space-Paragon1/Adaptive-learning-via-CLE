@@ -20,6 +20,11 @@ def compute_features(events: Iterable[Event], webcam: Sequence[WebcamFeature]) -
     idle_ms = 0.0
     tab_hidden_ms = 0.0
     runs_unchanged = 0
+    edit_churn = 0
+    edit_reverts = 0
+    rereads = 0
+    reread_ms = 0.0
+    last_from_start: dict[str, int] = {}
     for e in events:
         names.append(e.name)
         p = e.payload or {}
@@ -36,6 +41,17 @@ def compute_features(events: Iterable[Event], webcam: Sequence[WebcamFeature]) -
             tab_hidden_ms += float(p.get("hidden_ms", 0))
         elif e.name == "run_code" and p.get("changed_since_last_run") is False:
             runs_unchanged += 1
+        elif e.name == "edit_progress":
+            edit_churn += int(p.get("edit_distance_from_last", 0))
+            pid = str(p.get("problem_id", ""))
+            d = int(p.get("edit_distance_from_start", 0))
+            # Moving back toward the starter code: undoing work, often a restart.
+            if pid in last_from_start and d < last_from_start[pid]:
+                edit_reverts += 1
+            last_from_start[pid] = d
+        elif e.name == "problem_reread":
+            rereads += 1
+            reread_ms += float(p.get("dwell_ms") or 0)
 
     pause_mean = sum(pauses) / len(pauses) if pauses else 0.0
     delete_ratio = (deletes / max(typed, 1)) if typed else 0.0
@@ -79,6 +95,11 @@ def compute_features(events: Iterable[Event], webcam: Sequence[WebcamFeature]) -
         ),
         "tab_hidden_ms": tab_hidden_ms,
         "runs_without_change": runs_unchanged,
+        # Event schema v3.
+        "edit_churn": edit_churn,
+        "edit_reverts": edit_reverts,
+        "rereads": rereads,
+        "reread_ms": reread_ms,
     }
 
 

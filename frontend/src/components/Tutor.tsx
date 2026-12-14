@@ -5,7 +5,7 @@ import { postJSON, getJSON, errorMessage } from "../lib/api";
 import { runTestsInWorker, type RunResult } from "../lib/browserRunner";
 import { Telemetry } from "./Telemetry";
 import { EVENT_SCHEMA_VERSION, type EventName, type EventPayloads, type KeystrokeSummary } from "../lib/eventSchema";
-import { ActivityTracker, errorTypeOf } from "../lib/telemetrySignals";
+import { ActivityTracker, RereadTracker, editDistance, errorTypeOf } from "../lib/telemetrySignals";
 import WebcamFeatures from "./WebcamFeatures";
 import CodeEditor from "./CodeEditor";
 import LoadGauge from "./LoadGauge";
@@ -136,21 +136,78 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
 
   // Per-problem telemetry state: when it was shown, whether the first
   // keystroke was logged, and the code at the last run.
-  const problemRef = useRef<{ id: string; shownAt: number; typed: boolean; lastRunCode: string | null } | null>(null);
+  const problemRef = useRef<{
+    id: string;
+    shownAt: number;
+    typed: boolean;
+    lastRunCode: string | null;
+    starter: string;
+    lastSnapshot: string;
+  } | null>(null);
+  const codeRef = useRef(code);
+  const rereadRef = useRef<RereadTracker | null>(null);
+  useEffect(() => {
+    rereadRef.current = new RereadTracker((via, dwell_ms) => {
+      const p = problemRef.current;
+      if (p) tlog("problem_reread", { problem_id: p.id, via, dwell_ms });
+    });
+  }, [tlog]);
   useEffect(() => {
     if (!currentProblem) return;
-    problemRef.current = { id: currentProblem.id, shownAt: Date.now(), typed: false, lastRunCode: null };
+    problemRef.current = {
+      id: currentProblem.id,
+      shownAt: Date.now(),
+      typed: false,
+      lastRunCode: null,
+      starter: currentProblem.starter_code,
+      lastSnapshot: currentProblem.starter_code,
+    };
+    rereadRef.current?.reset();
     tlog("problem_start", { problem_id: currentProblem.id, difficulty: currentProblem.difficulty });
   }, [currentProblem, tlog]);
 
   function handleCodeChange(next: string) {
     setCode(next);
+    codeRef.current = next;
     const p = problemRef.current;
     if (p && !p.typed) {
       p.typed = true;
+      rereadRef.current?.start();
       tlog("first_keystroke", { problem_id: p.id, latency_ms: Date.now() - p.shownAt });
     }
   }
+
+  // Edit-distance trajectory: how much the code changed, and how far it is
+  // from the starter code, every 10 s while it changes. Only numbers are sent.
+  useEffect(() => {
+    if (!telemetry) return;
+    const t = setInterval(() => {
+      const p = problemRef.current;
+      const current = codeRef.current;
+      if (!p || !p.typed || current === p.lastSnapshot) return;
+      telemetry.log("edit_progress", {
+        problem_id: p.id,
+        code_len: current.length,
+        edit_distance_from_last: editDistance(p.lastSnapshot, current),
+        edit_distance_from_start: editDistance(p.starter, current),
+      });
+      p.lastSnapshot = current;
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [telemetry]);
+
+  // Scrolling back to the problem text.
+  const descriptionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = descriptionRef.current;
+    if (!el || !telemetry || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      (entries) => entries.forEach((e) => rereadRef.current?.visibility(e.intersectionRatio)),
+      { threshold: [0, 0.2, 0.5, 1] },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [telemetry]);
 
   /** Whether the code changed since the last run of this problem (undefined on the first run). */
   function noteRun(current: string): boolean | undefined {
@@ -317,7 +374,12 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
         <main className="flex-1 flex flex-col lg:flex-row gap-4 p-4 overflow-y-auto">
           {/* Left column: problem + editor */}
           <div className="flex-[3] space-y-4 min-w-0">
-            <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
+            <div
+              ref={descriptionRef}
+              onPointerEnter={() => rereadRef.current?.pointerEnter(Date.now())}
+              onPointerLeave={() => rereadRef.current?.pointerLeave(Date.now())}
+              className="bg-slate-800 rounded-xl p-5 border border-slate-700"
+            >
               <ProblemDescription problem={currentProblem} />
             </div>
 

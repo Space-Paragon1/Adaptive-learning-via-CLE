@@ -19,8 +19,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-EVENT_SCHEMA_VERSION = 2
-SUPPORTED_VERSIONS = (1, 2)
+EVENT_SCHEMA_VERSION = 3
+SUPPORTED_VERSIONS = (1, 2, 3)
 
 CHANGES = {
     1: "Original events: session_start, keystroke_batch, run_code, compile_error, runtime_error, "
@@ -28,6 +28,7 @@ CHANGES = {
     2: "Strict payloads. keystroke_batch adds inter-key interval stats; run_code adds "
        "changed_since_last_run; errors add error_type. New: problem_start, first_keystroke, "
        "idle, visibility_change.",
+    3: "New: edit_progress (edit-distance trajectory) and problem_reread (going back to the problem text).",
 }
 
 ProblemId = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")]
@@ -121,6 +122,22 @@ class VisibilityChange(Payload):
     hidden_ms: Ms | None = None
 
 
+class EditProgress(Payload):
+    """A snapshot of how the code is changing, sent every few seconds while it changes. Never the code."""
+    problem_id: ProblemId
+    code_len: Count
+    # Levenshtein distance (characters) from the previous snapshot and from the starter code.
+    edit_distance_from_last: Count
+    edit_distance_from_start: Count
+
+
+class ProblemReread(Payload):
+    """Going back to the problem text after starting to code."""
+    problem_id: ProblemId
+    via: Literal["pointer", "scroll"]
+    dwell_ms: Ms | None = None
+
+
 EVENTS: dict[str, type[Payload]] = {
     "session_start": SessionStart,
     "problem_start": ProblemStart,
@@ -137,6 +154,14 @@ EVENTS: dict[str, type[Payload]] = {
     "consent_webcam_changed": ConsentWebcamChanged,
     "idle": Idle,
     "visibility_change": VisibilityChange,
+    "edit_progress": EditProgress,
+    "problem_reread": ProblemReread,
+}
+
+# Events each schema version added (version 1's are V1_EVENTS below).
+ADDED_IN = {
+    2: frozenset({"problem_start", "first_keystroke", "idle", "visibility_change"}),
+    3: frozenset({"edit_progress", "problem_reread"}),
 }
 
 V1_EVENTS = frozenset({
@@ -153,7 +178,8 @@ def validate_event(name: str, payload: dict, version: int) -> dict:
     """The normalized payload for one event, or EventRejected with a short reason."""
     if version not in SUPPORTED_VERSIONS:
         raise EventRejected(f"unsupported schema_version {version}")
-    allowed = EVENTS if version >= 2 else {k: v for k, v in EVENTS.items() if k in V1_EVENTS}
+    newer = frozenset().union(*(names for v, names in ADDED_IN.items() if v > version))
+    allowed = {k: m for k, m in EVENTS.items() if k not in newer}
     model = allowed.get(name)
     if model is None:
         raise EventRejected(f"unknown event {name!r}")

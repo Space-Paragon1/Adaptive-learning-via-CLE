@@ -16,6 +16,9 @@ DEFAULT_PAYLOADS: dict[str, dict] = {
     "consent_webcam_changed": {"enabled": True},
     "idle": {"duration_ms": 45_000},
     "visibility_change": {"state": "hidden"},
+    "edit_progress": {"problem_id": "sum_two", "code_len": 60, "edit_distance_from_last": 12,
+                      "edit_distance_from_start": 30},
+    "problem_reread": {"problem_id": "sum_two", "via": "pointer", "dwell_ms": 2500},
 }
 
 

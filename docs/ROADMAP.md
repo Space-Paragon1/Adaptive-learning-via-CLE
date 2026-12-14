@@ -84,12 +84,12 @@ working part-time.
 
 Goal: everything the README claims actually works.
 
-- [x] **Grader:** add a `function_name` (or `entry`) field to every problem and delete `_infer_func_name`. Add a parametrized test that runs each problem's reference solution through the grader and asserts it passes. This test would have caught bug #2.
-- [x] **Docker:** install Node in the backend image (temporary, until Phase 1 sandboxing), fix the model artifact path (make it configurable with an `ML_ARTIFACTS_DIR` setting), split ML dependencies, and remove `--reload`.
-- [x] **Frontend tooling:** replace `next lint` with ESLint 9 flat config plus `eslint-config-next` matching Next 16, add `jest`, `ts-jest`, `jest-environment-jsdom` and a `test` script, and run the tests in CI.
-- [x] **Alembic:** generate the baseline migration and stop calling `create_all` outside tests.
-- [x] **Adaptation:** use one load-estimation path (`predict_load`) everywhere, make `submit` and `/next` agree, and fix the LOW-load jump (go to difficulty +1, not the maximum).
-- [x] **README:** label the webcam as "simulated, real implementation in progress" until Phase 2 ships.
+- [x] ~~**Grader:** add a `function_name` (or `entry`) field to every problem and delete `_infer_func_name`. Add a parametrized test that runs each problem's reference solution through the grader and asserts it passes. This test would have caught bug #2.~~
+- [x] ~~**Docker:** install Node in the backend image (temporary, until Phase 1 sandboxing), fix the model artifact path (make it configurable with an `ML_ARTIFACTS_DIR` setting), split ML dependencies, and remove `--reload`.~~
+- [x] ~~**Frontend tooling:** replace `next lint` with ESLint 9 flat config plus `eslint-config-next` matching Next 16, add `jest`, `ts-jest`, `jest-environment-jsdom` and a `test` script, and run the tests in CI.~~
+- [x] ~~**Alembic:** generate the baseline migration and stop calling `create_all` outside tests.~~
+- [x] ~~**Adaptation:** use one load-estimation path (`predict_load`) everywhere, make `submit` and `/next` agree, and fix the LOW-load jump (go to difficulty +1, not the maximum).~~
+- [x] ~~**README:** label the webcam as "simulated, real implementation in progress" until Phase 2 ships.~~
 
 ⛔ **Gate:** CI green on all three jobs. `docker compose up` lets you solve all 39 problems.
 
@@ -106,14 +106,14 @@ Goal: everything the README claims actually works.
 
 ### Phase 1: Make it safe and deployable (2–3 weeks)
 
-- [x] **Sandboxed execution in two layers.**
-  - In the browser: run the learner's code against visible tests in a **Web Worker** with a timeout. Feedback is instant and costs the server nothing.
-  - On the server: re-run against hidden tests in an isolated runner such as Judge0, or a container with gVisor/nsjail, no network, a read-only filesystem, and CPU, memory and PID limits. Never run code in the API process.
-- [x] **Auth and roles.** Add `student`, `researcher` and `admin` roles. Protect `/admin`, `/analytics` and `/experiments`. Bind sessions to users and reject writes to sessions the caller doesn't own. Fail startup if `SECRET_KEY` is the default outside dev. Move the token from `localStorage` to an httpOnly cookie.
-- [x] **Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.
-- [~] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint. *(Backend done; frontend Sentry not yet.)*
+- [x] ~~**Sandboxed execution in two layers.**~~
+  - ~~In the browser: run the learner's code against visible tests in a **Web Worker** with a timeout. Feedback is instant and costs the server nothing.~~
+  - ~~On the server: re-run against hidden tests in an isolated runner such as Judge0, or a container with gVisor/nsjail, no network, a read-only filesystem, and CPU, memory and PID limits. Never run code in the API process.~~
+- [x] ~~**Auth and roles.** Add `student`, `researcher` and `admin` roles. Protect `/admin`, `/analytics` and `/experiments`. Bind sessions to users and reject writes to sessions the caller doesn't own. Fail startup if `SECRET_KEY` is the default outside dev. Move the token from `localStorage` to an httpOnly cookie.~~
+- [x] ~~**Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.~~
+- [ ] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint. *(Partly done: everything except frontend Sentry.)*
 - [ ] **Deployment.** Host the frontend on Vercel and the backend plus Postgres on Fly.io, Render or Railway. Add preview deploys per PR and manage secrets on the platform.
-- [x] **Quality gates.** Add ruff, mypy, pre-commit, Playwright E2E for register → solve → rate, and fix the N+1 queries.
+- [x] ~~**Quality gates.** Add ruff, mypy, pre-commit, Playwright E2E for register → solve → rate, and fix the N+1 queries.~~
 
 ⛔ **Gate:** a public demo URL. A security review of the sandbox (try escaping it yourself). No unauthenticated data access.
 
@@ -143,12 +143,12 @@ Goal: everything the README claims actually works.
 
 ### Phase 2: Real sensing (3–4 weeks)
 
-- [x] **Webcam.** Use MediaPipe **Face Landmarker** (`@mediapipe/tasks-vision`) in a worker at about 10–15 fps. Compute real EAR-based blinks with a per-user calibrated threshold, iris-based gaze, head pose from the facial transformation matrix, face presence, and a frame-quality flag. Still send only numbers.
-- [~] **Richer telemetry.** Capture inter-key interval distributions (bursts vs pauses), edit-distance trajectory, compile and runtime error *types* parsed from messages, run-without-change loops, idle time, tab and visibility switches, scroll-back to the problem text, and time to first keystroke.
-- [x] **Event schema.** Version the event schema in shared TypeScript and Python types (generate one from the other with OpenAPI), and validate `payload` shapes on the server.
-- [x] **Consent flow.** Add a real consent screen with separate toggles, a "what we collect" page, and data export and deletion endpoints.
+- [x] ~~**Webcam.** Use MediaPipe **Face Landmarker** (`@mediapipe/tasks-vision`) in a worker at about 10–15 fps. Compute real EAR-based blinks with a per-user calibrated threshold, iris-based gaze, head pose from the facial transformation matrix, face presence, and a frame-quality flag. Still send only numbers.~~
+- [x] ~~**Richer telemetry.** Capture inter-key interval distributions (bursts vs pauses), edit-distance trajectory, compile and runtime error *types* parsed from messages, run-without-change loops, idle time, tab and visibility switches, scroll-back to the problem text, and time to first keystroke.~~
+- [x] ~~**Event schema.** Version the event schema in shared TypeScript and Python types (generate one from the other with OpenAPI), and validate `payload` shapes on the server.~~
+- [x] ~~**Consent flow.** Add a real consent screen with separate toggles, a "what we collect" page, and data export and deletion endpoints.~~
 
-> **Phase 2 status (2026-12-13):** built and tested; the gate is the first real-face check below.
+> **Phase 2 status (2026-12-14):** every line built and tested; the gate is the first real-face check below.
 > - **Consent:** versioned consent document, append-only consent records, separate choices
 >   (18+, take part, telemetry, webcam). Sessions can't start without consent, and ingestion
 >   checks it. A Privacy & data page lets participants change choices, download everything
@@ -160,9 +160,12 @@ Goal: everything the README claims actually works.
 >   test asserts the real client sends nothing the server rejects.
 > - **Telemetry:** inter-key interval stats, time to first keystroke, idle time, tab switches
 >   with hidden time, runs without changes, JS error class (never the message).
->   **Not done:** edit-distance trajectory and scroll-back to the problem text. The new
->   features are in the training export but not in the current model, which still uses the
->   original 14.
+>   Schema v3 (2026-12-14) adds the edit-distance trajectory (`edit_progress`: distance from
+>   the last snapshot and from the starter code every 10 s, never the code) and re-reading the
+>   problem text (`problem_reread`: pointer dwell ≥ 1 s or scrolling it back into view, after
+>   the first keystroke). The new features (`edit_churn`, `edit_reverts`, `rereads`,
+>   `reread_ms`, plus the v2 ones) are in the training export but not in the current model,
+>   which still uses the original 14.
 > - **Webcam:** Face Landmarker in the browser at up to 15 fps, wasm and model self-hosted
 >   (model pinned by SHA-256). Per-person EAR blink baseline, iris + head-pose gaze, head
 >   motion as angular speed, face presence, away events (≥1 s), and quality fields (frames,

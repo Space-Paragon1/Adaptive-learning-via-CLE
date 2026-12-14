@@ -61,6 +61,11 @@ test("register, run tests locally, submit, and rate effort", async ({ page }) =>
   await page.getByRole("button", { name: "Run tests" }).click();
   await expect(page.getByText(/Timeout/)).toBeVisible({ timeout: 10_000 });
 
+  // Going back to the problem text after starting to code is a re-read.
+  await page.getByRole("heading", { name: title }).hover();
+  await page.waitForTimeout(1_200);
+  await editor.hover();
+
   // The correct solution passes locally and on the server.
   await editor.fill(SOLUTIONS[title]);
   await page.getByRole("button", { name: "Run tests" }).click();
@@ -84,6 +89,7 @@ test("register, run tests locally, submit, and rate effort", async ({ page }) =>
   await expect.poll(() => batches.length, { timeout: 5_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(2_000);
   expect(batches.flatMap((b) => b.rejected)).toEqual([]);
+  expect(batches.reduce((n, b) => n + (b as unknown as { ingested: number }).ingested, 0)).toBeGreaterThan(5);
 });
 
 test("without telemetry consent the tutor works and sends no events", async ({ page }) => {

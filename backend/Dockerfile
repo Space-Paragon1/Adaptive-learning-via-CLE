@@ -28,6 +28,7 @@ COPY backend/alembic.ini ./alembic.ini
 COPY backend/alembic ./alembic
 COPY backend/app ./app
 COPY backend/scripts ./scripts
+COPY backend/content ./content
 COPY runner/harness.js ./runner/harness.js
 COPY ml/train.py ml/train_config.yaml ml/evaluation.py ml/temporal.py ml/registry.py ./ml/
 COPY backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

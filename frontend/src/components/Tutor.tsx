@@ -343,7 +343,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     const r = await runTestsInWorker({
       code,
       entry: currentProblem.function_name,
-      kind: currentProblem.grader === "stack" ? "stack" : "function",
+      kind: currentProblem.grader === "function" ? "function" : "class",
       tests: currentProblem.test_cases,
     });
     setLocalRun(r);
@@ -485,6 +485,11 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                     {lastResult.correct
                       ? `Correct! (${lastResult.tests_passed}/${lastResult.tests_total} tests passed)`
                       : `Wrong (${lastResult.tests_passed}/${lastResult.tests_total} passed)`}
+                    {lastResult.hidden_total ? (
+                      <span className="ml-1 font-normal text-gray-400">
+                        incl. hidden {lastResult.hidden_passed ?? 0}/{lastResult.hidden_total}
+                      </span>
+                    ) : null}
                   </div>
                 )}
 

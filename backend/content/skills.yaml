@@ -1,0 +1,39 @@
+# The skill graph. Items name their skills (app/content.py); the learner model
+# tracks mastery per skill, and an item's prerequisites default to its main
+# skill's prerequisites here.
+- id: functions_arithmetic
+  title: Functions and arithmetic
+  prerequisites: []
+- id: conditionals
+  title: Conditionals and booleans
+  prerequisites: [functions_arithmetic]
+- id: loops
+  title: Loops
+  prerequisites: [conditionals]
+- id: strings
+  title: Strings
+  prerequisites: [loops]
+- id: arrays
+  title: Arrays
+  prerequisites: [loops]
+- id: array_methods
+  title: Array methods (map, filter, reduce)
+  prerequisites: [arrays]
+- id: objects_maps
+  title: Objects, maps and sets
+  prerequisites: [arrays]
+- id: recursion
+  title: Recursion
+  prerequisites: [conditionals]
+- id: sorting_searching
+  title: Sorting and searching
+  prerequisites: [arrays]
+- id: data_structures
+  title: Classes and data structures
+  prerequisites: [objects_maps]
+- id: dynamic_programming
+  title: Dynamic programming
+  prerequisites: [recursion, arrays]
+- id: matrices
+  title: Nested arrays and matrices
+  prerequisites: [arrays]

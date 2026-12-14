@@ -1,0 +1,350 @@
+# Unit: sorting_searching. Schema: backend/app/content.py
+- id: bubble_sort
+  version: 1
+  title: Bubble Sort
+  description: Write a function `bubbleSort(arr)` that returns the array sorted in ascending order using the bubble
+    sort algorithm.
+  difficulty: 3
+  skills: [sorting_searching]
+  function_name: bubbleSort
+  starter_code: |
+    function bubbleSort(arr) {
+      // your code here
+    }
+  test_cases:
+  - input: [[5, 3, 8, 1, 2]]
+    expected:
+    - 1
+    - 2
+    - 3
+    - 5
+    - 8
+  - input: [[1]]
+    expected:
+    - 1
+  - input: [[-3, 0, 5, -1]]
+    expected:
+    - -3
+    - -1
+    - 0
+    - 5
+  hidden_tests:
+  - input: [[]]
+    expected: []
+  - input: [[3, 3, 1]]
+    expected: [1, 3, 3]
+  - input: [[9, 8, 7, 6]]
+    expected: [6, 7, 8, 9]
+  hints:
+  - id: bs_h1
+    text: Repeatedly swap adjacent elements that are out of order.
+    level: 1
+  - id: bs_h2
+    text: const a=[...arr]; for(let i=0;i<a.length;i++) for(let j=0;j<a.length-i-1;j++) if(a[j]>a[j+1]) [a[j],a[j+1]]=[a[j+1],a[j]];
+      return a;
+    level: 2
+  reference_solution: |
+    function bubbleSort(arr) {
+      // SUBGOAL: Work on a copy
+      const a = [...arr];
+      // SUBGOAL: Each pass bubbles the largest remaining value to the end
+      for (let i = 0; i < a.length; i++) {
+        for (let j = 0; j < a.length - i - 1; j++) {
+          // SUBGOAL: Swap neighbours that are out of order
+          if (a[j] > a[j + 1]) {
+            [a[j], a[j + 1]] = [a[j + 1], a[j]];
+          }
+        }
+      }
+      return a;
+    }
+- id: merge_sorted
+  version: 1
+  title: Merge Sorted Arrays
+  description: Write a function `mergeSorted(a, b)` that merges two sorted arrays into one sorted array.
+  difficulty: 3
+  skills: [sorting_searching]
+  function_name: mergeSorted
+  starter_code: |
+    function mergeSorted(a, b) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 3, 5], [2, 4, 6]]
+    expected:
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+  - input: [[], [1, 2]]
+    expected:
+    - 1
+    - 2
+  - input: [[1, 2, 3], []]
+    expected:
+    - 1
+    - 2
+    - 3
+  hidden_tests:
+  - input: [[1, 1], [1, 2]]
+    expected: [1, 1, 1, 2]
+  - input: [[], []]
+    expected: []
+  - input: [[-5, 0], [-6, 10]]
+    expected: [-6, -5, 0, 10]
+  hints:
+  - id: ms_h1
+    text: Use two pointers, one for each array, and pick the smaller element each step.
+    level: 1
+  - id: ms_h2
+    text: 'You can also concatenate and sort: return [...a, ...b].sort((x,y)=>x-y);'
+    level: 2
+  reference_solution: |
+    function mergeSorted(a, b) {
+      const out = [];
+      let i = 0;
+      let j = 0;
+      // SUBGOAL: Take the smaller front element while both arrays have some
+      while (i < a.length && j < b.length) {
+        if (a[i] <= b[j]) {
+          out.push(a[i++]);
+        } else {
+          out.push(b[j++]);
+        }
+      }
+      // SUBGOAL: Append whatever is left
+      return out.concat(a.slice(i), b.slice(j));
+    }
+- id: binary_search
+  version: 1
+  title: Binary Search
+  description: Write a function `binarySearch(arr, target)` that searches a sorted array and returns the index of
+    target, or -1 if not found.
+  difficulty: 4
+  skills: [sorting_searching, loops]
+  function_name: binarySearch
+  starter_code: |
+    function binarySearch(arr, target) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 3, 5, 7, 9], 5]
+    expected: 2
+  - input: [[1, 3, 5, 7, 9], 6]
+    expected: -1
+  - input: [[2], 2]
+    expected: 0
+  hidden_tests:
+  - input: [[], 3]
+    expected: -1
+  - input: [[1, 2, 3, 4, 5, 6], 6]
+    expected: 5
+  - input: [[1, 2, 3, 4, 5, 6], 1]
+    expected: 0
+  hints:
+  - id: bsearch_h1
+    text: Track low and high pointers, check the mid element each iteration.
+    level: 1
+  - id: bsearch_h2
+    text: let lo=0, hi=arr.length-1; while(lo<=hi){const mid=Math.floor((lo+hi)/2); if(arr[mid]===target) return
+      mid; arr[mid]<target?lo=mid+1:hi=mid-1;} return -1;
+    level: 2
+  reference_solution: |
+    function binarySearch(arr, target) {
+      // SUBGOAL: Search the whole array at first
+      let lo = 0;
+      let hi = arr.length - 1;
+      while (lo <= hi) {
+        // SUBGOAL: Look at the middle element
+        const mid = Math.floor((lo + hi) / 2);
+        if (arr[mid] === target) {
+          return mid;
+        }
+        // SUBGOAL: Keep the half that can still hold the target
+        if (arr[mid] < target) {
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      // SUBGOAL: Not found
+      return -1;
+    }
+- id: is_sorted
+  version: 1
+  title: Is It Sorted?
+  description: Write a function `isSorted(arr)` that returns true if the numbers are in non-decreasing order.
+  difficulty: 2
+  skills: [sorting_searching, loops]
+  function_name: isSorted
+  starter_code: |
+    function isSorted(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 2, 5]], expected: true}
+  - {input: [[3, 1]], expected: false}
+  - {input: [[]], expected: true}
+  hidden_tests:
+  - input: [[7]]
+    expected: true
+  - input: [[1, 2, 3, 2]]
+    expected: false
+  - input: [[-5, -5, 0]]
+    expected: true
+  hints:
+  - {id: srt_h1, text: "Compare each element with the one before it.", level: 1}
+  - {id: srt_h2, text: "for (let i = 1; i < arr.length; i++) if (arr[i] < arr[i - 1]) return false;", level: 2}
+  reference_solution: |
+    function isSorted(arr) {
+      // SUBGOAL: Compare each element with the one before it
+      for (let i = 1; i < arr.length; i++) {
+        if (arr[i] < arr[i - 1]) {
+          return false;
+        }
+      }
+      // SUBGOAL: No pair was out of order
+      return true;
+    }
+- id: find_all_indexes
+  version: 1
+  title: Find All Positions
+  description: Write a function `findAll(arr, x)` that returns the indexes of every element equal to `x`, in increasing order.
+  difficulty: 3
+  skills: [sorting_searching, arrays]
+  function_name: findAll
+  starter_code: |
+    function findAll(arr, x) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 1, 3, 1], 1], expected: [0, 2, 4]}
+  - {input: [[1, 2], 5], expected: []}
+  - {input: [[], 1], expected: []}
+  hidden_tests:
+  - input: [[a, b, a], a]
+    expected: [0, 2]
+  - input: [[7, 7, 7], 7]
+    expected: [0, 1, 2]
+  - input: [[1, 2, 3], 3]
+    expected: [2]
+  hints:
+  - {id: fa_h1, text: "Loop over the indexes and collect each one where the element matches.", level: 1}
+  - {id: fa_h2, text: "for (let i = 0; i < arr.length; i++) if (arr[i] === x) out.push(i);", level: 2}
+  reference_solution: |
+    function findAll(arr, x) {
+      const out = [];
+      // SUBGOAL: Collect every index where the element matches
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] === x) {
+          out.push(i);
+        }
+      }
+      return out;
+    }
+- id: insertion_sort
+  version: 1
+  title: Insertion Sort
+  description: Write a function `insertionSort(arr)` that returns a new array sorted in ascending order using insertion sort (do not use sort()).
+  difficulty: 4
+  skills: [sorting_searching, loops]
+  function_name: insertionSort
+  starter_code: |
+    function insertionSort(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[3, 1, 2]], expected: [1, 2, 3]}
+  - {input: [[]], expected: []}
+  - {input: [[5, -1, 5, 0]], expected: [-1, 0, 5, 5]}
+  hidden_tests:
+  - input: [[9, 8, 7, 6, 5]]
+    expected: [5, 6, 7, 8, 9]
+  - input: [[1]]
+    expected: [1]
+  - input: [[2, 3, 1, 3, 2]]
+    expected: [1, 2, 2, 3, 3]
+  hints:
+  - {id: ins_h1, text: "Take each element in turn and shift larger elements right until its place is found.", level: 1}
+  - {id: ins_h2, text: "while (j >= 0 && a[j] > cur) { a[j + 1] = a[j]; j--; } a[j + 1] = cur;", level: 2}
+  reference_solution: |
+    function insertionSort(arr) {
+      // SUBGOAL: Work on a copy
+      const a = [...arr];
+      for (let i = 1; i < a.length; i++) {
+        const cur = a[i];
+        let j = i - 1;
+        // SUBGOAL: Shift larger elements one place right
+        while (j >= 0 && a[j] > cur) {
+          a[j + 1] = a[j];
+          j--;
+        }
+        // SUBGOAL: Drop the element into the gap
+        a[j + 1] = cur;
+      }
+      return a;
+    }
+- id: sort_by_length
+  version: 1
+  title: Sort by Length
+  description: Write a function `sortByLength(words)` that returns the words sorted from shortest to longest; words of the same length keep their original order.
+  difficulty: 3
+  skills: [sorting_searching, strings]
+  function_name: sortByLength
+  starter_code: |
+    function sortByLength(words) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[ccc, a, bb]], expected: [a, bb, ccc]}
+  - {input: [[]], expected: []}
+  - {input: [[bb, aa, c]], expected: [c, bb, aa]}
+  hidden_tests:
+  - input: [[same, size, here]]
+    expected: ["same", "size", "here"]
+  - input: [[longest, l, mid]]
+    expected: ["l", "mid", "longest"]
+  - input: [[x]]
+    expected: ["x"]
+  hints:
+  - {id: sbl_h1, text: "Sort a copy with a comparator that compares lengths; JavaScript's sort keeps equal elements in order.", level: 1}
+  - {id: sbl_h2, text: "return [...words].sort((a, b) => a.length - b.length);", level: 2}
+  reference_solution: |
+    function sortByLength(words) {
+      // SUBGOAL: Sort a copy, comparing lengths (equal lengths keep their order)
+      return [...words].sort((a, b) => a.length - b.length);
+    }
+- id: kth_smallest
+  version: 1
+  title: k-th Smallest
+  description: Write a function `kthSmallest(arr, k)` that returns the k-th smallest number (k = 1 is the smallest), counting duplicates.
+  difficulty: 4
+  skills: [sorting_searching, arrays]
+  function_name: kthSmallest
+  starter_code: |
+    function kthSmallest(arr, k) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[3, 1, 2], 1], expected: 1}
+  - {input: [[7, 10, 4, 3, 20, 15], 3], expected: 7}
+  - {input: [[5, 5, 1], 2], expected: 5}
+  hidden_tests:
+  - input: [[9], 1]
+    expected: 9
+  - input: [[-1, -2, -3], 3]
+    expected: -1
+  - input: [[4, 2, 4, 2], 3]
+    expected: 4
+  hints:
+  - {id: kth_h1, text: "Sort a copy numerically and take position k - 1.", level: 1}
+  - {id: kth_h2, text: "return [...arr].sort((a, b) => a - b)[k - 1];", level: 2}
+  reference_solution: |
+    function kthSmallest(arr, k) {
+      // SUBGOAL: Sort a copy numerically
+      const sorted = [...arr].sort((a, b) => a - b);
+      // SUBGOAL: The k-th smallest is at position k - 1
+      return sorted[k - 1];
+    }

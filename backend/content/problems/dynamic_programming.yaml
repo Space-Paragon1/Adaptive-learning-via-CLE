@@ -1,0 +1,248 @@
+# Unit: dynamic_programming. Schema: backend/app/content.py
+- id: climb_stairs
+  version: 1
+  title: Climb Stairs
+  description: Write a function `climbStairs(n)` that returns the number of distinct ways to climb n stairs, taking
+    1 or 2 steps at a time.
+  difficulty: 4
+  skills: [dynamic_programming, loops]
+  function_name: climbStairs
+  starter_code: |
+    function climbStairs(n) {
+      // your code here
+    }
+  test_cases:
+  - input: [1]
+    expected: 1
+  - input: [3]
+    expected: 3
+  - input: [5]
+    expected: 8
+  hidden_tests:
+  - input: [2]
+    expected: 2
+  - input: [10]
+    expected: 89
+  - input: [4]
+    expected: 5
+  hints:
+  - id: cs_h1
+    text: 'This is the Fibonacci pattern: ways(n) = ways(n-1) + ways(n-2).'
+    level: 1
+  - id: cs_h2
+    text: let a=1,b=1; for(let i=2;i<=n;i++){[a,b]=[b,a+b];} return b;
+    level: 2
+  reference_solution: |
+    function climbStairs(n) {
+      // SUBGOAL: Ways to reach the two previous steps
+      let prev = 1;
+      let curr = 1;
+      // SUBGOAL: Each step is reached from one or two steps below
+      for (let i = 2; i <= n; i++) {
+        [prev, curr] = [curr, prev + curr];
+      }
+      return curr;
+    }
+- id: max_subarray
+  version: 1
+  title: Maximum Subarray Sum
+  description: Write a function `maxSubarray(arr)` that returns the maximum sum of any contiguous subarray (Kadane's
+    algorithm).
+  difficulty: 4
+  skills: [dynamic_programming]
+  function_name: maxSubarray
+  starter_code: |
+    function maxSubarray(arr) {
+      // your code here
+    }
+  test_cases:
+  - input: [[-2, 1, -3, 4, -1, 2, 1, -5, 4]]
+    expected: 6
+  - input: [[1]]
+    expected: 1
+  - input: [[-1, -2, -3]]
+    expected: -1
+  hidden_tests:
+  - input: [[5, -1, 5]]
+    expected: 9
+  - input: [[-3, -1, -2]]
+    expected: -1
+  - input: [[2, 3, -10, 4]]
+    expected: 5
+  hints:
+  - id: msa_h1
+    text: Track the running max sum ending at each index. Reset if it drops below the current element.
+    level: 1
+  - id: msa_h2
+    text: let max=arr[0], cur=arr[0]; for(let i=1;i<arr.length;i++){cur=Math.max(arr[i],cur+arr[i]); max=Math.max(max,cur);}
+      return max;
+    level: 2
+  reference_solution: |
+    function maxSubarray(arr) {
+      // SUBGOAL: Start with the first element
+      let best = arr[0];
+      let current = arr[0];
+      for (let i = 1; i < arr.length; i++) {
+        // SUBGOAL: Extend the current run or start a new one here
+        current = Math.max(arr[i], current + arr[i]);
+        // SUBGOAL: Remember the best run so far
+        best = Math.max(best, current);
+      }
+      return best;
+    }
+- id: unique_paths
+  version: 1
+  title: Grid Paths
+  description: Write a function `uniquePaths(m, n)` that returns how many paths lead from the top-left to the bottom-right corner of an m x n grid, moving only right or down.
+  difficulty: 4
+  skills: [dynamic_programming, matrices]
+  function_name: uniquePaths
+  starter_code: |
+    function uniquePaths(m, n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [2, 2], expected: 2}
+  - {input: [3, 7], expected: 28}
+  - {input: [1, 5], expected: 1}
+  hidden_tests:
+  - input: [3, 3]
+    expected: 6
+  - input: [10, 10]
+    expected: 48620
+  - input: [5, 1]
+    expected: 1
+  hints:
+  - {id: up_h1, text: "The paths into a cell are the paths into the cell above plus the cell to the left.", level: 1}
+  - {id: up_h2, text: "row[j] += row[j - 1] for each row, starting from a row of 1s.", level: 2}
+  reference_solution: |
+    function uniquePaths(m, n) {
+      // SUBGOAL: There is one way to reach each cell of the first row
+      const row = new Array(n).fill(1);
+      // SUBGOAL: Each later cell adds the ways from above and from the left
+      for (let i = 1; i < m; i++) {
+        for (let j = 1; j < n; j++) {
+          row[j] += row[j - 1];
+        }
+      }
+      return row[n - 1];
+    }
+- id: min_coins
+  version: 1
+  title: Fewest Coins
+  description: Write a function `minCoins(coins, amount)` that returns the fewest coins that add up to `amount` (each coin can be used any number of times), or -1 if it can't be done.
+  difficulty: 5
+  skills: [dynamic_programming, arrays]
+  function_name: minCoins
+  starter_code: |
+    function minCoins(coins, amount) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 5], 11], expected: 3}
+  - {input: [[2], 3], expected: -1}
+  - {input: [[1], 0], expected: 0}
+  hidden_tests:
+  - input: [[1, 3, 4], 6]
+    expected: 2
+  - input: [[5, 10], 3]
+    expected: -1
+  - input: [[2, 5, 10, 1], 27]
+    expected: 4
+  hints:
+  - {id: coin_h1, text: "Work out the fewest coins for every amount from 0 up to the target.", level: 1}
+  - {id: coin_h2, text: "best[a] = min over coins c of best[a - c] + 1", level: 2}
+  reference_solution: |
+    function minCoins(coins, amount) {
+      // SUBGOAL: best[a] is the fewest coins for amount a; 0 needs none
+      const best = new Array(amount + 1).fill(Infinity);
+      best[0] = 0;
+      // SUBGOAL: Build each amount from a smaller one plus one coin
+      for (let a = 1; a <= amount; a++) {
+        for (const c of coins) {
+          if (c <= a && best[a - c] + 1 < best[a]) {
+            best[a] = best[a - c] + 1;
+          }
+        }
+      }
+      // SUBGOAL: Infinity means the amount can't be made
+      return best[amount] === Infinity ? -1 : best[amount];
+    }
+- id: lis_length
+  version: 1
+  title: Longest Increasing Subsequence
+  description: Write a function `lisLength(arr)` that returns the length of the longest strictly increasing subsequence (not necessarily contiguous).
+  difficulty: 5
+  skills: [dynamic_programming, arrays]
+  function_name: lisLength
+  starter_code: |
+    function lisLength(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[10, 9, 2, 5, 3, 7, 101, 18]], expected: 4}
+  - {input: [[]], expected: 0}
+  - {input: [[7, 7, 7]], expected: 1}
+  hidden_tests:
+  - input: [[0, 1, 0, 3, 2, 3]]
+    expected: 4
+  - input: [[5, 4, 3, 2, 1]]
+    expected: 1
+  - input: [[1, 2, 3, 4]]
+    expected: 4
+  hints:
+  - {id: lis_h1, text: "For each position, find the longest increasing run that ends there.", level: 1}
+  - {id: lis_h2, text: "len[i] = 1 + max(len[j]) over j < i with arr[j] < arr[i]", level: 2}
+  reference_solution: |
+    function lisLength(arr) {
+      // SUBGOAL: len[i] is the longest run ending at i; each element alone is 1
+      const len = new Array(arr.length).fill(1);
+      for (let i = 0; i < arr.length; i++) {
+        // SUBGOAL: Extend any shorter run that ends below arr[i]
+        for (let j = 0; j < i; j++) {
+          if (arr[j] < arr[i] && len[j] + 1 > len[i]) {
+            len[i] = len[j] + 1;
+          }
+        }
+      }
+      // SUBGOAL: The answer is the longest run anywhere
+      return arr.length ? Math.max(...len) : 0;
+    }
+- id: house_robber
+  version: 1
+  title: Non-Adjacent Maximum Sum
+  description: Write a function `rob(nums)` that returns the largest sum of non-negative numbers you can pick from the array without picking two neighbours.
+  difficulty: 5
+  skills: [dynamic_programming, arrays]
+  function_name: rob
+  starter_code: |
+    function rob(nums) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 3, 1]], expected: 4}
+  - {input: [[2, 7, 9, 3, 1]], expected: 12}
+  - {input: [[]], expected: 0}
+  hidden_tests:
+  - input: [[5]]
+    expected: 5
+  - input: [[2, 1, 1, 2]]
+    expected: 4
+  - input: [[10, 1, 1, 10, 1]]
+    expected: 20
+  hints:
+  - {id: rob_h1, text: "At each number: either skip it, or take it plus the best from two places back.", level: 1}
+  - {id: rob_h2, text: "[prev, curr] = [curr, Math.max(curr, prev + n)]", level: 2}
+  reference_solution: |
+    function rob(nums) {
+      // SUBGOAL: Best totals up to two places back and one place back
+      let prev = 0;
+      let curr = 0;
+      for (const n of nums) {
+        // SUBGOAL: Skip this number, or take it with the best from two back
+        const next = Math.max(curr, prev + n);
+        prev = curr;
+        curr = next;
+      }
+      return curr;
+    }

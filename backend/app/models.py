@@ -146,6 +146,11 @@ class Submission(Base):
     correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
     tests_passed: Mapped[int] = mapped_column(Integer, default=0)
     tests_total: Mapped[int] = mapped_column(Integer, default=0)
+    hidden_passed: Mapped[int] = mapped_column(Integer, default=0)
+    hidden_total: Mapped[int] = mapped_column(Integer, default=0)
+    # Item version (content YAML) the code was graded against, so analyses can
+    # tell results apart after an item's tests change.
+    problem_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     submitted_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
     session = relationship("Session", back_populates="submissions")

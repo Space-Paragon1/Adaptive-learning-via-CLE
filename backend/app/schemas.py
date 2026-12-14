@@ -147,7 +147,7 @@ class ProblemOut(BaseModel):
     category: str
     starter_code: str
     function_name: str
-    grader: str = "function"  # "function" | "stack"
+    grader: str = "function"  # "function" | "class" (method calls on one instance)
     hints: list[HintOut] = []
     test_cases: list[TestCaseOut] = []
     concepts: list[str] = []
@@ -169,8 +169,10 @@ class SubmissionIn(BaseModel):
 
 class SubmissionOut(BaseModel):
     correct: bool
-    tests_passed: int
+    tests_passed: int  # visible and hidden tests together
     tests_total: int
+    hidden_passed: int = 0
+    hidden_total: int = 0
     errors: list[str] = []
     # "compile" | "runtime" | "timeout" | "wrong" | "infra" | None (correct)
     error_kind: str | None = None

@@ -1,0 +1,512 @@
+# Unit: arrays. Schema: backend/app/content.py
+- id: array_sum
+  version: 1
+  title: Sum of Array
+  description: Write a function `arraySum(arr)` that returns the sum of all numbers in an array.
+  difficulty: 3
+  skills: [arrays]
+  function_name: arraySum
+  starter_code: |
+    function arraySum(arr) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 2, 3]]
+    expected: 6
+  - input: [[10, -5, 3]]
+    expected: 8
+  - input: [[]]
+    expected: 0
+  hidden_tests:
+  - input: [[5]]
+    expected: 5
+  - input: [[-1, -1]]
+    expected: -2
+  - input: [[100, 200, 300]]
+    expected: 600
+  hints:
+  - id: asum_h1
+    text: Use .reduce() to accumulate the sum.
+    level: 1
+  - id: asum_h2
+    text: return arr.reduce((sum, n) => sum + n, 0);
+    level: 2
+  reference_solution: |
+    function arraySum(arr) {
+      // SUBGOAL: Start the total at zero
+      let total = 0;
+      // SUBGOAL: Add every element
+      for (const n of arr) {
+        total += n;
+      }
+      return total;
+    }
+- id: find_max
+  version: 1
+  title: Find Maximum in Array
+  description: Write a function `findMax(arr)` that returns the largest number in an array. Assume the array is
+    non-empty.
+  difficulty: 3
+  skills: [arrays]
+  function_name: findMax
+  starter_code: |
+    function findMax(arr) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 5, 3, 9, 2]]
+    expected: 9
+  - input: [[-1, -5, -2]]
+    expected: -1
+  - input: [[42]]
+    expected: 42
+  hidden_tests:
+  - input: [[0, 0]]
+    expected: 0
+  - input: [[3, -3]]
+    expected: 3
+  - input: [[-10, -20, -5]]
+    expected: -5
+  hints:
+  - id: fmax_h1
+    text: You can use Math.max with the spread operator.
+    level: 1
+  - id: fmax_h2
+    text: return Math.max(...arr);
+    level: 2
+  reference_solution: |
+    function findMax(arr) {
+      // SUBGOAL: Start with the first element
+      let max = arr[0];
+      // SUBGOAL: Replace it with any larger element
+      for (const n of arr) {
+        if (n > max) {
+          max = n;
+        }
+      }
+      return max;
+    }
+- id: unique_elements
+  version: 1
+  title: Remove Duplicates
+  description: Write a function `unique(arr)` that returns a new array with duplicates removed, preserving order.
+  difficulty: 3
+  skills: [arrays, objects_maps]
+  function_name: unique
+  starter_code: |
+    function unique(arr) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 2, 2, 3, 1]]
+    expected:
+    - 1
+    - 2
+    - 3
+  - input: [[a, b, a]]
+    expected:
+    - a
+    - b
+  - input: [[]]
+    expected: []
+  hidden_tests:
+  - input: [[1, 1, 1]]
+    expected: [1]
+  - input: [[3, 2, 1, 2, 3]]
+    expected: [3, 2, 1]
+  - input: [[x]]
+    expected: ["x"]
+  hints:
+  - id: uniq_h1
+    text: You can use a Set to track seen values.
+    level: 1
+  - id: uniq_h2
+    text: return [...new Set(arr)];
+    level: 2
+  reference_solution: |
+    function unique(arr) {
+      // SUBGOAL: Remember what has been seen
+      const seen = new Set();
+      const out = [];
+      // SUBGOAL: Keep each value the first time it appears
+      for (const x of arr) {
+        if (!seen.has(x)) {
+          seen.add(x);
+          out.push(x);
+        }
+      }
+      return out;
+    }
+- id: rotate_array
+  version: 1
+  title: Rotate Array Left
+  description: Write a function `rotateLeft(arr, k)` that returns a new array rotated left by k positions. E.g.
+    rotateLeft([1,2,3,4,5], 2) => [3,4,5,1,2].
+  difficulty: 3
+  skills: [arrays]
+  function_name: rotateLeft
+  starter_code: |
+    function rotateLeft(arr, k) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 2, 3, 4, 5], 2]
+    expected:
+    - 3
+    - 4
+    - 5
+    - 1
+    - 2
+  - input: [[1, 2, 3], 0]
+    expected:
+    - 1
+    - 2
+    - 3
+  - input: [[1, 2, 3], 3]
+    expected:
+    - 1
+    - 2
+    - 3
+  hidden_tests:
+  - input: [[1, 2, 3, 4], 1]
+    expected: [2, 3, 4, 1]
+  - input: [[1, 2, 3, 4], 5]
+    expected: [2, 3, 4, 1]
+  - input: [[], 3]
+    expected: []
+  hints:
+  - id: rot_h1
+    text: Use slice and concatenation. Rotate by k % arr.length to handle large k.
+    level: 1
+  - id: rot_h2
+    text: const n = k % arr.length; return [...arr.slice(n), ...arr.slice(0, n)];
+    level: 2
+  reference_solution: |
+    function rotateLeft(arr, k) {
+      // SUBGOAL: Handle an empty array
+      if (arr.length === 0) {
+        return [];
+      }
+      // SUBGOAL: Rotating by the length changes nothing, so reduce k
+      const n = k % arr.length;
+      // SUBGOAL: Move the first n elements to the end
+      return [...arr.slice(n), ...arr.slice(0, n)];
+    }
+- id: chunk_array
+  version: 1
+  title: Chunk Array
+  description: Write a function `chunkArray(arr, size)` that splits an array into chunks of the given size. The
+    last chunk may be smaller.
+  difficulty: 3
+  skills: [arrays]
+  function_name: chunkArray
+  starter_code: |
+    function chunkArray(arr, size) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 2, 3, 4, 5], 2]
+    expected:
+    - - 1
+      - 2
+    - - 3
+      - 4
+    - - 5
+  - input: [[1, 2, 3], 3]
+    expected:
+    - - 1
+      - 2
+      - 3
+  - input: [[], 2]
+    expected: []
+  hidden_tests:
+  - input: [[1, 2, 3, 4, 5, 6], 4]
+    expected: [[1, 2, 3, 4], [5, 6]]
+  - input: [[1], 1]
+    expected: [[1]]
+  - input: [[1, 2], 5]
+    expected: [[1, 2]]
+  hints:
+  - id: chunk_h1
+    text: Use a loop with slice to extract chunks of `size` at a time.
+    level: 1
+  - id: chunk_h2
+    text: const res=[]; for(let i=0;i<arr.length;i+=size) res.push(arr.slice(i,i+size)); return res;
+    level: 2
+  reference_solution: |
+    function chunkArray(arr, size) {
+      const chunks = [];
+      // SUBGOAL: Step through the array one chunk at a time
+      for (let i = 0; i < arr.length; i += size) {
+        // SUBGOAL: Take the next chunk (the last one may be shorter)
+        chunks.push(arr.slice(i, i + size));
+      }
+      return chunks;
+    }
+- id: array_intersection
+  version: 1
+  title: Array Intersection
+  description: Write a function `intersection(a, b)` that returns a sorted array of elements that appear in both
+    arrays (no duplicates).
+  difficulty: 3
+  skills: [arrays, objects_maps]
+  function_name: intersection
+  starter_code: |
+    function intersection(a, b) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 2, 3, 4], [3, 4, 5, 6]]
+    expected:
+    - 3
+    - 4
+  - input: [[1, 2], [3, 4]]
+    expected: []
+  - input: [[1, 1, 2], [1, 2, 2]]
+    expected:
+    - 1
+    - 2
+  hidden_tests:
+  - input: [[5, 1, 3], [3, 5]]
+    expected: [3, 5]
+  - input: [[], [1]]
+    expected: []
+  - input: [[2, 2, 2], [2]]
+    expected: [2]
+  hints:
+  - id: inter_h1
+    text: Use a Set for one array, then filter the other to keep only matches.
+    level: 1
+  - id: inter_h2
+    text: return [...new Set(a.filter(x => b.includes(x)))].sort((x,y)=>x-y);
+    level: 2
+  reference_solution: |
+    function intersection(a, b) {
+      // SUBGOAL: Put the second array in a set for fast lookups
+      const inB = new Set(b);
+      // SUBGOAL: Keep the values of a that are also in b, once each
+      const common = new Set(a.filter(x => inB.has(x)));
+      // SUBGOAL: Return them sorted
+      return [...common].sort((x, y) => x - y);
+    }
+- id: second_largest
+  version: 1
+  title: Second Largest Number
+  description: Write a function `secondLargest(arr)` that returns the second largest unique number in an array.
+    Return null if it doesn't exist.
+  difficulty: 3
+  skills: [arrays]
+  function_name: secondLargest
+  starter_code: |
+    function secondLargest(arr) {
+      // your code here
+    }
+  test_cases:
+  - input: [[3, 1, 4, 1, 5, 9]]
+    expected: 5
+  - input: [[1, 1, 1]]
+    expected: null
+  - input: [[10, 20]]
+    expected: 10
+  hidden_tests:
+  - input: [[5, 5, 4]]
+    expected: 4
+  - input: [[7]]
+    expected: null
+  - input: [[-1, -2, -3]]
+    expected: -2
+  hints:
+  - id: sl_h1
+    text: Sort unique values in descending order, then pick index 1.
+    level: 1
+  - id: sl_h2
+    text: const sorted = [...new Set(arr)].sort((a,b)=>b-a); return sorted[1] ?? null;
+    level: 2
+  reference_solution: |
+    function secondLargest(arr) {
+      // SUBGOAL: Remove duplicates and sort from largest to smallest
+      const sorted = [...new Set(arr)].sort((a, b) => b - a);
+      // SUBGOAL: There may be no second value
+      if (sorted.length < 2) {
+        return null;
+      }
+      return sorted[1];
+    }
+- id: first_and_last
+  version: 1
+  title: First and Last
+  description: Write a function `firstAndLast(arr)` that returns a two-element array holding the first and the last element of a non-empty array.
+  difficulty: 2
+  skills: [arrays]
+  function_name: firstAndLast
+  starter_code: |
+    function firstAndLast(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 3]], expected: [1, 3]}
+  - {input: [[7]], expected: [7, 7]}
+  - {input: [[a, b]], expected: [a, b]}
+  hidden_tests:
+  - input: [[5, 4, 3, 2, 1]]
+    expected: [5, 1]
+  - input: [[0, 0]]
+    expected: [0, 0]
+  - input: [[x, y, z]]
+    expected: ["x", "z"]
+  hints:
+  - {id: fl_h1, text: "The last index is arr.length - 1.", level: 1}
+  - {id: fl_h2, text: "return [arr[0], arr[arr.length - 1]];", level: 2}
+  reference_solution: |
+    function firstAndLast(arr) {
+      // SUBGOAL: The last element is at index length - 1
+      const last = arr[arr.length - 1];
+      // SUBGOAL: Return both ends
+      return [arr[0], last];
+    }
+- id: count_negatives
+  version: 1
+  title: Count Negatives
+  description: Write a function `countNegatives(arr)` that returns how many numbers in the array are below zero.
+  difficulty: 2
+  skills: [arrays, loops]
+  function_name: countNegatives
+  starter_code: |
+    function countNegatives(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, -2, 3, -4]], expected: 2}
+  - {input: [[0, 1, 2]], expected: 0}
+  - {input: [[]], expected: 0}
+  hidden_tests:
+  - input: [[-1, -1, -1]]
+    expected: 3
+  - input: [[0]]
+    expected: 0
+  - input: [[5, -5, 0, -0.5]]
+    expected: 2
+  hints:
+  - {id: neg_h1, text: "Loop through and count the elements that are less than 0.", level: 1}
+  - {id: neg_h2, text: "for (const n of arr) if (n < 0) count++;", level: 2}
+  reference_solution: |
+    function countNegatives(arr) {
+      let count = 0;
+      // SUBGOAL: Count each element below zero
+      for (const n of arr) {
+        if (n < 0) {
+          count++;
+        }
+      }
+      return count;
+    }
+- id: index_of_value
+  version: 1
+  title: Find the Index
+  description: Write a function `indexOf(arr, x)` that returns the index of the first element equal to `x`, or -1 if there is none, without using Array.prototype.indexOf.
+  difficulty: 2
+  skills: [arrays, loops]
+  function_name: indexOf
+  starter_code: |
+    function indexOf(arr, x) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[4, 5, 6], 5], expected: 1}
+  - {input: [[4, 5, 6], 9], expected: -1}
+  - {input: [[1, 2, 1], 1], expected: 0}
+  hidden_tests:
+  - input: [[], 1]
+    expected: -1
+  - input: [[3, 3, 3], 3]
+    expected: 0
+  - input: [[a, b, c], c]
+    expected: 2
+  hints:
+  - {id: idx_h1, text: "Loop over the indexes and return the first one that matches.", level: 1}
+  - {id: idx_h2, text: "for (let i = 0; i < arr.length; i++) if (arr[i] === x) return i;", level: 2}
+  reference_solution: |
+    function indexOf(arr, x) {
+      // SUBGOAL: Check each position in order
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] === x) {
+          return i;
+        }
+      }
+      // SUBGOAL: Not found
+      return -1;
+    }
+- id: array_min
+  version: 1
+  title: Smallest Element
+  description: Write a function `arrayMin(arr)` that returns the smallest number in a non-empty array, without using Math.min().
+  difficulty: 2
+  skills: [arrays, loops]
+  function_name: arrayMin
+  starter_code: |
+    function arrayMin(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[3, 1, 2]], expected: 1}
+  - {input: [[-5, 0, 5]], expected: -5}
+  - {input: [[9]], expected: 9}
+  hidden_tests:
+  - input: [[2, 2, 2]]
+    expected: 2
+  - input: [[10, 9, 8, 7]]
+    expected: 7
+  - input: [[0, -1, 1]]
+    expected: -1
+  hints:
+  - {id: min_h1, text: "Start with the first element and replace it with anything smaller.", level: 1}
+  - {id: min_h2, text: "let min = arr[0]; for (const n of arr) if (n < min) min = n;", level: 2}
+  reference_solution: |
+    function arrayMin(arr) {
+      // SUBGOAL: Start with the first element
+      let min = arr[0];
+      // SUBGOAL: Replace it with anything smaller
+      for (const n of arr) {
+        if (n < min) {
+          min = n;
+        }
+      }
+      return min;
+    }
+- id: running_sum
+  version: 1
+  title: Running Sum
+  description: Write a function `runningSum(arr)` that returns an array where each element is the sum of all elements up to and including that position.
+  difficulty: 3
+  skills: [arrays, loops]
+  function_name: runningSum
+  starter_code: |
+    function runningSum(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 3, 4]], expected: [1, 3, 6, 10]}
+  - {input: [[5]], expected: [5]}
+  - {input: [[]], expected: []}
+  hidden_tests:
+  - input: [[1, -1, 1, -1]]
+    expected: [1, 0, 1, 0]
+  - input: [[0, 0, 7]]
+    expected: [0, 0, 7]
+  - input: [[10, 20, 30]]
+    expected: [10, 30, 60]
+  hints:
+  - {id: run_h1, text: "Keep a total and push it after adding each element.", level: 1}
+  - {id: run_h2, text: "for (const n of arr) { total += n; out.push(total); }", level: 2}
+  reference_solution: |
+    function runningSum(arr) {
+      const out = [];
+      let total = 0;
+      for (const n of arr) {
+        // SUBGOAL: Add the element to the total
+        total += n;
+        // SUBGOAL: Record the total so far
+        out.push(total);
+      }
+      return out;
+    }

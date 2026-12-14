@@ -118,10 +118,14 @@ def add_submission(
     correct: bool,
     tests_passed: int,
     tests_total: int,
+    hidden_passed: int = 0,
+    hidden_total: int = 0,
+    problem_version: int | None = None,
 ) -> models.Submission:
     sub = models.Submission(
         session_id=session_id, problem_id=problem_id, code=code,
         correct=correct, tests_passed=tests_passed, tests_total=tests_total,
+        hidden_passed=hidden_passed, hidden_total=hidden_total, problem_version=problem_version,
     )
     db.add(sub)
     return sub

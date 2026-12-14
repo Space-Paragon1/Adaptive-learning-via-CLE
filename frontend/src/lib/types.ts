@@ -22,7 +22,7 @@ export interface Problem {
   starter_code: string;
   /** Name of the function (or class) the tests call. */
   function_name: string;
-  grader: "function" | "stack";
+  grader: "function" | "class" | "stack";
   hints: { id: string; text: string; level: number }[];
   test_cases: { input: unknown[]; expected: unknown }[];
   concepts: string[];
@@ -42,6 +42,8 @@ export interface SubmissionResult {
   correct: boolean;
   tests_passed: number;
   tests_total: number;
+  hidden_passed?: number;
+  hidden_total?: number;
   errors: string[];
   error_kind?: "compile" | "runtime" | "timeout" | "wrong" | "infra" | null;
   next_problem_id: string | null;

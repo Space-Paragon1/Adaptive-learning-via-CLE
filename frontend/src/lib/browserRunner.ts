@@ -29,7 +29,7 @@ export interface RunResult {
 export interface RunRequest {
   code: string;
   entry: string;
-  kind: "function" | "stack";
+  kind: "function" | "class" | "stack";
   tests: TestCase[];
 }
 
@@ -62,18 +62,20 @@ export function runTests(req: RunRequest): RunResult {
   for (const tc of tests) {
     try {
       if (typeof target !== "function") {
-        throw new ReferenceError(`${entry} is not defined (define ${kind === "stack" ? "class" : "function"} ${entry})`);
+        throw new ReferenceError(`${entry} is not defined (define ${kind === "function" ? "function" : "class"} ${entry})`);
       }
       const input = JSON.parse(JSON.stringify(tc.input));
       let got: unknown;
-      if (kind === "stack") {
-        const Cls = target as new () => { push(v: unknown): unknown; pop(): unknown; peek(): unknown };
+      if (kind !== "function") {
+        // Commands "method" or "method:<JSON argument>" on one instance (runner/harness.js).
+        const Cls = target as new () => Record<string, (...a: unknown[]) => unknown>;
         const s = new Cls();
         const out: unknown[] = [];
         for (const cmd of input as string[]) {
-          if (cmd.startsWith("push:")) out.push(s.push(JSON.parse(cmd.slice(5))));
-          else if (cmd === "pop") out.push(s.pop());
-          else if (cmd === "peek") out.push(s.peek());
+          const k = cmd.indexOf(":");
+          const name = k < 0 ? cmd : cmd.slice(0, k);
+          if (typeof s[name] !== "function") throw new TypeError(`${entry} has no method ${name}()`);
+          out.push(k < 0 ? s[name]() : s[name](JSON.parse(cmd.slice(k + 1))));
         }
         got = out;
       } else {

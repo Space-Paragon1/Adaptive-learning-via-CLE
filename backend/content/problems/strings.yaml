@@ -1,0 +1,553 @@
+# Unit: strings. Schema: backend/app/content.py
+- id: reverse_string
+  version: 1
+  title: Reverse a String
+  description: Write a function `reverseStr(s)` that returns the reversed version of a string.
+  difficulty: 2
+  skills: [strings]
+  function_name: reverseStr
+  starter_code: |
+    function reverseStr(s) {
+      // your code here
+    }
+  test_cases:
+  - input: [hello]
+    expected: olleh
+  - input: [abc]
+    expected: cba
+  - input: ['']
+    expected: ''
+  hidden_tests:
+  - input: [a]
+    expected: "a"
+  - input: [racecar!]
+    expected: "!racecar"
+  - input: ['12345']
+    expected: "54321"
+  hints:
+  - id: rev_h1
+    text: You can split the string into an array, reverse it, then join.
+    level: 1
+  - id: rev_h2
+    text: return s.split('').reverse().join('');
+    level: 2
+  reference_solution: |
+    function reverseStr(s) {
+      // SUBGOAL: Build the result from the last character to the first
+      let out = '';
+      for (let i = s.length - 1; i >= 0; i--) {
+        out += s[i];
+      }
+      // SUBGOAL: Return the reversed string
+      return out;
+    }
+- id: is_palindrome
+  version: 1
+  title: Palindrome Check
+  description: Write a function `isPalindrome(s)` that returns true if the string reads the same forwards and backwards
+    (case-insensitive).
+  difficulty: 2
+  skills: [strings]
+  function_name: isPalindrome
+  starter_code: |
+    function isPalindrome(s) {
+      // your code here
+    }
+  test_cases:
+  - input: [racecar]
+    expected: true
+  - input: [hello]
+    expected: false
+  - input: [Madam]
+    expected: true
+  hidden_tests:
+  - input: [a]
+    expected: true
+  - input: [Abba]
+    expected: true
+  - input: [abcd]
+    expected: false
+  hints:
+  - id: pal_h1
+    text: Convert to lowercase first, then compare with its reverse.
+    level: 1
+  - id: pal_h2
+    text: const low = s.toLowerCase(); return low === low.split('').reverse().join('');
+    level: 2
+  reference_solution: |
+    function isPalindrome(s) {
+      // SUBGOAL: Ignore letter case
+      const low = s.toLowerCase();
+      // SUBGOAL: Reverse the string
+      const reversed = low.split('').reverse().join('');
+      // SUBGOAL: A palindrome reads the same both ways
+      return low === reversed;
+    }
+- id: count_vowels
+  version: 1
+  title: Count Vowels
+  description: Write a function `countVowels(s)` that returns the number of vowels (a, e, i, o, u) in a string (case-insensitive).
+  difficulty: 2
+  skills: [strings, loops]
+  function_name: countVowels
+  starter_code: |
+    function countVowels(s) {
+      // your code here
+    }
+  test_cases:
+  - input: [hello]
+    expected: 2
+  - input: [AEIOU]
+    expected: 5
+  - input: [xyz]
+    expected: 0
+  hidden_tests:
+  - input: ['']
+    expected: 0
+  - input: [Programming]
+    expected: 3
+  - input: [bcdfg aei]
+    expected: 3
+  hints:
+  - id: vow_h1
+    text: Loop through each character and check if it's a vowel.
+    level: 1
+  - id: vow_h2
+    text: return s.toLowerCase().split('').filter(c => 'aeiou'.includes(c)).length;
+    level: 2
+  reference_solution: |
+    function countVowels(s) {
+      // SUBGOAL: Start a count
+      let count = 0;
+      // SUBGOAL: Look at every character, ignoring case
+      for (const c of s.toLowerCase()) {
+        // SUBGOAL: Count the vowels
+        if ('aeiou'.includes(c)) {
+          count++;
+        }
+      }
+      return count;
+    }
+- id: title_case
+  version: 1
+  title: Title Case
+  description: Write a function `titleCase(s)` that capitalizes the first letter of each word in a string.
+  difficulty: 2
+  skills: [strings, array_methods]
+  function_name: titleCase
+  starter_code: |
+    function titleCase(s) {
+      // your code here
+    }
+  test_cases:
+  - input: [hello world]
+    expected: Hello World
+  - input: [the quick brown fox]
+    expected: The Quick Brown Fox
+  - input: [already Done]
+    expected: Already Done
+  hidden_tests:
+  - input: [a b c]
+    expected: "A B C"
+  - input: [JAVASCRIPT is FUN]
+    expected: "Javascript Is Fun"
+  - input: [x]
+    expected: "X"
+  hints:
+  - id: tc_h1
+    text: Split into words, capitalize each, then join.
+    level: 1
+  - id: tc_h2
+    text: return s.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+    level: 2
+  reference_solution: |
+    function titleCase(s) {
+      // SUBGOAL: Split the sentence into words
+      const words = s.split(' ');
+      // SUBGOAL: Capitalise the first letter of each word and lower-case the rest
+      const fixed = words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+      // SUBGOAL: Join the words back together
+      return fixed.join(' ');
+    }
+- id: count_char
+  version: 1
+  title: Count Character Occurrences
+  description: Write a function `countChar(s, char)` that returns how many times `char` appears in string `s` (case-sensitive).
+  difficulty: 2
+  skills: [strings]
+  function_name: countChar
+  starter_code: |
+    function countChar(s, char) {
+      // your code here
+    }
+  test_cases:
+  - input: [hello, l]
+    expected: 2
+  - input: [banana, a]
+    expected: 3
+  - input: [abc, z]
+    expected: 0
+  hidden_tests:
+  - input: [mississippi, s]
+    expected: 4
+  - input: ['', a]
+    expected: 0
+  - input: [aaaa, a]
+    expected: 4
+  hints:
+  - id: cc_h1
+    text: Split the string by the character and count splits minus 1.
+    level: 1
+  - id: cc_h2
+    text: return s.split(char).length - 1;
+    level: 2
+  reference_solution: |
+    function countChar(s, char) {
+      // SUBGOAL: Start a count
+      let count = 0;
+      // SUBGOAL: Count each matching character
+      for (const c of s) {
+        if (c === char) {
+          count++;
+        }
+      }
+      return count;
+    }
+- id: longest_word
+  version: 1
+  title: Longest Word
+  description: Write a function `longestWord(sentence)` that returns the longest word in a sentence. If there's
+    a tie, return the first one.
+  difficulty: 2
+  skills: [strings]
+  function_name: longestWord
+  starter_code: |
+    function longestWord(sentence) {
+      // your code here
+    }
+  test_cases:
+  - input: [the quick brown fox]
+    expected: quick
+  - input: [I love JavaScript]
+    expected: JavaScript
+  - input: [one]
+    expected: one
+  hidden_tests:
+  - input: [a bb ccc dd]
+    expected: "ccc"
+  - input: [tie tie]
+    expected: "tie"
+  - input: [hello world]
+    expected: "hello"
+  hints:
+  - id: lw_h1
+    text: Split into words, then reduce to find the longest.
+    level: 1
+  - id: lw_h2
+    text: 'return s.split('' '').reduce((a, b) => b.length > a.length ? b : a);'
+    level: 2
+  reference_solution: |
+    function longestWord(sentence) {
+      // SUBGOAL: Split the sentence into words
+      const words = sentence.split(' ');
+      // SUBGOAL: Keep the longest word seen so far
+      let best = words[0];
+      for (const w of words) {
+        // SUBGOAL: Only a strictly longer word replaces it, so ties keep the first
+        if (w.length > best.length) {
+          best = w;
+        }
+      }
+      return best;
+    }
+- id: longest_common_prefix
+  version: 1
+  title: Longest Common Prefix
+  description: Write a function `longestCommonPrefix(strs)` that returns the longest common prefix string among
+    an array of strings. Return '' if none.
+  difficulty: 5
+  skills: [strings, loops]
+  function_name: longestCommonPrefix
+  starter_code: |
+    function longestCommonPrefix(strs) {
+      // your code here
+    }
+  test_cases:
+  - input: [[flower, flow, flight]]
+    expected: fl
+  - input: [[dog, racecar, car]]
+    expected: ''
+  - input: [[interstellar, internet, internal]]
+    expected: inter
+  hidden_tests:
+  - input: [[a]]
+    expected: "a"
+  - input: [[abc, abd, ab]]
+    expected: "ab"
+  - input: [['', abc]]
+    expected: ""
+  hints:
+  - id: lcp_h1
+    text: Sort the array and compare only the first and last strings — their common prefix is the answer.
+    level: 1
+  - id: lcp_h2
+    text: const sorted=strs.slice().sort(); const a=sorted[0],b=sorted[sorted.length-1]; let i=0; while(i<a.length&&a[i]===b[i])
+      i++; return a.slice(0,i);
+    level: 2
+  reference_solution: |
+    function longestCommonPrefix(strs) {
+      // SUBGOAL: Handle an empty list
+      if (strs.length === 0) {
+        return '';
+      }
+      // SUBGOAL: Start with the first string as the candidate prefix
+      let prefix = strs[0];
+      // SUBGOAL: Shorten the prefix until every string starts with it
+      for (const s of strs) {
+        while (!s.startsWith(prefix)) {
+          prefix = prefix.slice(0, -1);
+        }
+      }
+      return prefix;
+    }
+- id: capitalize_first
+  version: 1
+  title: Capitalize the First Letter
+  description: Write a function `capitalize(s)` that returns the string with its first character in upper case and the rest unchanged.
+  difficulty: 2
+  skills: [strings]
+  function_name: capitalize
+  starter_code: |
+    function capitalize(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [hello], expected: Hello}
+  - {input: [world peace], expected: World peace}
+  - {input: [""], expected: ""}
+  hidden_tests:
+  - input: [a]
+    expected: "A"
+  - input: [Already]
+    expected: "Already"
+  - input: [jAVA]
+    expected: "JAVA"
+  hints:
+  - {id: cap_h1, text: "Upper-case the first character and add the rest of the string.", level: 1}
+  - {id: cap_h2, text: "return s.charAt(0).toUpperCase() + s.slice(1);", level: 2}
+  reference_solution: |
+    function capitalize(s) {
+      // SUBGOAL: Upper-case the first character
+      const first = s.charAt(0).toUpperCase();
+      // SUBGOAL: Add the rest unchanged
+      return first + s.slice(1);
+    }
+- id: remove_spaces
+  version: 1
+  title: Remove Spaces
+  description: Write a function `removeSpaces(s)` that returns the string with every space removed.
+  difficulty: 2
+  skills: [strings, loops]
+  function_name: removeSpaces
+  starter_code: |
+    function removeSpaces(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [a b c], expected: abc}
+  - {input: [nospace], expected: nospace}
+  - {input: ["  lots   of  spaces "], expected: lotsofspaces}
+  hidden_tests:
+  - input: [""]
+    expected: ""
+  - input: [" "]
+    expected: ""
+  - input: [hello world again]
+    expected: "helloworldagain"
+  hints:
+  - {id: rs_h1, text: "Build a new string from every character that is not a space.", level: 1}
+  - {id: rs_h2, text: "for (const c of s) if (c !== ' ') out += c;", level: 2}
+  reference_solution: |
+    function removeSpaces(s) {
+      let out = '';
+      // SUBGOAL: Keep every character that is not a space
+      for (const c of s) {
+        if (c !== ' ') {
+          out += c;
+        }
+      }
+      return out;
+    }
+- id: repeat_string
+  version: 1
+  title: Repeat a String
+  description: Write a function `repeatStr(s, n)` that returns `s` repeated `n` times, without using String.prototype.repeat.
+  difficulty: 2
+  skills: [strings, loops]
+  function_name: repeatStr
+  starter_code: |
+    function repeatStr(s, n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [ab, 3], expected: ababab}
+  - {input: [x, 1], expected: x}
+  - {input: [hi, 0], expected: ""}
+  hidden_tests:
+  - input: [z, 5]
+    expected: "zzzzz"
+  - input: ["", 4]
+    expected: ""
+  - input: [abc, 2]
+    expected: "abcabc"
+  hints:
+  - {id: rep_h1, text: "Start with an empty string and add s n times.", level: 1}
+  - {id: rep_h2, text: "for (let i = 0; i < n; i++) out += s;", level: 2}
+  reference_solution: |
+    function repeatStr(s, n) {
+      let out = '';
+      // SUBGOAL: Add s to the result n times
+      for (let i = 0; i < n; i++) {
+        out += s;
+      }
+      return out;
+    }
+- id: count_words
+  version: 1
+  title: Count Words
+  description: Write a function `countWords(s)` that returns the number of words in a string. Words are separated by one or more spaces, and there may be spaces at either end.
+  difficulty: 2
+  skills: [strings, array_methods]
+  function_name: countWords
+  starter_code: |
+    function countWords(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [hello world], expected: 2}
+  - {input: ["  spaced   out  "], expected: 2}
+  - {input: [""], expected: 0}
+  hidden_tests:
+  - input: [one]
+    expected: 1
+  - input: ["   "]
+    expected: 0
+  - input: [a b c d e]
+    expected: 5
+  hints:
+  - {id: cw_h1, text: "Split on spaces and ignore the empty pieces.", level: 1}
+  - {id: cw_h2, text: "return s.split(' ').filter(w => w.length > 0).length;", level: 2}
+  reference_solution: |
+    function countWords(s) {
+      // SUBGOAL: Split the text on spaces
+      const pieces = s.split(' ');
+      // SUBGOAL: Extra spaces leave empty pieces; ignore them
+      const words = pieces.filter(w => w.length > 0);
+      return words.length;
+    }
+- id: is_anagram
+  version: 1
+  title: Anagram Check
+  description: Write a function `isAnagram(a, b)` that returns true if the two strings contain exactly the same letters, ignoring case.
+  difficulty: 3
+  skills: [strings, sorting_searching]
+  function_name: isAnagram
+  starter_code: |
+    function isAnagram(a, b) {
+      // your code here
+    }
+  test_cases:
+  - {input: [listen, silent], expected: true}
+  - {input: [hello, world], expected: false}
+  - {input: [Dusty, Study], expected: true}
+  hidden_tests:
+  - input: [abc, abcd]
+    expected: false
+  - input: [aab, abb]
+    expected: false
+  - input: ["", ""]
+    expected: true
+  hints:
+  - {id: ana_h1, text: "Sort the lower-cased letters of each string and compare.", level: 1}
+  - {id: ana_h2, text: "const key = s => s.toLowerCase().split('').sort().join('');", level: 2}
+  reference_solution: |
+    function isAnagram(a, b) {
+      // SUBGOAL: Put each string's letters in a canonical order, ignoring case
+      const key = s => s.toLowerCase().split('').sort().join('');
+      // SUBGOAL: Anagrams have the same letters in that order
+      return key(a) === key(b);
+    }
+- id: reverse_words
+  version: 1
+  title: Reverse the Words
+  description: Write a function `reverseWords(s)` that returns the words of a sentence in reverse order, separated by single spaces. Words are separated by single spaces.
+  difficulty: 3
+  skills: [strings, array_methods]
+  function_name: reverseWords
+  starter_code: |
+    function reverseWords(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [hello world], expected: world hello}
+  - {input: [one], expected: one}
+  - {input: [a b c], expected: c b a}
+  hidden_tests:
+  - input: [the quick brown fox]
+    expected: "fox brown quick the"
+  - input: [x y]
+    expected: "y x"
+  - input: [keep Case Here]
+    expected: "Here Case keep"
+  hints:
+  - {id: rw_h1, text: "Split into words, reverse the array, join again.", level: 1}
+  - {id: rw_h2, text: "return s.split(' ').reverse().join(' ');", level: 2}
+  reference_solution: |
+    function reverseWords(s) {
+      // SUBGOAL: Split the sentence into words
+      const words = s.split(' ');
+      // SUBGOAL: Reverse their order
+      words.reverse();
+      // SUBGOAL: Join them with single spaces
+      return words.join(' ');
+    }
+- id: compress_string
+  version: 1
+  title: Run-Length Compression
+  description: Write a function `compress(s)` that replaces each run of the same character with the character followed by the run length, e.g. "aaabcc" becomes "a3b1c2".
+  difficulty: 4
+  skills: [strings, loops]
+  function_name: compress
+  starter_code: |
+    function compress(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [aaabcc], expected: a3b1c2}
+  - {input: [abc], expected: a1b1c1}
+  - {input: [""], expected: ""}
+  hidden_tests:
+  - input: [zzzzzz]
+    expected: "z6"
+  - input: [aabbaa]
+    expected: "a2b2a2"
+  - input: [x]
+    expected: "x1"
+  hints:
+  - {id: cmp_h1, text: "Walk through the string counting how long the current run is; write it out when the character changes.", level: 1}
+  - {id: cmp_h2, text: "if (i === s.length - 1 || s[i + 1] !== s[i]) { out += s[i] + count; count = 0; }", level: 2}
+  reference_solution: |
+    function compress(s) {
+      let out = '';
+      let count = 0;
+      for (let i = 0; i < s.length; i++) {
+        // SUBGOAL: Count the current run
+        count++;
+        // SUBGOAL: At the end of a run, write the character and its length
+        if (i === s.length - 1 || s[i + 1] !== s[i]) {
+          out += s[i] + count;
+          count = 0;
+        }
+      }
+      return out;
+    }

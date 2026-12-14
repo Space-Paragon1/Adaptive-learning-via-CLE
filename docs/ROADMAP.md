@@ -252,7 +252,7 @@ Goal: everything the README claims actually works.
 
 ### Phase 4: Real adaptivity (4–6 weeks)
 
-- [ ] **Content as data.** Move problems to versioned YAML or JSON with `skills[]`, `prerequisites[]`, `difficulty`, a hidden test set and a reference solution. Grow the bank to 100+ items.
+- [x] ~~**Content as data.** Move problems to versioned YAML or JSON with `skills[]`, `prerequisites[]`, `difficulty`, a hidden test set and a reference solution. Grow the bank to 100+ items.~~
 - [ ] **Item types from cognitive load theory.** Add worked examples, faded examples, completion problems, **Parsons problems**, subgoal-labelled walkthroughs and full problems.
 - [ ] **Learner model.** Track per-skill mastery with Bayesian Knowledge Tracing, or Elo/IRT, which is simpler and works well with little data.
 - [ ] **Policy.** Pick the next instructional move from mastery and load together:
@@ -265,6 +265,24 @@ Goal: everything the README claims actually works.
 - [ ] **Act on `recommended_action`.** Make the UI actually show the decomposition, worked example or faded version.
 - [ ] **LLM tutor (optional, high impact).** Add a Claude-powered hint and explanation assistant whose scaffolding level depends on load and mastery. Add guardrails so it never outputs a full solution, log every response, and include it as its own experiment arm.
 - [ ] **Editor.** Switch to Monaco or CodeMirror 6 with inline error markers.
+
+> **Phase 4 status (2026-12-14):** content as data done.
+> - **Content as data:** the bank lives in `backend/content/`: `skills.yaml` (12 skills with a
+>   prerequisite graph) and `problems/<unit>.yaml` (105 items, difficulty 1–5, every skill
+>   covered). Each item has an integer `version`, `skills[]`, optional `prerequisites[]`
+>   (default: the main skill's), visible `test_cases`, at least two `hidden_tests` and a
+>   `reference_solution` with `// SUBGOAL:` comments (Phase 4b derives item types from them).
+>   `app/content.py` validates everything at start-up with pydantic (unknown skills,
+>   prerequisite cycles, duplicate ids, tests without `expected` all fail loudly) and hashes the
+>   files into a bank version. `scripts/fill_expected.py` fills hidden `expected` values from the
+>   reference solution, and `--check` keeps them in sync in CI.
+> - **Hidden tests:** graded in the same sandboxed run as the visible ones; the student sees only
+>   "Hidden test N: gave a wrong answer / threw TypeError", never the input or expected value.
+>   Submissions store hidden counts and the item `version` they were graded against
+>   (migration 0012).
+> - **Grader:** class problems now use one generic harness (`"method"` or `"method:<json arg>"`
+>   commands) in the runner, the in-process grader and the browser worker, so new
+>   data-structure items need no grader code.
 
 ### Phase 5: Prove it (8–12 weeks, in parallel with Phase 4 polish)
 

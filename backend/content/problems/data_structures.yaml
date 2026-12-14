@@ -1,0 +1,341 @@
+# Unit: data_structures. Schema: backend/app/content.py
+- id: stack_impl
+  version: 1
+  title: Implement a Stack
+  description: Implement a Stack class with push(val), pop(), and peek() methods. pop() and peek() should return
+    undefined on empty stack.
+  difficulty: 5
+  skills: [data_structures]
+  function_name: Stack
+  grader: class
+  starter_code: |
+    class Stack {
+      constructor() {
+        // your code here
+      }
+      push(val) {
+        // your code here
+      }
+      pop() {
+        // your code here
+      }
+      peek() {
+        // your code here
+      }
+    }
+  test_cases:
+  - input: ['push:1', 'push:2', peek, pop, peek]
+    expected:
+    - null
+    - null
+    - 2
+    - 2
+    - 1
+  - input: [pop, 'push:5', pop]
+    expected:
+    - null
+    - null
+    - 5
+  hidden_tests:
+  - input: ['push:3', 'push:4', pop, pop, pop]
+    expected: [null, null, 4, 3, null]
+  - input: [peek]
+    expected: [null]
+  - input: ['push:1', peek, 'push:2', peek, pop, peek]
+    expected: [null, 1, null, 2, 2, 1]
+  hints:
+  - id: stack_h1
+    text: Use an array as the internal storage. Push adds to end, pop removes from end.
+    level: 1
+  - id: stack_h2
+    text: 'this.items = []; push: this.items.push(val); pop: return this.items.pop();'
+    level: 2
+  reference_solution: |
+    class Stack {
+      constructor() {
+        // SUBGOAL: Store the items in an array
+        this.items = [];
+      }
+      push(val) {
+        // SUBGOAL: Add to the top
+        this.items.push(val);
+      }
+      pop() {
+        // SUBGOAL: Remove from the top
+        return this.items.pop();
+      }
+      peek() {
+        // SUBGOAL: Look at the top without removing it
+        return this.items[this.items.length - 1];
+      }
+    }
+- id: is_balanced
+  version: 1
+  title: Balanced Parentheses
+  description: Write a function `isBalanced(s)` that returns true if the string's brackets are balanced. Supports
+    (, ), [, ], {, }.
+  difficulty: 5
+  skills: [data_structures, strings]
+  function_name: isBalanced
+  starter_code: |
+    function isBalanced(s) {
+      // your code here
+    }
+  test_cases:
+  - input: ['({[]})']
+    expected: true
+  - input: ['([)]']
+    expected: false
+  - input: ['']
+    expected: true
+  - input: ['{[}']
+    expected: false
+  hidden_tests:
+  - input: [((]
+    expected: false
+  - input: ['{[()()]}']
+    expected: true
+  - input: [)(]
+    expected: false
+  hints:
+  - id: ib_h1
+    text: Use a stack. Push opening brackets; for closing brackets, check if the top matches.
+    level: 1
+  - id: ib_h2
+    text: const map={')':'(', ']':'[', '}':'{'}; const stack=[]; for(const c of s){if('([{'.includes(c)) stack.push(c);
+      else if(stack.pop()!==map[c]) return false;} return stack.length===0;
+    level: 2
+  reference_solution: |
+    function isBalanced(s) {
+      // SUBGOAL: Know which opener each closer needs
+      const pairs = { ')': '(', ']': '[', '}': '{' };
+      const stack = [];
+      for (const c of s) {
+        // SUBGOAL: Push openers
+        if ('([{'.includes(c)) {
+          stack.push(c);
+        } else if (c in pairs) {
+          // SUBGOAL: A closer must match the latest opener
+          if (stack.pop() !== pairs[c]) {
+            return false;
+          }
+        }
+      }
+      // SUBGOAL: Every opener must have been closed
+      return stack.length === 0;
+    }
+- id: queue_impl
+  version: 1
+  title: Implement a Queue
+  description: Implement a Queue class with enqueue(val), dequeue() and size(). dequeue() removes and returns the oldest value, or undefined when empty; enqueue returns nothing.
+  difficulty: 4
+  skills: [data_structures]
+  function_name: Queue
+  grader: class
+  starter_code: |
+    class Queue {
+      constructor() {
+        // your code here
+      }
+      enqueue(val) {
+        // your code here
+      }
+      dequeue() {
+        // your code here
+      }
+      size() {
+        // your code here
+      }
+    }
+  test_cases:
+  - {input: ["enqueue:1", "enqueue:2", dequeue, size], expected: [null, null, 1, 1]}
+  - {input: [dequeue, size], expected: [null, 0]}
+  - {input: ["enqueue:5", size, dequeue, dequeue], expected: [null, 1, 5, null]}
+  hidden_tests:
+  - input: ["enqueue:1", "enqueue:2", "enqueue:3", dequeue, dequeue, "enqueue:4", dequeue, dequeue, size]
+    expected: [null, null, null, 1, 2, null, 3, 4, 0]
+  - input: [size]
+    expected: [0]
+  - input: ["enqueue:\"a\"", dequeue, size]
+    expected: [null, "a", 0]
+  hints:
+  - {id: q_h1, text: "Store items in an array; enqueue adds at the end, dequeue removes from the front.", level: 1}
+  - {id: q_h2, text: "dequeue() { return this.items.shift(); }", level: 2}
+  reference_solution: |
+    class Queue {
+      constructor() {
+        // SUBGOAL: Store the items in an array, oldest first
+        this.items = [];
+      }
+      enqueue(val) {
+        // SUBGOAL: New items join at the back
+        this.items.push(val);
+      }
+      dequeue() {
+        // SUBGOAL: The oldest item leaves from the front
+        return this.items.shift();
+      }
+      size() {
+        return this.items.length;
+      }
+    }
+- id: min_stack
+  version: 1
+  title: Stack with Minimum
+  description: Implement a MinStack class with push(val), pop() and getMin(). pop() returns the removed value; getMin() returns the smallest value currently on the stack. Both return undefined on an empty stack, and getMin must not scan the whole stack.
+  difficulty: 5
+  skills: [data_structures]
+  function_name: MinStack
+  grader: class
+  starter_code: |
+    class MinStack {
+      constructor() {
+        // your code here
+      }
+      push(val) {
+        // your code here
+      }
+      pop() {
+        // your code here
+      }
+      getMin() {
+        // your code here
+      }
+    }
+  test_cases:
+  - {input: ["push:3", "push:1", getMin, pop, getMin], expected: [null, null, 1, 1, 3]}
+  - {input: [getMin, pop], expected: [null, null]}
+  - {input: ["push:2", "push:2", pop, getMin], expected: [null, null, 2, 2]}
+  hidden_tests:
+  - input: ["push:5", "push:4", "push:6", getMin, pop, getMin, pop, getMin, pop, getMin]
+    expected: [null, null, null, 4, 6, 4, 4, 5, 5, null]
+  - input: ["push:-1", getMin]
+    expected: [null, -1]
+  - input: ["push:1", "push:0", "push:0", pop, getMin, pop, getMin]
+    expected: [null, null, null, 0, 0, 0, 1]
+  hints:
+  - {id: ms_h1, text: "Keep a second stack holding the minimum at each depth.", level: 1}
+  - {id: ms_h2, text: "push: this.mins.push(Math.min(val, current min)); pop both stacks together.", level: 2}
+  reference_solution: |
+    class MinStack {
+      constructor() {
+        // SUBGOAL: One stack for the values, one for the minimum at each depth
+        this.items = [];
+        this.mins = [];
+      }
+      push(val) {
+        this.items.push(val);
+        // SUBGOAL: Record the minimum including the new value
+        const m = this.mins.length ? Math.min(val, this.mins[this.mins.length - 1]) : val;
+        this.mins.push(m);
+      }
+      pop() {
+        // SUBGOAL: Remove from both stacks together
+        this.mins.pop();
+        return this.items.pop();
+      }
+      getMin() {
+        return this.mins[this.mins.length - 1];
+      }
+    }
+- id: counter_class
+  version: 1
+  title: Counter Class
+  description: Implement a Counter class whose increment() and decrement() change the count by 1 and return the new count, and whose value() returns the count. It starts at 0.
+  difficulty: 4
+  skills: [data_structures]
+  function_name: Counter
+  grader: class
+  starter_code: |
+    class Counter {
+      constructor() {
+        // your code here
+      }
+      increment() {
+        // your code here
+      }
+      decrement() {
+        // your code here
+      }
+      value() {
+        // your code here
+      }
+    }
+  test_cases:
+  - {input: [increment, increment, value], expected: [1, 2, 2]}
+  - {input: [value], expected: [0]}
+  - {input: [decrement, value], expected: [-1, -1]}
+  hidden_tests:
+  - input: [increment, decrement, decrement, increment, value]
+    expected: [1, 0, -1, 0, 0]
+  - input: [increment, increment, increment]
+    expected: [1, 2, 3]
+  - input: [decrement, decrement, value]
+    expected: [-1, -2, -2]
+  hints:
+  - {id: ctr_h1, text: "Keep the count in this.count and return it after each change.", level: 1}
+  - {id: ctr_h2, text: "increment() { this.count++; return this.count; }", level: 2}
+  reference_solution: |
+    class Counter {
+      constructor() {
+        // SUBGOAL: Start at zero
+        this.count = 0;
+      }
+      increment() {
+        // SUBGOAL: Change the count, then report it
+        this.count++;
+        return this.count;
+      }
+      decrement() {
+        this.count--;
+        return this.count;
+      }
+      value() {
+        return this.count;
+      }
+    }
+- id: eval_rpn
+  version: 1
+  title: Evaluate Reverse Polish Notation
+  description: 'Write a function `evalRPN(tokens)` that evaluates an expression in reverse Polish notation, e.g. ["2", "3", "+", "4", "*"] is (2 + 3) * 4 = 20. Operators are + - * and /, where / truncates toward zero.'
+  difficulty: 5
+  skills: [data_structures, strings]
+  function_name: evalRPN
+  starter_code: |
+    function evalRPN(tokens) {
+      // your code here
+    }
+  test_cases:
+  - {input: [["2", "3", "+", "4", "*"]], expected: 20}
+  - {input: [["5"]], expected: 5}
+  - {input: [["10", "3", "-"]], expected: 7}
+  hidden_tests:
+  - input: [["7", "2", "/"]]
+    expected: 3
+  - input: [["4", "13", "5", "/", "+"]]
+    expected: 6
+  - input: [["-7", "2", "/"]]
+    expected: -3
+  hints:
+  - {id: rpn_h1, text: "Push numbers on a stack; an operator pops two numbers and pushes the result.", level: 1}
+  - {id: rpn_h2, text: "const b = stack.pop(), a = stack.pop(); // the second popped is the left operand", level: 2}
+  reference_solution: |
+    function evalRPN(tokens) {
+      const stack = [];
+      for (const t of tokens) {
+        // SUBGOAL: Numbers go on the stack
+        if (!'+-*/'.includes(t) || t.length > 1) {
+          stack.push(Number(t));
+          continue;
+        }
+        // SUBGOAL: An operator takes the top two numbers (the deeper one is on the left)
+        const b = stack.pop();
+        const a = stack.pop();
+        // SUBGOAL: Push the result back
+        if (t === '+') stack.push(a + b);
+        else if (t === '-') stack.push(a - b);
+        else if (t === '*') stack.push(a * b);
+        else stack.push(Math.trunc(a / b));
+      }
+      return stack.pop();
+    }

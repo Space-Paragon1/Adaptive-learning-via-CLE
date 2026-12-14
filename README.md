@@ -161,23 +161,20 @@ re-read when it changes). An old single-file `load_model.joblib` is served as ve
 
 ## Problem Bank
 
-38 problems across 7 categories and 5 difficulty levels:
+105 problems over 12 skills and 5 difficulty levels, stored as data in
+`backend/content/` (`skills.yaml` plus one YAML file per unit under `problems/`).
+Each item has a `version`, `skills[]`, `prerequisites[]`, `difficulty`, visible
+`test_cases`, at least two `hidden_tests` and a `reference_solution` annotated
+with `// SUBGOAL:` comments. Hidden tests and reference solutions are never sent to
+clients; a hidden failure reports only its number and the error type.
 
-| Category | Count | Difficulty |
-|----------|-------|-----------|
-| Basics | 6 | 1 |
-| Strings | 6 | 2 |
-| Arrays | 8 | 3 |
-| Sorting | 2 | 3 |
-| Recursion | 6 | 4 |
-| Dynamic Programming | 2 | 4 |
-| Data Structures | 6 | 5 |
-| Arrays / Strings (advanced) | 2 | 5 |
-
-Every problem declares the `function_name` the grader calls, and has a reference
-solution in `backend/app/reference_solutions.py` (never sent to clients).
-`tests/test_grader.py` runs each reference solution through the real grader, so a
-problem that can't be solved correctly fails CI.
+`app/content.py` validates the bank when the app starts (unknown skills,
+prerequisite cycles, duplicate ids and missing expected values are errors).
+To add an item, write it in a unit file without hidden `expected` values and run
+`python scripts/fill_expected.py` to compute them from the reference solution;
+`--check` verifies they are in sync. `tests/test_grader.py` runs every reference
+solution through the real grader, so an unsolvable item fails CI. Bump an item's
+`version` whenever its task or tests change: submissions record it.
 
 ## Project Structure
 
@@ -202,7 +199,8 @@ adaptive-load-tutor/
 │       ├── settings.py                # Pydantic settings (env vars)
 │       ├── features.py                # Load aggregation + heuristic scoring
 │       ├── ml_inference.py            # ML model loading + prediction + hot-swap
-│       ├── problems.py                # 38-problem bank
+│       ├── content.py                 # YAML bank loader + validation
+│       ├── problems.py                # bank accessors (from content/)
 │       ├── reference_solutions.py     # server-side reference solutions
 │       ├── sequencer.py               # Adaptive problem selection + JS eval
 │       ├── ab_testing.py              # A/B experiment engine

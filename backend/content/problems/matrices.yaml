@@ -1,0 +1,239 @@
+# Unit: matrices. Schema: backend/app/content.py
+- id: matrix_diagonal_sum
+  version: 1
+  title: Matrix Diagonal Sum
+  description: Write a function `diagonalSum(matrix)` that returns the sum of both diagonals of a square matrix,
+    without double-counting the center element.
+  difficulty: 5
+  skills: [matrices, loops]
+  function_name: diagonalSum
+  starter_code: |
+    function diagonalSum(matrix) {
+      // your code here
+    }
+  test_cases:
+  - input: [[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]
+    expected: 25
+  - input: [[[1, 1], [1, 1]]]
+    expected: 4
+  - input: [[[5]]]
+    expected: 5
+  hidden_tests:
+  - input: [[[1, 2], [3, 4]]]
+    expected: 10
+  - input: [[[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]]
+    expected: 68
+  - input: [[[2, 0, 0], [0, 2, 0], [0, 0, 2]]]
+    expected: 6
+  hints:
+  - id: diag_h1
+    text: 'Main diagonal: matrix[i][i]. Anti-diagonal: matrix[i][n-1-i]. Subtract center if n is odd.'
+    level: 1
+  - id: diag_h2
+    text: const n=matrix.length; let sum=0; for(let i=0;i<n;i++){sum+=matrix[i][i]+matrix[i][n-1-i];} if(n%2===1)
+      sum-=matrix[Math.floor(n/2)][Math.floor(n/2)]; return sum;
+    level: 2
+  reference_solution: |
+    function diagonalSum(matrix) {
+      const n = matrix.length;
+      let sum = 0;
+      // SUBGOAL: Add both diagonals, row by row
+      for (let i = 0; i < n; i++) {
+        sum += matrix[i][i] + matrix[i][n - 1 - i];
+      }
+      // SUBGOAL: In an odd-sized matrix the centre was counted twice
+      if (n % 2 === 1) {
+        const mid = (n - 1) / 2;
+        sum -= matrix[mid][mid];
+      }
+      return sum;
+    }
+- id: transpose
+  version: 1
+  title: Transpose a Matrix
+  description: Write a function `transpose(m)` that returns the transpose of a matrix (rows become columns).
+  difficulty: 3
+  skills: [matrices, loops]
+  function_name: transpose
+  starter_code: |
+    function transpose(m) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[[1, 2], [3, 4]]], expected: [[1, 3], [2, 4]]}
+  - {input: [[[1, 2, 3]]], expected: [[1], [2], [3]]}
+  - {input: [[[5]]], expected: [[5]]}
+  hidden_tests:
+  - input: [[[1, 2, 3], [4, 5, 6]]]
+    expected: [[1, 4], [2, 5], [3, 6]]
+  - input: [[[1], [2]]]
+    expected: [[1, 2]]
+  - input: [[[0, 0], [0, 1], [1, 1]]]
+    expected: [[0, 0, 1], [0, 1, 1]]
+  hints:
+  - {id: tr_h1, text: "The new row j is made of element j from every old row.", level: 1}
+  - {id: tr_h2, text: "return m[0].map((_, j) => m.map(row => row[j]));", level: 2}
+  reference_solution: |
+    function transpose(m) {
+      const out = [];
+      // SUBGOAL: Each column of m becomes a row
+      for (let j = 0; j < m[0].length; j++) {
+        const row = [];
+        for (let i = 0; i < m.length; i++) {
+          row.push(m[i][j]);
+        }
+        out.push(row);
+      }
+      return out;
+    }
+- id: matrix_sum
+  version: 1
+  title: Sum of a Matrix
+  description: Write a function `matrixSum(m)` that returns the sum of every number in a matrix.
+  difficulty: 3
+  skills: [matrices, loops]
+  function_name: matrixSum
+  starter_code: |
+    function matrixSum(m) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[[1, 2], [3, 4]]], expected: 10}
+  - {input: [[[]]], expected: 0}
+  - {input: [[[-1, 1]]], expected: 0}
+  hidden_tests:
+  - input: [[[5]]]
+    expected: 5
+  - input: [[[1, 1, 1], [1, 1, 1], [1, 1, 1]]]
+    expected: 9
+  - input: [[[10], [20], [30]]]
+    expected: 60
+  hints:
+  - {id: msum_h1, text: "Use one loop for the rows and another for the numbers in each row.", level: 1}
+  - {id: msum_h2, text: "for (const row of m) for (const x of row) total += x;", level: 2}
+  reference_solution: |
+    function matrixSum(m) {
+      let total = 0;
+      // SUBGOAL: Visit every row, then every number in it
+      for (const row of m) {
+        for (const x of row) {
+          total += x;
+        }
+      }
+      return total;
+    }
+- id: identity_matrix
+  version: 1
+  title: Identity Matrix
+  description: Write a function `identity(n)` that returns the n x n identity matrix (1 on the diagonal, 0 elsewhere).
+  difficulty: 3
+  skills: [matrices, loops]
+  function_name: identity
+  starter_code: |
+    function identity(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [2], expected: [[1, 0], [0, 1]]}
+  - {input: [1], expected: [[1]]}
+  - {input: [0], expected: []}
+  hidden_tests:
+  - input: [3]
+    expected: [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  - input: [4]
+    expected: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+  - input: [5]
+    expected: [[1, 0, 0, 0, 0], [0, 1, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 1, 0], [0, 0, 0, 0, 1]]
+  hints:
+  - {id: id_h1, text: "The value at row i, column j is 1 when i equals j.", level: 1}
+  - {id: id_h2, text: "row.push(i === j ? 1 : 0);", level: 2}
+  reference_solution: |
+    function identity(n) {
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const row = [];
+        // SUBGOAL: 1 on the diagonal, 0 elsewhere
+        for (let j = 0; j < n; j++) {
+          row.push(i === j ? 1 : 0);
+        }
+        out.push(row);
+      }
+      return out;
+    }
+- id: row_sums
+  version: 1
+  title: Row Sums
+  description: Write a function `rowSums(m)` that returns an array with the sum of each row of a matrix.
+  difficulty: 3
+  skills: [matrices, array_methods]
+  function_name: rowSums
+  starter_code: |
+    function rowSums(m) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[[1, 2], [3, 4]]], expected: [3, 7]}
+  - {input: [[]], expected: []}
+  - {input: [[[5, 5, 5]]], expected: [15]}
+  hidden_tests:
+  - input: [[[1], [2], [3]]]
+    expected: [1, 2, 3]
+  - input: [[[-1, 1], [0, 0]]]
+    expected: [0, 0]
+  - input: [[[]]]
+    expected: [0]
+  hints:
+  - {id: rsum_h1, text: "map() each row to its sum.", level: 1}
+  - {id: rsum_h2, text: "return m.map(row => row.reduce((s, x) => s + x, 0));", level: 2}
+  reference_solution: |
+    function rowSums(m) {
+      // SUBGOAL: Turn each row into the sum of its numbers
+      return m.map(row => row.reduce((s, x) => s + x, 0));
+    }
+- id: spiral_order
+  version: 1
+  title: Spiral Order
+  description: Write a function `spiral(m)` that returns the elements of a matrix in clockwise spiral order, starting at the top-left.
+  difficulty: 5
+  skills: [matrices, loops]
+  function_name: spiral
+  starter_code: |
+    function spiral(m) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[[1, 2, 3], [4, 5, 6], [7, 8, 9]]], expected: [1, 2, 3, 6, 9, 8, 7, 4, 5]}
+  - {input: [[[1, 2], [3, 4]]], expected: [1, 2, 4, 3]}
+  - {input: [[]], expected: []}
+  hidden_tests:
+  - input: [[[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]]
+    expected: [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
+  - input: [[[1], [2], [3]]]
+    expected: [1, 2, 3]
+  - input: [[[7]]]
+    expected: [7]
+  hints:
+  - {id: sp_h1, text: "Keep four boundaries (top, bottom, left, right) and walk the outer ring, then shrink them.", level: 1}
+  - {id: sp_h2, text: "Check top <= bottom and left <= right again before walking the bottom row and left column.", level: 2}
+  reference_solution: |
+    function spiral(m) {
+      const out = [];
+      if (m.length === 0) {
+        return out;
+      }
+      // SUBGOAL: Track the boundaries of the ring still to visit
+      let top = 0, bottom = m.length - 1, left = 0, right = m[0].length - 1;
+      while (top <= bottom && left <= right) {
+        // SUBGOAL: Walk the top row and the right column
+        for (let j = left; j <= right; j++) out.push(m[top][j]);
+        for (let i = top + 1; i <= bottom; i++) out.push(m[i][right]);
+        // SUBGOAL: Walk the bottom row and the left column, if any are left
+        if (top < bottom && left < right) {
+          for (let j = right - 1; j >= left; j--) out.push(m[bottom][j]);
+          for (let i = bottom - 1; i > top; i--) out.push(m[i][left]);
+        }
+        // SUBGOAL: Shrink to the next ring
+        top++; bottom--; left++; right--;
+      }
+      return out;
+    }

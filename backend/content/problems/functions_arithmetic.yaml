@@ -1,0 +1,301 @@
+# Unit: functions_arithmetic. Schema: backend/app/content.py
+- id: sum_two
+  version: 1
+  title: Sum of Two Numbers
+  description: Write a function `sum(a, b)` that returns the sum of two numbers.
+  difficulty: 1
+  skills: [functions_arithmetic]
+  function_name: sum
+  starter_code: |
+    function sum(a, b) {
+      // your code here
+    }
+  test_cases:
+  - input: [1, 2]
+    expected: 3
+  - input: [-1, 5]
+    expected: 4
+  - input: [0, 0]
+    expected: 0
+  hidden_tests:
+  - input: [100, -40]
+    expected: 60
+  - input: [7, 8]
+    expected: 15
+  - input: [-3, -4]
+    expected: -7
+  hints:
+  - id: sum_h1
+    text: Use the + operator to add two numbers.
+    level: 1
+  - id: sum_h2
+    text: return a + b;
+    level: 2
+  reference_solution: |
+    function sum(a, b) {
+      // SUBGOAL: Add the two numbers and return the result
+      return a + b;
+    }
+- id: is_even
+  version: 1
+  title: Even or Odd
+  description: Write a function `isEven(n)` that returns true if n is even, false otherwise.
+  difficulty: 1
+  skills: [functions_arithmetic, conditionals]
+  function_name: isEven
+  starter_code: |
+    function isEven(n) {
+      // your code here
+    }
+  test_cases:
+  - input: [4]
+    expected: true
+  - input: [7]
+    expected: false
+  - input: [0]
+    expected: true
+  hidden_tests:
+  - input: [-4]
+    expected: true
+  - input: [1]
+    expected: false
+  - input: [1000]
+    expected: true
+  hints:
+  - id: even_h1
+    text: Use the modulo operator %.
+    level: 1
+  - id: even_h2
+    text: return n % 2 === 0;
+    level: 2
+  reference_solution: |
+    function isEven(n) {
+      // SUBGOAL: Find the remainder after dividing by 2
+      const remainder = n % 2;
+      // SUBGOAL: Even numbers leave no remainder
+      return remainder === 0;
+    }
+- id: celsius_to_fahrenheit
+  version: 1
+  title: Celsius to Fahrenheit
+  description: 'Write a function `celsiusToFahrenheit(c)` that converts Celsius to Fahrenheit. Formula: F = C *
+    9/5 + 32.'
+  difficulty: 1
+  skills: [functions_arithmetic]
+  function_name: celsiusToFahrenheit
+  starter_code: |
+    function celsiusToFahrenheit(c) {
+      // your code here
+    }
+  test_cases:
+  - input: [0]
+    expected: 32
+  - input: [100]
+    expected: 212
+  - input: [-40]
+    expected: -40
+  hidden_tests:
+  - input: [10]
+    expected: 50
+  - input: [-10]
+    expected: 14
+  - input: [20]
+    expected: 68
+  hints:
+  - id: ctf_h1
+    text: 'Apply the formula: F = C * 9/5 + 32.'
+    level: 1
+  - id: ctf_h2
+    text: return c * 9 / 5 + 32;
+    level: 2
+  reference_solution: |
+    function celsiusToFahrenheit(c) {
+      // SUBGOAL: Scale the temperature by 9/5
+      const scaled = c * 9 / 5;
+      // SUBGOAL: Shift it by 32 degrees
+      return scaled + 32;
+    }
+- id: area_rectangle
+  version: 1
+  title: Area of a Rectangle
+  description: Write a function `areaRectangle(w, h)` that returns the area of a rectangle with width `w` and height `h`.
+  difficulty: 1
+  skills: [functions_arithmetic]
+  function_name: areaRectangle
+  starter_code: |
+    function areaRectangle(w, h) {
+      // your code here
+    }
+  test_cases:
+  - {input: [3, 4], expected: 12}
+  - {input: [1, 1], expected: 1}
+  - {input: [0, 5], expected: 0}
+  hidden_tests:
+  - input: [7, 6]
+    expected: 42
+  - input: [10, 10]
+    expected: 100
+  - input: [2, 13]
+    expected: 26
+  hints:
+  - {id: area_h1, text: "Area is width times height.", level: 1}
+  - {id: area_h2, text: "return w * h;", level: 2}
+  reference_solution: |
+    function areaRectangle(w, h) {
+      // SUBGOAL: Multiply width by height
+      return w * h;
+    }
+- id: minutes_to_seconds
+  version: 1
+  title: Minutes to Seconds
+  description: Write a function `toSeconds(minutes)` that converts a number of minutes into seconds.
+  difficulty: 1
+  skills: [functions_arithmetic]
+  function_name: toSeconds
+  starter_code: |
+    function toSeconds(minutes) {
+      // your code here
+    }
+  test_cases:
+  - {input: [1], expected: 60}
+  - {input: [5], expected: 300}
+  - {input: [0], expected: 0}
+  hidden_tests:
+  - input: [2]
+    expected: 120
+  - input: [60]
+    expected: 3600
+  - input: [13]
+    expected: 780
+  hints:
+  - {id: sec_h1, text: "There are 60 seconds in a minute.", level: 1}
+  - {id: sec_h2, text: "return minutes * 60;", level: 2}
+  reference_solution: |
+    function toSeconds(minutes) {
+      // SUBGOAL: Each minute is 60 seconds
+      return minutes * 60;
+    }
+- id: last_digit
+  version: 1
+  title: Last Digit
+  description: Write a function `lastDigit(n)` that returns the last digit of a non-negative integer `n`.
+  difficulty: 1
+  skills: [functions_arithmetic]
+  function_name: lastDigit
+  starter_code: |
+    function lastDigit(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [123], expected: 3}
+  - {input: [7], expected: 7}
+  - {input: [40], expected: 0}
+  hidden_tests:
+  - input: [0]
+    expected: 0
+  - input: [98765]
+    expected: 5
+  - input: [11]
+    expected: 1
+  hints:
+  - {id: ld_h1, text: "The remainder after dividing by 10 is the last digit.", level: 1}
+  - {id: ld_h2, text: "return n % 10;", level: 2}
+  reference_solution: |
+    function lastDigit(n) {
+      // SUBGOAL: The remainder after dividing by 10 is the last digit
+      return n % 10;
+    }
+- id: square_number
+  version: 1
+  title: Square a Number
+  description: Write a function `square(n)` that returns `n` multiplied by itself.
+  difficulty: 1
+  skills: [functions_arithmetic]
+  function_name: square
+  starter_code: |
+    function square(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [3], expected: 9}
+  - {input: [-4], expected: 16}
+  - {input: [0], expected: 0}
+  hidden_tests:
+  - input: [1]
+    expected: 1
+  - input: [12]
+    expected: 144
+  - input: [-7]
+    expected: 49
+  hints:
+  - {id: sq_h1, text: "Multiply the number by itself.", level: 1}
+  - {id: sq_h2, text: "return n * n;", level: 2}
+  reference_solution: |
+    function square(n) {
+      // SUBGOAL: Multiply the number by itself
+      return n * n;
+    }
+- id: average_three
+  version: 1
+  title: Average of Three
+  description: Write a function `average(a, b, c)` that returns the average (mean) of three numbers.
+  difficulty: 1
+  skills: [functions_arithmetic]
+  function_name: average
+  starter_code: |
+    function average(a, b, c) {
+      // your code here
+    }
+  test_cases:
+  - {input: [1, 2, 3], expected: 2}
+  - {input: [10, 20, 30], expected: 20}
+  - {input: [0, 0, 3], expected: 1}
+  hidden_tests:
+  - input: [5, 5, 5]
+    expected: 5
+  - input: [-3, 0, 3]
+    expected: 0
+  - input: [1, 2, 6]
+    expected: 3
+  hints:
+  - {id: avg_h1, text: "Add the three numbers, then divide by how many there are.", level: 1}
+  - {id: avg_h2, text: "return (a + b + c) / 3;", level: 2}
+  reference_solution: |
+    function average(a, b, c) {
+      // SUBGOAL: Add the numbers
+      const total = a + b + c;
+      // SUBGOAL: Divide by how many there are
+      return total / 3;
+    }
+- id: perimeter_rectangle
+  version: 1
+  title: Perimeter of a Rectangle
+  description: Write a function `perimeter(w, h)` that returns the perimeter of a rectangle with width `w` and height `h`.
+  difficulty: 1
+  skills: [functions_arithmetic]
+  function_name: perimeter
+  starter_code: |
+    function perimeter(w, h) {
+      // your code here
+    }
+  test_cases:
+  - {input: [3, 4], expected: 14}
+  - {input: [1, 1], expected: 4}
+  - {input: [10, 0], expected: 20}
+  hidden_tests:
+  - input: [5, 5]
+    expected: 20
+  - input: [2, 9]
+    expected: 22
+  - input: [100, 1]
+    expected: 202
+  hints:
+  - {id: per_h1, text: "A rectangle has two sides of each length.", level: 1}
+  - {id: per_h2, text: "return 2 * (w + h);", level: 2}
+  reference_solution: |
+    function perimeter(w, h) {
+      // SUBGOAL: Add one width and one height
+      const half = w + h;
+      // SUBGOAL: There are two of each side
+      return 2 * half;
+    }

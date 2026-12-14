@@ -18,7 +18,7 @@ def test_get_problem_sum_two(client):
     assert data["id"] == "sum_two"
     assert data["title"] == "Sum of Two Numbers"
     assert data["difficulty"] == 1
-    assert data["category"] == "basics"
+    assert data["category"] == "functions_arithmetic"
     assert len(data["test_cases"]) > 0
 
 

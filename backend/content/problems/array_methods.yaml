@@ -1,0 +1,225 @@
+# Unit: array_methods. Schema: backend/app/content.py
+- id: filter_evens
+  version: 1
+  title: Filter Even Numbers
+  description: Write a function `filterEvens(arr)` that returns a new array containing only the even numbers.
+  difficulty: 3
+  skills: [array_methods]
+  function_name: filterEvens
+  starter_code: |
+    function filterEvens(arr) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, 2, 3, 4, 5, 6]]
+    expected:
+    - 2
+    - 4
+    - 6
+  - input: [[1, 3, 5]]
+    expected: []
+  - input: [[2, 4]]
+    expected:
+    - 2
+    - 4
+  hidden_tests:
+  - input: [[]]
+    expected: []
+  - input: [[-2, -1, 0]]
+    expected: [-2, 0]
+  - input: [[10, 15, 20]]
+    expected: [10, 20]
+  hints:
+  - id: filt_h1
+    text: Use the .filter() method with a condition for even numbers.
+    level: 1
+  - id: filt_h2
+    text: return arr.filter(n => n % 2 === 0);
+    level: 2
+  reference_solution: |
+    function filterEvens(arr) {
+      // SUBGOAL: Keep only the numbers that divide evenly by 2
+      return arr.filter(n => n % 2 === 0);
+    }
+- id: double_all
+  version: 1
+  title: Double Everything
+  description: Write a function `doubleAll(arr)` that returns a new array with every number doubled. Use map().
+  difficulty: 2
+  skills: [array_methods]
+  function_name: doubleAll
+  starter_code: |
+    function doubleAll(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 3]], expected: [2, 4, 6]}
+  - {input: [[]], expected: []}
+  - {input: [[-1, 0]], expected: [-2, 0]}
+  hidden_tests:
+  - input: [[100]]
+    expected: [200]
+  - input: [[5, 5, 5]]
+    expected: [10, 10, 10]
+  - input: [[0.5, 1.5]]
+    expected: [1, 3]
+  hints:
+  - {id: dbl_h1, text: "map() calls a function on every element and collects the results.", level: 1}
+  - {id: dbl_h2, text: "return arr.map(n => n * 2);", level: 2}
+  reference_solution: |
+    function doubleAll(arr) {
+      // SUBGOAL: Transform every element with map
+      return arr.map(n => n * 2);
+    }
+- id: total_length
+  version: 1
+  title: Total Length
+  description: Write a function `totalLength(words)` that returns the total number of characters in an array of strings. Use reduce().
+  difficulty: 2
+  skills: [array_methods, strings]
+  function_name: totalLength
+  starter_code: |
+    function totalLength(words) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[ab, cde]], expected: 5}
+  - {input: [[]], expected: 0}
+  - {input: [["", x]], expected: 1}
+  hidden_tests:
+  - input: [[hello, world]]
+    expected: 10
+  - input: [[a, a, a, a]]
+    expected: 4
+  - input: [[javascript]]
+    expected: 10
+  hints:
+  - {id: tl_h1, text: "reduce() can carry a running total through the array.", level: 1}
+  - {id: tl_h2, text: "return words.reduce((sum, w) => sum + w.length, 0);", level: 2}
+  reference_solution: |
+    function totalLength(words) {
+      // SUBGOAL: Add each word's length to a running total, starting at 0
+      return words.reduce((sum, w) => sum + w.length, 0);
+    }
+- id: long_words
+  version: 1
+  title: Long Words
+  description: Write a function `longWords(words, n)` that returns the words longer than `n` characters, in their original order. Use filter().
+  difficulty: 2
+  skills: [array_methods, strings]
+  function_name: longWords
+  starter_code: |
+    function longWords(words, n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[a, abc, abcd], 2], expected: [abc, abcd]}
+  - {input: [[hi, yo], 5], expected: []}
+  - {input: [[], 1], expected: []}
+  hidden_tests:
+  - input: [[one, three, five], 3]
+    expected: ["three", "five"]
+  - input: [[x, xx, xxx], 0]
+    expected: ["x", "xx", "xxx"]
+  - input: [[same, size], 4]
+    expected: []
+  hints:
+  - {id: lw_h1, text: "filter() keeps the elements for which your function returns true.", level: 1}
+  - {id: lw_h2, text: "return words.filter(w => w.length > n);", level: 2}
+  reference_solution: |
+    function longWords(words, n) {
+      // SUBGOAL: Keep only the words longer than n
+      return words.filter(w => w.length > n);
+    }
+- id: all_positive
+  version: 1
+  title: All Positive
+  description: Write a function `allPositive(arr)` that returns true if every number is greater than zero (true for an empty array). Use every().
+  difficulty: 2
+  skills: [array_methods]
+  function_name: allPositive
+  starter_code: |
+    function allPositive(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 3]], expected: true}
+  - {input: [[1, -2, 3]], expected: false}
+  - {input: [[]], expected: true}
+  hidden_tests:
+  - input: [[0]]
+    expected: false
+  - input: [[0.1, 5]]
+    expected: true
+  - input: [[-1]]
+    expected: false
+  hints:
+  - {id: ap_h1, text: "every() is true only if the test holds for all elements.", level: 1}
+  - {id: ap_h2, text: "return arr.every(n => n > 0);", level: 2}
+  reference_solution: |
+    function allPositive(arr) {
+      // SUBGOAL: Every element must pass the test
+      return arr.every(n => n > 0);
+    }
+- id: pluck_names
+  version: 1
+  title: Pluck the Names
+  description: 'Write a function `pluckNames(people)` that takes an array of objects like {name: "Ada", age: 36} and returns an array of the names.'
+  difficulty: 3
+  skills: [array_methods, objects_maps]
+  function_name: pluckNames
+  starter_code: |
+    function pluckNames(people) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[{name: Ada, age: 36}, {name: Alan, age: 41}]], expected: [Ada, Alan]}
+  - {input: [[]], expected: []}
+  - {input: [[{name: Grace, age: 85}]], expected: [Grace]}
+  hidden_tests:
+  - input: [[{name: A, age: 1}, {name: B, age: 2}, {name: C, age: 3}]]
+    expected: ["A", "B", "C"]
+  - input: [[{name: "", age: 0}]]
+    expected: [""]
+  - input: [[{name: Linus, age: 20}, {name: Ada, age: 36}]]
+    expected: ["Linus", "Ada"]
+  hints:
+  - {id: pl_h1, text: "map() each object to its name property.", level: 1}
+  - {id: pl_h2, text: "return people.map(p => p.name);", level: 2}
+  reference_solution: |
+    function pluckNames(people) {
+      // SUBGOAL: Map each person to their name
+      return people.map(p => p.name);
+    }
+- id: squares_of_evens
+  version: 1
+  title: Squares of the Even Numbers
+  description: Write a function `squaresOfEvens(arr)` that returns the squares of the even numbers, in order. Chain filter() and map().
+  difficulty: 3
+  skills: [array_methods]
+  function_name: squaresOfEvens
+  starter_code: |
+    function squaresOfEvens(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 3, 4]], expected: [4, 16]}
+  - {input: [[1, 3]], expected: []}
+  - {input: [[0, -2]], expected: [0, 4]}
+  hidden_tests:
+  - input: [[]]
+    expected: []
+  - input: [[10, 11, 12]]
+    expected: [100, 144]
+  - input: [[6]]
+    expected: [36]
+  hints:
+  - {id: soe_h1, text: "First filter() the even numbers, then map() them to their squares.", level: 1}
+  - {id: soe_h2, text: "return arr.filter(n => n % 2 === 0).map(n => n * n);", level: 2}
+  reference_solution: |
+    function squaresOfEvens(arr) {
+      // SUBGOAL: Keep the even numbers
+      const evens = arr.filter(n => n % 2 === 0);
+      // SUBGOAL: Square each of them
+      return evens.map(n => n * n);
+    }

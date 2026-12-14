@@ -1,0 +1,301 @@
+# Unit: loops. Schema: backend/app/content.py
+- id: is_prime
+  version: 1
+  title: Is Prime
+  description: Write a function `isPrime(n)` that returns true if n is a prime number, false otherwise. Assume n
+    >= 2.
+  difficulty: 1
+  skills: [loops]
+  function_name: isPrime
+  starter_code: |
+    function isPrime(n) {
+      // your code here
+    }
+  test_cases:
+  - input: [2]
+    expected: true
+  - input: [7]
+    expected: true
+  - input: [9]
+    expected: false
+  - input: [13]
+    expected: true
+  hidden_tests:
+  - input: [13]
+    expected: true
+  - input: [25]
+    expected: false
+  - input: [97]
+    expected: true
+  hints:
+  - id: prime_h1
+    text: Check divisibility from 2 up to Math.sqrt(n).
+    level: 1
+  - id: prime_h2
+    text: for (let i=2; i<=Math.sqrt(n); i++) { if (n%i===0) return false; } return true;
+    level: 2
+  reference_solution: |
+    function isPrime(n) {
+      // SUBGOAL: Try every divisor up to the square root
+      for (let i = 2; i * i <= n; i++) {
+        // SUBGOAL: Any divisor means n is not prime
+        if (n % i === 0) {
+          return false;
+        }
+      }
+      // SUBGOAL: No divisor found
+      return n >= 2;
+    }
+- id: sum_to_n
+  version: 1
+  title: Sum from 1 to n
+  description: Write a function `sumTo(n)` that returns 1 + 2 + ... + n using a loop. Return 0 for n = 0.
+  difficulty: 2
+  skills: [loops]
+  function_name: sumTo
+  starter_code: |
+    function sumTo(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [3], expected: 6}
+  - {input: [10], expected: 55}
+  - {input: [0], expected: 0}
+  hidden_tests:
+  - input: [1]
+    expected: 1
+  - input: [100]
+    expected: 5050
+  - input: [7]
+    expected: 28
+  hints:
+  - {id: st_h1, text: "Keep a running total and add each number from 1 to n.", level: 1}
+  - {id: st_h2, text: "for (let i = 1; i <= n; i++) total += i;", level: 2}
+  reference_solution: |
+    function sumTo(n) {
+      // SUBGOAL: Start the total at zero
+      let total = 0;
+      // SUBGOAL: Add every number from 1 to n
+      for (let i = 1; i <= n; i++) {
+        total += i;
+      }
+      return total;
+    }
+- id: count_digits
+  version: 1
+  title: Count Digits
+  description: Write a function `countDigits(n)` that returns how many digits a non-negative integer has, without converting it to a string. 0 has one digit.
+  difficulty: 2
+  skills: [loops, functions_arithmetic]
+  function_name: countDigits
+  starter_code: |
+    function countDigits(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [123], expected: 3}
+  - {input: [5], expected: 1}
+  - {input: [0], expected: 1}
+  hidden_tests:
+  - input: [10]
+    expected: 2
+  - input: [99999]
+    expected: 5
+  - input: [1000000]
+    expected: 7
+  hints:
+  - {id: cd_h1, text: "Divide by 10 (rounding down) until nothing is left, counting the steps.", level: 1}
+  - {id: cd_h2, text: "do { count++; n = Math.floor(n / 10); } while (n > 0);", level: 2}
+  reference_solution: |
+    function countDigits(n) {
+      let count = 0;
+      // SUBGOAL: Remove one digit at a time, counting as you go
+      do {
+        count++;
+        n = Math.floor(n / 10);
+      } while (n > 0);
+      // SUBGOAL: The count is the number of digits
+      return count;
+    }
+- id: count_down
+  version: 1
+  title: Count Down
+  description: Write a function `countDown(n)` that returns an array of the numbers from n down to 1. For 0 return an empty array.
+  difficulty: 2
+  skills: [loops, arrays]
+  function_name: countDown
+  starter_code: |
+    function countDown(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [3], expected: [3, 2, 1]}
+  - {input: [1], expected: [1]}
+  - {input: [0], expected: []}
+  hidden_tests:
+  - input: [5]
+    expected: [5, 4, 3, 2, 1]
+  - input: [2]
+    expected: [2, 1]
+  - input: [10]
+    expected: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+  hints:
+  - {id: cdn_h1, text: "Loop from n down to 1 and push each number.", level: 1}
+  - {id: cdn_h2, text: "for (let i = n; i >= 1; i--) out.push(i);", level: 2}
+  reference_solution: |
+    function countDown(n) {
+      const out = [];
+      // SUBGOAL: Loop from n down to 1
+      for (let i = n; i >= 1; i--) {
+        out.push(i);
+      }
+      return out;
+    }
+- id: times_table
+  version: 1
+  title: Times Table
+  description: Write a function `timesTable(n)` that returns the array [n*1, n*2, ..., n*10].
+  difficulty: 2
+  skills: [loops, arrays]
+  function_name: timesTable
+  starter_code: |
+    function timesTable(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [2], expected: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]}
+  - {input: [1], expected: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+  - {input: [0], expected: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+  hidden_tests:
+  - input: [7]
+    expected: [7, 14, 21, 28, 35, 42, 49, 56, 63, 70]
+  - input: [-1]
+    expected: [-1, -2, -3, -4, -5, -6, -7, -8, -9, -10]
+  - input: [12]
+    expected: [12, 24, 36, 48, 60, 72, 84, 96, 108, 120]
+  hints:
+  - {id: tt_h1, text: "Loop i from 1 to 10 and push n * i.", level: 1}
+  - {id: tt_h2, text: "for (let i = 1; i <= 10; i++) out.push(n * i);", level: 2}
+  reference_solution: |
+    function timesTable(n) {
+      const out = [];
+      // SUBGOAL: Multiply n by each number from 1 to 10
+      for (let i = 1; i <= 10; i++) {
+        out.push(n * i);
+      }
+      return out;
+    }
+- id: gcd
+  version: 1
+  title: Greatest Common Divisor
+  description: Write a function `gcd(a, b)` that returns the greatest common divisor of two positive integers.
+  difficulty: 3
+  skills: [loops, functions_arithmetic]
+  function_name: gcd
+  starter_code: |
+    function gcd(a, b) {
+      // your code here
+    }
+  test_cases:
+  - {input: [12, 8], expected: 4}
+  - {input: [7, 3], expected: 1}
+  - {input: [10, 10], expected: 10}
+  hidden_tests:
+  - input: [48, 18]
+    expected: 6
+  - input: [1, 99]
+    expected: 1
+  - input: [270, 192]
+    expected: 6
+  hints:
+  - {id: gcd_h1, text: "Euclid's algorithm: replace (a, b) by (b, a % b) until b is 0.", level: 1}
+  - {id: gcd_h2, text: "while (b !== 0) { [a, b] = [b, a % b]; } return a;", level: 2}
+  reference_solution: |
+    function gcd(a, b) {
+      // SUBGOAL: Replace the pair by (b, a mod b) until b is zero
+      while (b !== 0) {
+        const r = a % b;
+        a = b;
+        b = r;
+      }
+      // SUBGOAL: What is left in a is the answer
+      return a;
+    }
+- id: collatz_steps
+  version: 1
+  title: Collatz Steps
+  description: Write a function `collatzSteps(n)` that counts how many steps it takes to reach 1 from a positive integer n, where each step halves an even number and turns an odd number into 3n + 1.
+  difficulty: 3
+  skills: [loops, conditionals]
+  function_name: collatzSteps
+  starter_code: |
+    function collatzSteps(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [1], expected: 0}
+  - {input: [2], expected: 1}
+  - {input: [6], expected: 8}
+  hidden_tests:
+  - input: [3]
+    expected: 7
+  - input: [27]
+    expected: 111
+  - input: [16]
+    expected: 4
+  hints:
+  - {id: col_h1, text: "Loop while n is not 1, apply one rule each time and count.", level: 1}
+  - {id: col_h2, text: "n = n % 2 === 0 ? n / 2 : 3 * n + 1; steps++;", level: 2}
+  reference_solution: |
+    function collatzSteps(n) {
+      let steps = 0;
+      // SUBGOAL: Keep going until n reaches 1
+      while (n !== 1) {
+        // SUBGOAL: Halve even numbers, turn odd ones into 3n + 1
+        if (n % 2 === 0) {
+          n = n / 2;
+        } else {
+          n = 3 * n + 1;
+        }
+        // SUBGOAL: Count the step
+        steps++;
+      }
+      return steps;
+    }
+- id: is_perfect
+  version: 1
+  title: Perfect Number
+  description: Write a function `isPerfect(n)` that returns true if a positive integer equals the sum of its divisors smaller than itself (e.g. 6 = 1 + 2 + 3).
+  difficulty: 3
+  skills: [loops, conditionals]
+  function_name: isPerfect
+  starter_code: |
+    function isPerfect(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [6], expected: true}
+  - {input: [8], expected: false}
+  - {input: [28], expected: true}
+  hidden_tests:
+  - input: [1]
+    expected: false
+  - input: [496]
+    expected: true
+  - input: [12]
+    expected: false
+  hints:
+  - {id: perf_h1, text: "Add up every number below n that divides n evenly.", level: 1}
+  - {id: perf_h2, text: "for (let d = 1; d < n; d++) if (n % d === 0) sum += d;", level: 2}
+  reference_solution: |
+    function isPerfect(n) {
+      let sum = 0;
+      // SUBGOAL: Add every divisor smaller than n
+      for (let d = 1; d < n; d++) {
+        if (n % d === 0) {
+          sum += d;
+        }
+      }
+      // SUBGOAL: Compare the sum with n
+      return sum === n;
+    }

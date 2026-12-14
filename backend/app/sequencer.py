@@ -98,7 +98,7 @@ def build_script(problem: dict, code: str, marker: str) -> str:
     entry = problem["function_name"]
     if not _IDENTIFIER.match(entry):
         raise ValueError(f"invalid function_name {entry!r}")
-    kind = "stack" if problem.get("grader") == "stack" else "function"
+    kind = "function" if problem.get("grader", "function") == "function" else "class"
     harness = (
         _harness_template()
         .replace("__ALT_TESTS__", json.dumps(problem["test_cases"]))
@@ -119,15 +119,23 @@ def evaluate_submission(problem_id: str, code: str) -> dict:
 
 
 def grade(problem: dict, code: str, timeout: float = 5.0) -> dict:
-    """Run every test case of ``problem`` against ``code`` in one sandboxed process."""
-    test_cases = problem["test_cases"]
-    total = len(test_cases)
+    """Run every test of ``problem``, visible then hidden, against ``code`` in one sandboxed process.
+
+    Hidden tests (content files' ``hidden_tests``) count toward correctness, but
+    their inputs and expected values are never reported: a failure only says
+    which hidden test failed and, if the code threw, the error type.
+    """
+    visible = problem["test_cases"]
+    hidden = problem.get("hidden_tests", [])
+    tests = [*visible, *hidden]
+    total = len(tests)
 
     def fail(msg: str, kind: str) -> dict:
-        return {"correct": False, "tests_passed": 0, "tests_total": total, "errors": [msg], "error_kind": kind}
+        return {"correct": False, "tests_passed": 0, "tests_total": total, "hidden_passed": 0,
+                "hidden_total": len(hidden), "errors": [msg], "error_kind": kind}
 
     marker = f"__ALT_RESULT_{secrets.token_hex(8)}__"
-    res = execute_js(build_script(problem, code, marker), timeout=timeout)
+    res = execute_js(build_script({**problem, "test_cases": tests}, code, marker), timeout=timeout)
 
     if res.infra_error:
         return fail(res.infra_error, "infra")
@@ -142,21 +150,32 @@ def grade(problem: dict, code: str, timeout: float = 5.0) -> dict:
     except (json.JSONDecodeError, IndexError):
         return fail("Could not read grader output", "infra")
 
-    passed = 0
+    passed = hidden_passed = 0
     errors: list[str] = []
     threw = False
-    for i, (tc, r) in enumerate(zip(test_cases, results, strict=False)):
+    for i, (tc, r) in enumerate(zip(tests, results, strict=False)):
+        is_hidden = i >= len(visible)
         if r.get("pass"):
             passed += 1
+            hidden_passed += is_hidden
+            continue
+        threw = threw or "error" in r
+        if is_hidden:
+            n = i - len(visible) + 1
+            why = f"threw {r.get('error_name', 'an error')}" if "error" in r else "gave a wrong answer"
+            errors.append(f"Hidden test {n}: {why}.")
         elif "error" in r:
-            threw = True
             errors.append(f"Test {i + 1}: {r['error']}")
         else:
             errors.append(f"Test {i + 1}: expected {json.dumps(tc['expected'])}, got {r.get('got')}")
+    visible_passed = passed - hidden_passed
+    if visible_passed == len(visible) and hidden_passed < len(hidden):
+        errors.append("Your code passes the examples but not every case: check edge cases.")
 
     correct = passed == total
     kind = None if correct else ("runtime" if threw else "wrong")
-    return {"correct": correct, "tests_passed": passed, "tests_total": total, "errors": errors, "error_kind": kind}
+    return {"correct": correct, "tests_passed": passed, "tests_total": total, "hidden_passed": hidden_passed,
+            "hidden_total": len(hidden), "errors": errors, "error_kind": kind}
 
 
 def _first_error_line(stderr: str) -> str:

@@ -1,0 +1,349 @@
+# Unit: conditionals. Schema: backend/app/content.py
+- id: max_two
+  version: 1
+  title: Maximum of Two
+  description: Write a function `maxOfTwo(a, b)` that returns the larger of two numbers.
+  difficulty: 1
+  skills: [conditionals]
+  function_name: maxOfTwo
+  starter_code: |
+    function maxOfTwo(a, b) {
+      // your code here
+    }
+  test_cases:
+  - input: [3, 7]
+    expected: 7
+  - input: [10, 2]
+    expected: 10
+  - input: [5, 5]
+    expected: 5
+  hidden_tests:
+  - input: [-2, -9]
+    expected: -2
+  - input: [0, 1]
+    expected: 1
+  - input: [100, 99]
+    expected: 100
+  hints:
+  - id: max_h1
+    text: Compare a and b using > or use Math.max().
+    level: 1
+  - id: max_h2
+    text: 'return a > b ? a : b;'
+    level: 2
+  reference_solution: |
+    function maxOfTwo(a, b) {
+      // SUBGOAL: Compare the two numbers
+      if (a > b) {
+        // SUBGOAL: Return whichever is larger
+        return a;
+      }
+      return b;
+    }
+- id: absolute_val
+  version: 1
+  title: Absolute Value
+  description: Write a function `absolute(n)` that returns the absolute value of a number without using Math.abs().
+  difficulty: 1
+  skills: [conditionals]
+  function_name: absolute
+  starter_code: |
+    function absolute(n) {
+      // your code here
+    }
+  test_cases:
+  - input: [-5]
+    expected: 5
+  - input: [3]
+    expected: 3
+  - input: [0]
+    expected: 0
+  hidden_tests:
+  - input: [-123]
+    expected: 123
+  - input: [1]
+    expected: 1
+  - input: [-1]
+    expected: 1
+  hints:
+  - id: abs_h1
+    text: If the number is negative, negate it.
+    level: 1
+  - id: abs_h2
+    text: 'return n < 0 ? -n : n;'
+    level: 2
+  reference_solution: |
+    function absolute(n) {
+      // SUBGOAL: Check whether the number is negative
+      if (n < 0) {
+        // SUBGOAL: Flip the sign of a negative number
+        return -n;
+      }
+      return n;
+    }
+- id: sign_of
+  version: 1
+  title: Positive, Negative or Zero
+  description: 'Write a function `signOf(n)` that returns the string "positive", "negative" or "zero".'
+  difficulty: 1
+  skills: [conditionals]
+  function_name: signOf
+  starter_code: |
+    function signOf(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [5], expected: positive}
+  - {input: [-2], expected: negative}
+  - {input: [0], expected: zero}
+  hidden_tests:
+  - input: [1]
+    expected: "positive"
+  - input: [-100]
+    expected: "negative"
+  - input: [42]
+    expected: "positive"
+  hints:
+  - {id: sign_h1, text: "Check n > 0 first, then n < 0; anything else is zero.", level: 1}
+  - {id: sign_h2, text: "if (n > 0) return 'positive'; if (n < 0) return 'negative'; return 'zero';", level: 2}
+  reference_solution: |
+    function signOf(n) {
+      // SUBGOAL: Handle positive numbers
+      if (n > 0) {
+        return 'positive';
+      }
+      // SUBGOAL: Handle negative numbers
+      if (n < 0) {
+        return 'negative';
+      }
+      // SUBGOAL: Only zero is left
+      return 'zero';
+    }
+- id: max_of_three
+  version: 1
+  title: Maximum of Three
+  description: Write a function `maxOfThree(a, b, c)` that returns the largest of three numbers without using Math.max().
+  difficulty: 1
+  skills: [conditionals]
+  function_name: maxOfThree
+  starter_code: |
+    function maxOfThree(a, b, c) {
+      // your code here
+    }
+  test_cases:
+  - {input: [1, 2, 3], expected: 3}
+  - {input: [9, 4, 7], expected: 9}
+  - {input: [5, 8, 8], expected: 8}
+  hidden_tests:
+  - input: [-1, -5, -3]
+    expected: -1
+  - input: [0, 0, 0]
+    expected: 0
+  - input: [2, 10, 4]
+    expected: 10
+  hints:
+  - {id: m3_h1, text: "Keep the largest so far and compare it with each of the others.", level: 1}
+  - {id: m3_h2, text: "let best = a; if (b > best) best = b; if (c > best) best = c;", level: 2}
+  reference_solution: |
+    function maxOfThree(a, b, c) {
+      // SUBGOAL: Start with the first number as the largest
+      let best = a;
+      // SUBGOAL: Replace it with any larger number
+      if (b > best) {
+        best = b;
+      }
+      if (c > best) {
+        best = c;
+      }
+      return best;
+    }
+- id: clamp_number
+  version: 1
+  title: Clamp a Number
+  description: Write a function `clamp(n, lo, hi)` that returns `n` limited to the range from `lo` to `hi` (inclusive).
+  difficulty: 2
+  skills: [conditionals]
+  function_name: clamp
+  starter_code: |
+    function clamp(n, lo, hi) {
+      // your code here
+    }
+  test_cases:
+  - {input: [5, 1, 10], expected: 5}
+  - {input: [-3, 0, 10], expected: 0}
+  - {input: [15, 0, 10], expected: 10}
+  hidden_tests:
+  - input: [10, 0, 10]
+    expected: 10
+  - input: [0, 0, 10]
+    expected: 0
+  - input: [-50, -10, -1]
+    expected: -10
+  hints:
+  - {id: clamp_h1, text: "If n is below lo return lo; if it is above hi return hi.", level: 1}
+  - {id: clamp_h2, text: "if (n < lo) return lo; if (n > hi) return hi; return n;", level: 2}
+  reference_solution: |
+    function clamp(n, lo, hi) {
+      // SUBGOAL: Raise values below the range
+      if (n < lo) {
+        return lo;
+      }
+      // SUBGOAL: Lower values above the range
+      if (n > hi) {
+        return hi;
+      }
+      // SUBGOAL: Values inside the range are unchanged
+      return n;
+    }
+- id: is_leap_year
+  version: 1
+  title: Leap Year
+  description: Write a function `isLeapYear(year)` that returns true for leap years. A year is a leap year if it divides by 4, except years that divide by 100, unless they also divide by 400.
+  difficulty: 2
+  skills: [conditionals, functions_arithmetic]
+  function_name: isLeapYear
+  starter_code: |
+    function isLeapYear(year) {
+      // your code here
+    }
+  test_cases:
+  - {input: [2024], expected: true}
+  - {input: [1900], expected: false}
+  - {input: [2000], expected: true}
+  hidden_tests:
+  - input: [2023]
+    expected: false
+  - input: [2100]
+    expected: false
+  - input: [1600]
+    expected: true
+  hints:
+  - {id: leap_h1, text: "Check the 400 rule first, then the 100 rule, then the 4 rule.", level: 1}
+  - {id: leap_h2, text: "return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;", level: 2}
+  reference_solution: |
+    function isLeapYear(year) {
+      // SUBGOAL: Every 400th year is a leap year
+      if (year % 400 === 0) {
+        return true;
+      }
+      // SUBGOAL: Other century years are not
+      if (year % 100 === 0) {
+        return false;
+      }
+      // SUBGOAL: Otherwise every 4th year is
+      return year % 4 === 0;
+    }
+- id: letter_grade
+  version: 1
+  title: Letter Grade
+  description: 'Write a function `letterGrade(score)` that returns "A" for 90 and above, "B" for 80-89, "C" for 70-79, "D" for 60-69 and "F" below 60.'
+  difficulty: 2
+  skills: [conditionals]
+  function_name: letterGrade
+  starter_code: |
+    function letterGrade(score) {
+      // your code here
+    }
+  test_cases:
+  - {input: [95], expected: A}
+  - {input: [83], expected: B}
+  - {input: [42], expected: F}
+  hidden_tests:
+  - input: [90]
+    expected: "A"
+  - input: [79]
+    expected: "C"
+  - input: [60]
+    expected: "D"
+  hints:
+  - {id: grade_h1, text: "Check the thresholds from the highest down.", level: 1}
+  - {id: grade_h2, text: "if (score >= 90) return 'A'; if (score >= 80) return 'B'; ...", level: 2}
+  reference_solution: |
+    function letterGrade(score) {
+      // SUBGOAL: Check the thresholds from the highest down
+      if (score >= 90) {
+        return 'A';
+      }
+      if (score >= 80) {
+        return 'B';
+      }
+      if (score >= 70) {
+        return 'C';
+      }
+      if (score >= 60) {
+        return 'D';
+      }
+      // SUBGOAL: Everything below 60 fails
+      return 'F';
+    }
+- id: fizzbuzz_one
+  version: 1
+  title: FizzBuzz for One Number
+  description: 'Write a function `fizzBuzz(n)` that returns "FizzBuzz" if n divides by 3 and 5, "Fizz" if only by 3, "Buzz" if only by 5, and otherwise the number as a string.'
+  difficulty: 2
+  skills: [conditionals, functions_arithmetic]
+  function_name: fizzBuzz
+  starter_code: |
+    function fizzBuzz(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [15], expected: FizzBuzz}
+  - {input: [9], expected: Fizz}
+  - {input: [7], expected: "7"}
+  hidden_tests:
+  - input: [10]
+    expected: "Buzz"
+  - input: [30]
+    expected: "FizzBuzz"
+  - input: [1]
+    expected: "1"
+  hints:
+  - {id: fb_h1, text: "Test \"divides by both\" before testing each one alone.", level: 1}
+  - {id: fb_h2, text: "if (n % 15 === 0) return 'FizzBuzz';", level: 2}
+  reference_solution: |
+    function fizzBuzz(n) {
+      // SUBGOAL: Check divisibility by both first
+      if (n % 3 === 0 && n % 5 === 0) {
+        return 'FizzBuzz';
+      }
+      // SUBGOAL: Then by each one alone
+      if (n % 3 === 0) {
+        return 'Fizz';
+      }
+      if (n % 5 === 0) {
+        return 'Buzz';
+      }
+      // SUBGOAL: Otherwise return the number as text
+      return String(n);
+    }
+- id: is_triangle
+  version: 1
+  title: Valid Triangle
+  description: Write a function `isTriangle(a, b, c)` that returns true if three positive side lengths can form a triangle (each side is shorter than the sum of the other two).
+  difficulty: 2
+  skills: [conditionals]
+  function_name: isTriangle
+  starter_code: |
+    function isTriangle(a, b, c) {
+      // your code here
+    }
+  test_cases:
+  - {input: [3, 4, 5], expected: true}
+  - {input: [1, 2, 3], expected: false}
+  - {input: [2, 2, 2], expected: true}
+  hidden_tests:
+  - input: [10, 1, 1]
+    expected: false
+  - input: [5, 5, 9]
+    expected: true
+  - input: [1, 10, 2]
+    expected: false
+  hints:
+  - {id: tri_h1, text: "Check all three sides against the sum of the other two.", level: 1}
+  - {id: tri_h2, text: "return a < b + c && b < a + c && c < a + b;", level: 2}
+  reference_solution: |
+    function isTriangle(a, b, c) {
+      // SUBGOAL: Every side must be shorter than the other two together
+      return a < b + c && b < a + c && c < a + b;
+    }

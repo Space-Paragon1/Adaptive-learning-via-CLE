@@ -33,7 +33,8 @@ def test_every_problem_has_metadata_and_reference():
 def test_reference_solution_passes(problem):
     result = grade(problem, REFERENCE_SOLUTIONS[problem["id"]])
     assert result["correct"], result["errors"]
-    assert result["tests_passed"] == result["tests_total"] == len(problem["test_cases"])
+    assert result["tests_passed"] == result["tests_total"] == len(problem["test_cases"]) + len(problem["hidden_tests"])
+    assert result["hidden_passed"] == result["hidden_total"] == len(problem["hidden_tests"])
 
 
 @needs_node
@@ -65,7 +66,7 @@ def test_infinite_loop_times_out():
 def test_partial_credit_and_console_output():
     r = grade(SUM, "function sum(a, b) { console.log('debug'); return a - b; }")
     assert r["tests_passed"] == 1  # 0 - 0 == 0
-    assert r["tests_total"] == 3
+    assert r["tests_total"] == 6  # 3 visible + 3 hidden
     assert "expected 3" in r["errors"][0]
     assert r["error_kind"] == "wrong"
 
@@ -73,7 +74,7 @@ def test_partial_credit_and_console_output():
 @needs_node
 def test_runtime_error_per_test():
     r = grade(SUM, "function sum(a, b) { if (a < 0) throw new Error('neg'); return a + b; }")
-    assert r["tests_passed"] == 2
+    assert r["tests_passed"] == 4  # 2 visible + 2 hidden have a >= 0
     assert any("neg" in e for e in r["errors"])
     assert r["error_kind"] == "runtime"
 

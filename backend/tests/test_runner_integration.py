@@ -8,11 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from app.problems import PROBLEM_BANK
+from app.problems import PROBLEM_BANK, get_problem
 from app.reference_solutions import REFERENCE_SOLUTIONS
 from app.sequencer import grade
 from app.settings import settings
 
+SUM_TWO = get_problem("sum_two")
 RUNNER_DIR = Path(__file__).resolve().parents[2] / "runner"
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not available")
 
@@ -57,24 +58,24 @@ def test_all_reference_solutions_pass_via_runner(use_runner):
 
 
 def test_wrong_answer_via_runner(use_runner):
-    r = grade(PROBLEM_BANK[0], "function sum(a, b) { return a - b; }")
+    r = grade(SUM_TWO, "function sum(a, b) { return a - b; }")
     assert not r["correct"] and r["error_kind"] == "wrong"
 
 
 def test_escape_attempts_fail_via_runner(use_runner):
-    r = grade(PROBLEM_BANK[0], "require('child_process').execSync('id'); function sum(a,b){return a+b}")
+    r = grade(SUM_TWO, "require('child_process').execSync('id'); function sum(a,b){return a+b}")
     assert not r["correct"] and r["error_kind"] == "runtime"
 
 
 def test_bad_token_is_infra_error(use_runner, monkeypatch):
     monkeypatch.setattr(settings, "RUNNER_TOKEN", "wrong-token-xxxxxxx")
-    r = grade(PROBLEM_BANK[0], "function sum(a, b) { return a + b; }")
+    r = grade(SUM_TWO, "function sum(a, b) { return a + b; }")
     assert r["error_kind"] == "infra"
 
 
 def test_runner_down_is_infra_error(monkeypatch):
     monkeypatch.setattr(settings, "GRADER_BACKEND", "runner")
     monkeypatch.setattr(settings, "RUNNER_URL", f"http://127.0.0.1:{_free_port()}")
-    r = grade(PROBLEM_BANK[0], "function sum(a, b) { return a + b; }")
+    r = grade(SUM_TWO, "function sum(a, b) { return a + b; }")
     assert r["error_kind"] == "infra"
     assert "unavailable" in r["errors"][0]

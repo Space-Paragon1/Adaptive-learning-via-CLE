@@ -1,0 +1,492 @@
+# Unit: recursion. Schema: backend/app/content.py
+- id: factorial
+  version: 1
+  title: Factorial
+  description: Write a function `factorial(n)` that returns n! using recursion. Assume n >= 0.
+  difficulty: 4
+  skills: [recursion]
+  function_name: factorial
+  starter_code: |
+    function factorial(n) {
+      // your code here
+    }
+  test_cases:
+  - input: [5]
+    expected: 120
+  - input: [0]
+    expected: 1
+  - input: [1]
+    expected: 1
+  hidden_tests:
+  - input: [3]
+    expected: 6
+  - input: [6]
+    expected: 720
+  - input: [10]
+    expected: 3628800
+  hints:
+  - id: fact_h1
+    text: 'Base case: 0! = 1. Recursive case: n! = n * (n-1)!.'
+    level: 1
+  - id: fact_h2
+    text: if (n <= 1) return 1; return n * factorial(n - 1);
+    level: 2
+  reference_solution: |
+    function factorial(n) {
+      // SUBGOAL: Base case: 0! and 1! are 1
+      if (n <= 1) {
+        return 1;
+      }
+      // SUBGOAL: Recursive case: n! = n * (n-1)!
+      return n * factorial(n - 1);
+    }
+- id: fibonacci
+  version: 1
+  title: Fibonacci Number
+  description: 'Write a function `fib(n)` that returns the nth Fibonacci number (0-indexed: fib(0)=0, fib(1)=1,
+    fib(2)=1, ...).'
+  difficulty: 4
+  skills: [recursion, loops]
+  function_name: fib
+  starter_code: |
+    function fib(n) {
+      // your code here
+    }
+  test_cases:
+  - input: [0]
+    expected: 0
+  - input: [1]
+    expected: 1
+  - input: [6]
+    expected: 8
+  - input: [10]
+    expected: 55
+  hidden_tests:
+  - input: [2]
+    expected: 1
+  - input: [10]
+    expected: 55
+  - input: [15]
+    expected: 610
+  hints:
+  - id: fib_h1
+    text: 'Base cases: fib(0)=0, fib(1)=1. Otherwise fib(n)=fib(n-1)+fib(n-2).'
+    level: 1
+  - id: fib_h2
+    text: Use iteration or memoization for efficiency.
+    level: 2
+  reference_solution: |
+    function fib(n) {
+      // SUBGOAL: Start from fib(0) and fib(1)
+      let a = 0;
+      let b = 1;
+      // SUBGOAL: Step forward n times
+      for (let i = 0; i < n; i++) {
+        [a, b] = [b, a + b];
+      }
+      return a;
+    }
+- id: power
+  version: 1
+  title: Power Function
+  description: Write a function `power(base, exp)` that computes base^exp using recursion. Assume exp >= 0.
+  difficulty: 4
+  skills: [recursion]
+  function_name: power
+  starter_code: |
+    function power(base, exp) {
+      // your code here
+    }
+  test_cases:
+  - input: [2, 3]
+    expected: 8
+  - input: [5, 0]
+    expected: 1
+  - input: [3, 4]
+    expected: 81
+  hidden_tests:
+  - input: [2, 10]
+    expected: 1024
+  - input: [7, 1]
+    expected: 7
+  - input: [10, 3]
+    expected: 1000
+  hints:
+  - id: pow_h1
+    text: 'Base case: anything to the power of 0 is 1.'
+    level: 1
+  - id: pow_h2
+    text: if (exp === 0) return 1; return base * power(base, exp - 1);
+    level: 2
+  reference_solution: |
+    function power(base, exp) {
+      // SUBGOAL: Base case: anything to the power 0 is 1
+      if (exp === 0) {
+        return 1;
+      }
+      // SUBGOAL: Recursive case: one more factor of base
+      return base * power(base, exp - 1);
+    }
+- id: flatten_array
+  version: 1
+  title: Flatten Nested Array
+  description: Write a function `flatten(arr)` that takes a nested array and returns a single flat array. E.g. [1,[2,[3]]]
+    -> [1,2,3].
+  difficulty: 5
+  skills: [recursion, arrays]
+  function_name: flatten
+  starter_code: |
+    function flatten(arr) {
+      // your code here
+    }
+  test_cases:
+  - input: [[[1, [2, [3]]]]]
+    expected:
+    - 1
+    - 2
+    - 3
+  - input: [[[1, 2, 3]]]
+    expected:
+    - 1
+    - 2
+    - 3
+  - input: [[[]]]
+    expected: []
+  hidden_tests:
+  - input: [[[1], [2], [[3]]]]
+    expected: [1, 2, 3]
+  - input: [[1, [], 2]]
+    expected: [1, 2]
+  - input: [[[[[5]]]]]
+    expected: [5]
+  hints:
+  - id: flat_h1
+    text: 'Use recursion: if an element is an array, recursively flatten it.'
+    level: 1
+  - id: flat_h2
+    text: 'return arr.reduce((acc, item) => acc.concat(Array.isArray(item) ? flatten(item) : item), []);'
+    level: 2
+  reference_solution: |
+    function flatten(arr) {
+      const out = [];
+      for (const x of arr) {
+        // SUBGOAL: Flatten nested arrays recursively
+        if (Array.isArray(x)) {
+          out.push(...flatten(x));
+        } else {
+          // SUBGOAL: Keep plain values as they are
+          out.push(x);
+        }
+      }
+      return out;
+    }
+- id: sum_digits
+  version: 1
+  title: Sum of Digits
+  description: Write a function `sumDigits(n)` that returns the sum of the digits of a non-negative integer using
+    recursion. E.g. sumDigits(123) = 6.
+  difficulty: 4
+  skills: [recursion]
+  function_name: sumDigits
+  starter_code: |
+    function sumDigits(n) {
+      // your code here
+    }
+  test_cases:
+  - input: [123]
+    expected: 6
+  - input: [0]
+    expected: 0
+  - input: [9999]
+    expected: 36
+  hidden_tests:
+  - input: [5]
+    expected: 5
+  - input: [1001]
+    expected: 2
+  - input: [456]
+    expected: 15
+  hints:
+  - id: sd_h1
+    text: 'Base case: if n < 10, return n. Otherwise return n%10 + sumDigits(Math.floor(n/10)).'
+    level: 1
+  - id: sd_h2
+    text: if (n < 10) return n; return n % 10 + sumDigits(Math.floor(n / 10));
+    level: 2
+  reference_solution: |
+    function sumDigits(n) {
+      // SUBGOAL: Base case: a single digit is its own sum
+      if (n < 10) {
+        return n;
+      }
+      // SUBGOAL: Add the last digit to the sum of the rest
+      return n % 10 + sumDigits(Math.floor(n / 10));
+    }
+- id: flatten_depth
+  version: 1
+  title: Flatten to Depth
+  description: Write a function `flattenDepth(arr, depth)` that flattens a nested array up to the given depth. E.g.
+    flattenDepth([1,[2,[3,[4]]]], 2) => [1,2,3,[4]].
+  difficulty: 4
+  skills: [recursion, arrays]
+  function_name: flattenDepth
+  starter_code: |
+    function flattenDepth(arr, depth) {
+      // your code here
+    }
+  test_cases:
+  - input: [[1, [2, [3, [4]]]], 2]
+    expected:
+    - 1
+    - 2
+    - 3
+    - - 4
+  - input: [[[1, [2]]], 1]
+    expected:
+    - 1
+    - - 2
+  - input: [[[1, 2, 3]], 0]
+    expected:
+    - - 1
+      - 2
+      - 3
+  hidden_tests:
+  - input: [[1, [2, [3]]], 1]
+    expected: [1, 2, [3]]
+  - input: [[[[[1]]]], 3]
+    expected: [1]
+  - input: [[], 1]
+    expected: []
+  hints:
+  - id: fd_h1
+    text: 'Base: depth 0 returns arr as-is. Otherwise reduce: if element is array, recursively flatten with depth-1.'
+    level: 1
+  - id: fd_h2
+    text: if (depth===0) return arr; return arr.reduce((acc,v)=>acc.concat(Array.isArray(v)?flattenDepth(v,depth-1):v),[]);
+    level: 2
+  reference_solution: |
+    function flattenDepth(arr, depth) {
+      // SUBGOAL: Base case: depth 0 leaves the array as it is
+      if (depth === 0) {
+        return arr;
+      }
+      const out = [];
+      for (const v of arr) {
+        // SUBGOAL: Flatten nested arrays one level less deep
+        if (Array.isArray(v)) {
+          out.push(...flattenDepth(v, depth - 1));
+        } else {
+          out.push(v);
+        }
+      }
+      return out;
+    }
+- id: sum_array_recursive
+  version: 1
+  title: Sum an Array Recursively
+  description: Write a recursive function `sumArray(arr)` that returns the sum of an array of numbers, without loops.
+  difficulty: 3
+  skills: [recursion, arrays]
+  function_name: sumArray
+  starter_code: |
+    function sumArray(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 3]], expected: 6}
+  - {input: [[]], expected: 0}
+  - {input: [[5]], expected: 5}
+  hidden_tests:
+  - input: [[-1, 1]]
+    expected: 0
+  - input: [[10, 20, 30, 40]]
+    expected: 100
+  - input: [[0, 0, 0]]
+    expected: 0
+  hints:
+  - {id: sar_h1, text: "Base case: an empty array sums to 0. Otherwise: first element + sum of the rest.", level: 1}
+  - {id: sar_h2, text: "return arr[0] + sumArray(arr.slice(1));", level: 2}
+  reference_solution: |
+    function sumArray(arr) {
+      // SUBGOAL: Base case: an empty array sums to 0
+      if (arr.length === 0) {
+        return 0;
+      }
+      // SUBGOAL: Recursive case: the first element plus the sum of the rest
+      return arr[0] + sumArray(arr.slice(1));
+    }
+- id: reverse_recursive
+  version: 1
+  title: Reverse a String Recursively
+  description: Write a recursive function `reverseRec(s)` that returns the string reversed, without loops or reverse().
+  difficulty: 3
+  skills: [recursion, strings]
+  function_name: reverseRec
+  starter_code: |
+    function reverseRec(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [abc], expected: cba}
+  - {input: [""], expected: ""}
+  - {input: [a], expected: a}
+  hidden_tests:
+  - input: [hello]
+    expected: "olleh"
+  - input: [ab]
+    expected: "ba"
+  - input: [racecar]
+    expected: "racecar"
+  hints:
+  - {id: rr_h1, text: "The reverse of a string is the reverse of everything after the first character, followed by the first character.", level: 1}
+  - {id: rr_h2, text: "return reverseRec(s.slice(1)) + s[0];", level: 2}
+  reference_solution: |
+    function reverseRec(s) {
+      // SUBGOAL: Base case: an empty string is its own reverse
+      if (s === '') {
+        return '';
+      }
+      // SUBGOAL: Reverse the rest, then put the first character last
+      return reverseRec(s.slice(1)) + s[0];
+    }
+- id: palindrome_recursive
+  version: 1
+  title: Palindrome, Recursively
+  description: Write a recursive function `isPal(s)` that returns true if the string reads the same forwards and backwards (case-sensitive).
+  difficulty: 3
+  skills: [recursion, strings]
+  function_name: isPal
+  starter_code: |
+    function isPal(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [racecar], expected: true}
+  - {input: [ab], expected: false}
+  - {input: [""], expected: true}
+  hidden_tests:
+  - input: [a]
+    expected: true
+  - input: [abba]
+    expected: true
+  - input: [abca]
+    expected: false
+  hints:
+  - {id: pr_h1, text: "Compare the first and last characters, then check the middle.", level: 1}
+  - {id: pr_h2, text: "return s[0] === s[s.length - 1] && isPal(s.slice(1, -1));", level: 2}
+  reference_solution: |
+    function isPal(s) {
+      // SUBGOAL: Base case: 0 or 1 characters is a palindrome
+      if (s.length <= 1) {
+        return true;
+      }
+      // SUBGOAL: The ends must match
+      if (s[0] !== s[s.length - 1]) {
+        return false;
+      }
+      // SUBGOAL: Then the middle must be a palindrome
+      return isPal(s.slice(1, -1));
+    }
+- id: to_binary
+  version: 1
+  title: Decimal to Binary
+  description: Write a recursive function `toBinary(n)` that returns the binary representation of a non-negative integer as a string, without toString(2).
+  difficulty: 4
+  skills: [recursion, functions_arithmetic]
+  function_name: toBinary
+  starter_code: |
+    function toBinary(n) {
+      // your code here
+    }
+  test_cases:
+  - {input: [5], expected: "101"}
+  - {input: [0], expected: "0"}
+  - {input: [8], expected: "1000"}
+  hidden_tests:
+  - input: [1]
+    expected: "1"
+  - input: [255]
+    expected: "11111111"
+  - input: [10]
+    expected: "1010"
+  hints:
+  - {id: bin_h1, text: "The last binary digit is n % 2; the rest is the binary of Math.floor(n / 2).", level: 1}
+  - {id: bin_h2, text: "if (n < 2) return String(n); return toBinary(Math.floor(n / 2)) + (n % 2);", level: 2}
+  reference_solution: |
+    function toBinary(n) {
+      // SUBGOAL: Base case: 0 and 1 are single digits
+      if (n < 2) {
+        return String(n);
+      }
+      // SUBGOAL: Binary of the rest, then the last bit
+      return toBinary(Math.floor(n / 2)) + String(n % 2);
+    }
+- id: range_recursive
+  version: 1
+  title: Range, Recursively
+  description: Write a recursive function `range(a, b)` that returns the array of integers from a to b inclusive, or [] if a > b.
+  difficulty: 3
+  skills: [recursion, arrays]
+  function_name: range
+  starter_code: |
+    function range(a, b) {
+      // your code here
+    }
+  test_cases:
+  - {input: [1, 4], expected: [1, 2, 3, 4]}
+  - {input: [3, 3], expected: [3]}
+  - {input: [5, 2], expected: []}
+  hidden_tests:
+  - input: [-2, 2]
+    expected: [-2, -1, 0, 1, 2]
+  - input: [0, 0]
+    expected: [0]
+  - input: [10, 12]
+    expected: [10, 11, 12]
+  hints:
+  - {id: rng_h1, text: "Base case: a > b gives []. Otherwise a, followed by range(a + 1, b).", level: 1}
+  - {id: rng_h2, text: "return [a, ...range(a + 1, b)];", level: 2}
+  reference_solution: |
+    function range(a, b) {
+      // SUBGOAL: Base case: an empty range
+      if (a > b) {
+        return [];
+      }
+      // SUBGOAL: a, followed by the rest of the range
+      return [a, ...range(a + 1, b)];
+    }
+- id: count_in_recursive
+  version: 1
+  title: Count Occurrences Recursively
+  description: Write a recursive function `countIn(arr, x)` that returns how many times `x` appears in the array, without loops.
+  difficulty: 3
+  skills: [recursion, arrays]
+  function_name: countIn
+  starter_code: |
+    function countIn(arr, x) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 1, 3], 1], expected: 2}
+  - {input: [[], 5], expected: 0}
+  - {input: [[a, a, a], a], expected: 3}
+  hidden_tests:
+  - input: [[1, 2, 3], 4]
+    expected: 0
+  - input: [[0, 0, 1, 0], 0]
+    expected: 3
+  - input: [[x], x]
+    expected: 1
+  hints:
+  - {id: ci_h1, text: "Count the first element (1 or 0) and add the count in the rest.", level: 1}
+  - {id: ci_h2, text: "return (arr[0] === x ? 1 : 0) + countIn(arr.slice(1), x);", level: 2}
+  reference_solution: |
+    function countIn(arr, x) {
+      // SUBGOAL: Base case: nothing to count in an empty array
+      if (arr.length === 0) {
+        return 0;
+      }
+      // SUBGOAL: Count the first element, then the rest
+      const here = arr[0] === x ? 1 : 0;
+      return here + countIn(arr.slice(1), x);
+    }

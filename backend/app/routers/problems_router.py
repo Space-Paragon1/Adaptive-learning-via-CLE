@@ -130,6 +130,9 @@ def submit_solution(
         correct=result["correct"],
         tests_passed=result["tests_passed"],
         tests_total=result["tests_total"],
+        hidden_passed=result.get("hidden_passed", 0),
+        hidden_total=result.get("hidden_total", 0),
+        problem_version=problem.get("version"),
     )
     db.commit()
 
@@ -143,6 +146,8 @@ def submit_solution(
         "correct": result["correct"],
         "tests_passed": result["tests_passed"],
         "tests_total": result["tests_total"],
+        "hidden_passed": result.get("hidden_passed", 0),
+        "hidden_total": result.get("hidden_total", 0),
         "errors": result.get("errors", []),
         "error_kind": result.get("error_kind"),
         "next_problem_id": next_problem_id,

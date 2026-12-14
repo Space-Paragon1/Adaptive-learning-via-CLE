@@ -1,0 +1,344 @@
+# Unit: objects_maps. Schema: backend/app/content.py
+- id: two_sum
+  version: 1
+  title: Two Sum
+  description: Write a function `twoSum(nums, target)` that returns the indices of two numbers that add up to the
+    target. Assume exactly one solution exists.
+  difficulty: 5
+  skills: [objects_maps, arrays]
+  function_name: twoSum
+  starter_code: |
+    function twoSum(nums, target) {
+      // your code here
+    }
+  test_cases:
+  - input: [[2, 7, 11, 15], 9]
+    expected:
+    - 0
+    - 1
+  - input: [[3, 2, 4], 6]
+    expected:
+    - 1
+    - 2
+  hidden_tests:
+  - input: [[1, 5, 9], 14]
+    expected: [1, 2]
+  - input: [[0, 4, 3, 0], 0]
+    expected: [0, 3]
+  - input: [[-1, -2, -3, -4], -6]
+    expected: [1, 3]
+  hints:
+  - id: ts_h1
+    text: Use a hash map to store each number's index as you iterate.
+    level: 1
+  - id: ts_h2
+    text: For each num, check if (target - num) is already in the map.
+    level: 2
+  reference_solution: |
+    function twoSum(nums, target) {
+      // SUBGOAL: Remember the index of every number seen so far
+      const seen = new Map();
+      for (let i = 0; i < nums.length; i++) {
+        // SUBGOAL: Check whether the partner of this number was already seen
+        const partner = target - nums[i];
+        if (seen.has(partner)) {
+          return [seen.get(partner), i];
+        }
+        seen.set(nums[i], i);
+      }
+    }
+- id: group_anagrams
+  version: 1
+  title: Group Anagrams
+  description: Write a function `groupAnagrams(strs)` that groups strings that are anagrams of each other. Return
+    an array of groups, each group sorted alphabetically. The groups themselves should be sorted by their first
+    element.
+  difficulty: 5
+  skills: [objects_maps, strings, sorting_searching]
+  function_name: groupAnagrams
+  starter_code: |
+    function groupAnagrams(strs) {
+      // your code here
+    }
+  test_cases:
+  - input: [[eat, tea, tan, ate, nat, bat]]
+    expected:
+    - - ate
+      - eat
+      - tea
+    - - bat
+    - - nat
+      - tan
+  - input: [['']]
+    expected:
+    - - ''
+  - input: [[a]]
+    expected:
+    - - a
+  hidden_tests:
+  - input: [[abc, cba, bca, xyz]]
+    expected: [["abc", "bca", "cba"], ["xyz"]]
+  - input: [[b, a, b]]
+    expected: [["a"], ["b", "b"]]
+  - input: [[listen, silent, enlist, google]]
+    expected: [["enlist", "listen", "silent"], ["google"]]
+  hints:
+  - id: ga_h1
+    text: Use a map keyed by the sorted version of each string to group anagrams.
+    level: 1
+  - id: ga_h2
+    text: const map={}; for(const s of strs){const k=s.split('').sort().join(''); (map[k]=map[k]||[]).push(s);}
+      return Object.values(map).map(g=>g.sort()).sort((a,b)=>a[0].localeCompare(b[0]));
+    level: 2
+  reference_solution: |
+    function groupAnagrams(strs) {
+      // SUBGOAL: Group words by their sorted letters
+      const groups = {};
+      for (const s of strs) {
+        const key = s.split('').sort().join('');
+        if (!groups[key]) {
+          groups[key] = [];
+        }
+        groups[key].push(s);
+      }
+      // SUBGOAL: Sort each group, then sort the groups by their first word
+      const result = Object.values(groups).map(g => g.sort());
+      return result.sort((a, b) => a[0].localeCompare(b[0]));
+    }
+- id: word_frequency
+  version: 1
+  title: Word Frequency
+  description: Write a function `wordFrequency(s)` that returns an object mapping each word to its frequency in
+    the string (case-insensitive, words split by spaces).
+  difficulty: 5
+  skills: [objects_maps, strings]
+  function_name: wordFrequency
+  starter_code: |
+    function wordFrequency(s) {
+      // your code here
+    }
+  test_cases:
+  - input: [the cat sat on the mat]
+    expected:
+      the: 2
+      cat: 1
+      sat: 1
+      'on': 1
+      mat: 1
+  - input: [hello Hello HELLO]
+    expected:
+      hello: 3
+  - input: [one]
+    expected:
+      one: 1
+  hidden_tests:
+  - input: [a a a]
+    expected: {"a": 3}
+  - input: [x y z x]
+    expected: {"x": 2, "y": 1, "z": 1}
+  - input: [Go go STOP]
+    expected: {"go": 2, "stop": 1}
+  hints:
+  - id: wf_h1
+    text: Split the string into words (lowercase), then count with an object or Map.
+    level: 1
+  - id: wf_h2
+    text: const freq={}; for(const w of s.toLowerCase().split(' ')){freq[w]=(freq[w]||0)+1;} return freq;
+    level: 2
+  reference_solution: |
+    function wordFrequency(s) {
+      const freq = {};
+      // SUBGOAL: Split the lower-cased text into words
+      for (const w of s.toLowerCase().split(' ')) {
+        // SUBGOAL: Add one to the word's count
+        freq[w] = (freq[w] || 0) + 1;
+      }
+      return freq;
+    }
+- id: char_count
+  version: 1
+  title: Character Count
+  description: 'Write a function `charCount(s)` that returns an object mapping each character to how many times it appears, with keys in order of first appearance. E.g. "aba" gives {a: 2, b: 1}.'
+  difficulty: 3
+  skills: [objects_maps, strings]
+  function_name: charCount
+  starter_code: |
+    function charCount(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [aba], expected: {a: 2, b: 1}}
+  - {input: [""], expected: {}}
+  - {input: [xyz], expected: {x: 1, y: 1, z: 1}}
+  hidden_tests:
+  - input: [mississippi]
+    expected: {"m": 1, "i": 4, "s": 4, "p": 2}
+  - input: [aaaa]
+    expected: {"a": 4}
+  - input: [a b]
+    expected: {"a": 1, " ": 1, "b": 1}
+  hints:
+  - {id: cc_h1, text: "Use an object as a tally; add 1 to the character's entry each time you see it.", level: 1}
+  - {id: cc_h2, text: "counts[c] = (counts[c] || 0) + 1;", level: 2}
+  reference_solution: |
+    function charCount(s) {
+      const counts = {};
+      // SUBGOAL: Tally each character
+      for (const c of s) {
+        counts[c] = (counts[c] || 0) + 1;
+      }
+      return counts;
+    }
+- id: invert_object
+  version: 1
+  title: Invert an Object
+  description: 'Write a function `invert(obj)` that swaps keys and values, e.g. {a: "x", b: "y"} becomes {x: "a", y: "b"}. Values are distinct strings.'
+  difficulty: 3
+  skills: [objects_maps]
+  function_name: invert
+  starter_code: |
+    function invert(obj) {
+      // your code here
+    }
+  test_cases:
+  - {input: [{a: x, b: y}], expected: {x: a, y: b}}
+  - {input: [{}], expected: {}}
+  - {input: [{one: "1"}], expected: {"1": one}}
+  hidden_tests:
+  - input: [{cat: meow, dog: woof, cow: moo}]
+    expected: {"meow": "cat", "woof": "dog", "moo": "cow"}
+  - input: [{k: v}]
+    expected: {"v": "k"}
+  - input: [{left: right, up: down}]
+    expected: {"right": "left", "down": "up"}
+  hints:
+  - {id: inv_h1, text: "Loop over the keys and set result[value] = key.", level: 1}
+  - {id: inv_h2, text: "for (const k of Object.keys(obj)) out[obj[k]] = k;", level: 2}
+  reference_solution: |
+    function invert(obj) {
+      const out = {};
+      // SUBGOAL: For each key, store the key under its value
+      for (const key of Object.keys(obj)) {
+        out[obj[key]] = key;
+      }
+      return out;
+    }
+- id: most_frequent
+  version: 1
+  title: Most Frequent Element
+  description: Write a function `mostFrequent(arr)` that returns the element that appears most often in a non-empty array. If several tie, return the one that appears first in the array.
+  difficulty: 3
+  skills: [objects_maps, arrays]
+  function_name: mostFrequent
+  starter_code: |
+    function mostFrequent(arr) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[1, 2, 2, 3]], expected: 2}
+  - {input: [[a, b, a, b]], expected: a}
+  - {input: [[7]], expected: 7}
+  hidden_tests:
+  - input: [[3, 3, 1, 1, 1]]
+    expected: 1
+  - input: [[x, y, z]]
+    expected: "x"
+  - input: [[5, 4, 4, 5, 6, 6, 6]]
+    expected: 6
+  hints:
+  - {id: mf_h1, text: "Count every element with a Map, then walk the array in order to find the highest count.", level: 1}
+  - {id: mf_h2, text: "Only replace the best when a count is strictly higher, so ties keep the earlier element.", level: 2}
+  reference_solution: |
+    function mostFrequent(arr) {
+      // SUBGOAL: Count every element
+      const counts = new Map();
+      for (const x of arr) {
+        counts.set(x, (counts.get(x) || 0) + 1);
+      }
+      // SUBGOAL: Walk the array in order, keeping the highest count
+      let best = arr[0];
+      for (const x of arr) {
+        if (counts.get(x) > counts.get(best)) {
+          best = x;
+        }
+      }
+      return best;
+    }
+- id: group_by_length
+  version: 1
+  title: Group Words by Length
+  description: 'Write a function `groupByLength(words)` that returns an object mapping each word length to the words of that length, in their original order. E.g. ["a", "bb", "c"] gives {"1": ["a", "c"], "2": ["bb"]}.'
+  difficulty: 4
+  skills: [objects_maps, arrays]
+  function_name: groupByLength
+  starter_code: |
+    function groupByLength(words) {
+      // your code here
+    }
+  test_cases:
+  - {input: [[a, bb, c]], expected: {"1": [a, c], "2": [bb]}}
+  - {input: [[]], expected: {}}
+  - {input: [[hello]], expected: {"5": [hello]}}
+  hidden_tests:
+  - input: [[one, two, three, four]]
+    expected: {"3": ["one", "two"], "4": ["four"], "5": ["three"]}
+  - input: [[x, xx, xxx, xx, x]]
+    expected: {"1": ["x", "x"], "2": ["xx", "xx"], "3": ["xxx"]}
+  - input: [[same, size, word]]
+    expected: {"4": ["same", "size", "word"]}
+  hints:
+  - {id: gbl_h1, text: "Use the length as the key; create an empty array the first time you see a length.", level: 1}
+  - {id: gbl_h2, text: "(groups[w.length] = groups[w.length] || []).push(w);", level: 2}
+  reference_solution: |
+    function groupByLength(words) {
+      const groups = {};
+      for (const w of words) {
+        // SUBGOAL: Create the group the first time a length appears
+        if (!groups[w.length]) {
+          groups[w.length] = [];
+        }
+        // SUBGOAL: Add the word to its group
+        groups[w.length].push(w);
+      }
+      return groups;
+    }
+- id: first_unique_char
+  version: 1
+  title: First Unique Character
+  description: Write a function `firstUnique(s)` that returns the index of the first character that appears only once in the string, or -1 if there is none.
+  difficulty: 4
+  skills: [objects_maps, strings]
+  function_name: firstUnique
+  starter_code: |
+    function firstUnique(s) {
+      // your code here
+    }
+  test_cases:
+  - {input: [leetcode], expected: 0}
+  - {input: [loveleetcode], expected: 2}
+  - {input: [aabb], expected: -1}
+  hidden_tests:
+  - input: [""]
+    expected: -1
+  - input: [z]
+    expected: 0
+  - input: [abcabd]
+    expected: 2
+  hints:
+  - {id: fu_h1, text: "Count the characters first, then find the first one whose count is 1.", level: 1}
+  - {id: fu_h2, text: "for (let i = 0; i < s.length; i++) if (counts[s[i]] === 1) return i;", level: 2}
+  reference_solution: |
+    function firstUnique(s) {
+      // SUBGOAL: Count every character
+      const counts = {};
+      for (const c of s) {
+        counts[c] = (counts[c] || 0) + 1;
+      }
+      // SUBGOAL: Return the first position whose character appears once
+      for (let i = 0; i < s.length; i++) {
+        if (counts[s[i]] === 1) {
+          return i;
+        }
+      }
+      return -1;
+    }

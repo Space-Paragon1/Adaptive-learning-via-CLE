@@ -203,6 +203,7 @@ adaptive-load-tutor/
 │           ├── problems_router.py     # list, detail, next, submit
 │           ├── analytics_router.py    # sessions, aggregate, timeline, correlations
 │           ├── experiments_router.py  # create, results (+ chi-squared p-value)
+│           ├── study_router.py        # pre-test, learning phase, post-test, SUS, retention
 │           └── admin_router.py        # retrain, retrain/status
 ├── frontend/
 │   ├── src/
@@ -285,12 +286,33 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/analytics/export/csv` | Stream all events as CSV |
 | POST | `/experiments` | Create an A/B experiment: `{"variants": {"control": {"sequencing": "fixed", "show_load": false}, "adaptive": {"sequencing": "ml"}}}` |
 | PATCH | `/experiments/{id}` | Start or stop it (`{"active": false}`) |
-| GET | `/experiments/{id}/results` | Per arm: participants, sessions, exposures, submissions, chi-squared p-value |
+| GET | `/experiments/{id}/results` | Per arm: participants, sessions, exposures, submissions, chi-squared p-value; in a study, mean pre/post/retention scores, normalized learning gain and SUS |
 
 Each learner is assigned to one arm per experiment, on their first session while it runs, balanced
 across arms. The arm sets how the next problem is chosen (`fixed`, `heuristic` or `ml`) and whether
 the load gauge is shown. Every time an arm takes effect, an exposure row is logged. Details are in
 `backend/app/experiments.py`.
+
+### Study flow
+Add a `study` block to an experiment's config to run it as a study:
+`{"variants": {...}, "study": {"learning_minutes": 20, "retention_days": 7}}` (`retention_days` is
+optional). Every consenting learner then goes through, in order: a **pre-test** → the tutor for at
+least `learning_minutes` (the **learning phase**, which they end themselves) → a **post-test** → the
+**System Usability Scale** → and, if set, a **retention test** that opens `retention_days` later.
+The server enforces the order: tutoring sessions only start during the learning phase.
+
+The tests are six code-tracing questions in three isomorphic forms
+(`backend/app/study_instruments.py`); pre and post forms are counterbalanced per learner, form C is
+the retention test, and a test runs every snippet with Node to check the answer key. Learners are
+never told their scores. The pre-test score band is the randomisation stratum, so prior knowledge is
+balanced across arms.
+
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| GET | `/study/state` | The learner's current step |
+| GET / POST | `/study/assessment` | The current test's questions (no answers) / submit answers |
+| POST | `/study/learning/finish` | End the learning phase (after the minimum time) |
+| GET / POST | `/study/sus` | SUS statements / submit ten 1–5 ratings |
 
 ### Admin
 | Method | Endpoint | Purpose |

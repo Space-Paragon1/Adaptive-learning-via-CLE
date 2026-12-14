@@ -5,8 +5,11 @@ import AuthModal from "../components/AuthModal";
 import ConsentForm from "../components/ConsentForm";
 import Navbar from "../components/Navbar";
 import Tutor from "../components/Tutor";
+import StudyBanner from "../components/StudyBanner";
+import StudyFlow from "../components/StudyFlow";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { useConsentState } from "../lib/consent";
+import { useStudyState } from "../lib/study";
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="min-h-screen flex items-center justify-center text-gray-400">{children}</div>;
@@ -15,6 +18,8 @@ function Centered({ children }: { children: React.ReactNode }) {
 export default function Page() {
   const { isAuthenticated, loading } = useAuth();
   const { state, error, setState } = useConsentState(isAuthenticated);
+  const consented = Boolean(state && !state.needs_consent);
+  const study = useStudyState(isAuthenticated && consented);
 
   if (loading) return <Centered>Loading...</Centered>;
   if (!isAuthenticated) return <AuthModal />;
@@ -45,10 +50,32 @@ export default function Page() {
     );
   }
 
+  if (study.error) return <Centered>Could not load your study progress: {study.error}</Centered>;
+  if (!study.state) return <Centered>Loading...</Centered>;
+
+  // In a study, every step except the learning phase replaces the tutor.
+  if (study.state.enabled && study.state.stage !== "learning") {
+    return (
+      <>
+        <Navbar />
+        <main className="max-w-3xl mx-auto px-4 py-10">
+          <StudyFlow state={study.state} onChange={study.setState} />
+        </main>
+      </>
+    );
+  }
+
   const consent = state.consent!;
   return (
     <ErrorBoundary>
-      <Tutor consent={{ telemetry: consent.telemetry, webcam: consent.webcam }} />
+      <Tutor
+        consent={{ telemetry: consent.telemetry, webcam: consent.webcam }}
+        banner={
+          study.state.enabled ? (
+            <StudyBanner state={study.state} fetchedAt={study.fetchedAt} onChange={study.setState} />
+          ) : null
+        }
+      />
     </ErrorBoundary>
   );
 }

@@ -28,11 +28,15 @@ class FrozenClock:
 @pytest.fixture(autouse=True)
 def clock(monkeypatch):
     c = FrozenClock()
+    import app.experiments
     import app.main
     import app.routers.problems_router
+    import app.routers.study_router
+    import app.study
     import app.timestamps
 
-    for mod in (app.timestamps, app.main, app.routers.problems_router):
+    for mod in (app.timestamps, app.main, app.routers.problems_router, app.routers.study_router, app.study,
+                app.experiments):
         monkeypatch.setattr(mod, "now_ms", c)
     return c
 

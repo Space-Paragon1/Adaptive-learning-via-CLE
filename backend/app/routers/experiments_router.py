@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from .. import crud, experiments, schemas
+from .. import crud, experiments, schemas, study
 from ..auth import require_researcher
 from ..db import get_db
 
@@ -56,6 +56,10 @@ def get_experiment_results(experiment_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Experiment not found")
 
     variants = crud.variant_submission_stats(db, experiment_id)
+    # Learning outcomes when the experiment ran the study flow.
+    for v, outcome in study.outcomes(db, experiment_id).items():
+        if v in variants:
+            variants[v]["study"] = outcome
 
     # Chi-squared significance test across variants
     p_value = None

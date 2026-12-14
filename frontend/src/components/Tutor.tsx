@@ -21,7 +21,8 @@ export interface TutorConsent {
   webcam: boolean;
 }
 
-export default function Tutor({ consent }: { consent: TutorConsent }) {
+/** `banner` is shown under the navigation bar (the study's learning-phase banner). */
+export default function Tutor({ consent, banner }: { consent: TutorConsent; banner?: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
   // Tutor only renders client-side after login, so window.crypto is available.
   const [sessionId] = useState<string>(() => window.crypto.randomUUID());
@@ -363,6 +364,7 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
+      {banner}
 
       <div className="flex-1 flex">
         {/* Left sidebar — problem list */}

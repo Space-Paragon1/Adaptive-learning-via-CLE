@@ -195,3 +195,25 @@ class ConsentRecord(Base):
     user = relationship("User", back_populates="consents")
 
 Index("ix_consent_user", ConsentRecord.user_id, ConsentRecord.id)
+
+
+class StudyStep(Base):
+    """One completed step of an experiment's study flow (see app/study.py).
+
+    Steps: pretest, learning, posttest, sus, retention. Each is done once per
+    user per experiment; tests store the form taken and the answers given.
+    """
+    __tablename__ = "study_steps"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+    experiment_id: Mapped[str] = mapped_column(String, ForeignKey("experiments.id"), nullable=False)
+    step: Mapped[str] = mapped_column(String, nullable=False)
+    form: Mapped[str | None] = mapped_column(String, nullable=True)
+    answers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    max_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+Index("ux_study_step", StudyStep.experiment_id, StudyStep.user_id, StudyStep.step, unique=True)
+Index("ix_study_step_user", StudyStep.user_id)

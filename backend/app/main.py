@@ -6,7 +6,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.orm import Session as DBSession
 
-from . import crud, event_schema, experiments, models, observability, schemas
+from . import crud, event_schema, experiments, models, observability, schemas, study
 from .auth import get_owned_session, require_user
 from .db import Base, engine, get_db
 from .features import aggregate_window, heuristic_load_score
@@ -18,6 +18,7 @@ from .routers.auth_router import router as auth_router
 from .routers.experiments_router import router as experiments_router
 from .routers.privacy_router import router as privacy_router
 from .routers.problems_router import router as problems_router
+from .routers.study_router import router as study_router
 from .settings import settings
 from .timestamps import ClockCorrection, now_ms
 
@@ -55,6 +56,7 @@ app.include_router(experiments_router)
 app.include_router(analytics_router)
 app.include_router(admin_router)
 app.include_router(privacy_router)
+app.include_router(study_router)
 
 
 @app.get("/health")
@@ -71,6 +73,13 @@ def create_session(
     consent = crud.current_consent(db, user.id)
     if consent is None:
         raise HTTPException(status_code=403, detail="consent_required")
+    in_study = study.study_experiment(db)
+    if in_study:
+        # In a study the tutor is only available during the learning phase.
+        exp, _, study_cfg = in_study
+        stage = study.stage_of(study_cfg, study.steps_done(db, exp.id, user.id), now_ms())
+        if stage != "learning":
+            raise HTTPException(status_code=409, detail=f"study_stage:{stage}")
     existing = db.get(models.Session, payload.session_id)
     if existing is not None and existing.user_id != user.id:
         # Never let one user attach to (or re-consent) another user's session.

@@ -13,12 +13,18 @@ An experiment's ``config`` names its variants and what each one changes::
 * ``show_load``: whether the learner sees the load gauge and its suggestions.
 * ``weight``: relative allocation (default 1).
 
+An optional top-level ``study`` block turns on the study flow (app/study.py):
+pre-test, learning phase, post-test, SUS, and an optional retention test::
+
+    {"variants": {...}, "study": {"learning_minutes": 20, "retention_days": 7}}
+
 Assignment is per **user** and permanent for the experiment, made the first
 time the user starts a session while the experiment is active. Within each
 stratum, the next user goes to the variant furthest below its weighted share
 (minimisation), ties broken at random, so arms stay balanced even in a small
-pilot. Today every user is in the ``no_pretest`` stratum; the pre-test score
-becomes the stratum once the study flow records it.
+pilot. In a study the stratum is the pre-test score band (low or high), so
+prior knowledge is balanced across arms; otherwise everyone is in the
+``no_pretest`` stratum.
 
 Every time a variant actually changes what a learner gets, an exposure row is
 written (``session`` when a session starts with the variant's UI settings,
@@ -53,9 +59,18 @@ class VariantConfig(BaseModel):
     weight: Annotated[int, Field(ge=1, le=10)] = 1
 
 
+class StudyConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Minimum time between finishing the pre-test and ending the learning phase.
+    learning_minutes: Annotated[int, Field(ge=0, le=180)] = 20
+    # Days after the SUS before the delayed retention test opens; None: no retention test.
+    retention_days: Annotated[int, Field(ge=1, le=90)] | None = None
+
+
 class ExperimentConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     variants: Annotated[dict[VariantName, VariantConfig], Field(min_length=2, max_length=6)]
+    study: StudyConfig | None = None
 
 
 # What a learner gets when no experiment is running.
@@ -77,9 +92,17 @@ def choose_variant(counts: dict[str, int], weights: dict[str, int], rng=None) ->
     return rng.choice(sorted(v for v, s in score.items() if s == low))
 
 
-def stratum_for(db: Session, user: models.User) -> str:
-    """The user's randomisation stratum. Pre-test score bands plug in here."""
-    return NO_PRETEST
+def stratum_for(db: Session, user: models.User, exp: models.Experiment, cfg: ExperimentConfig) -> str:
+    """The user's randomisation stratum: their pre-test band in a study."""
+    if cfg.study is None:
+        return NO_PRETEST
+    T = models.StudyStep
+    pre = db.execute(
+        select(T).where(T.experiment_id == exp.id, T.user_id == user.id, T.step == "pretest")
+    ).scalar_one_or_none()
+    if pre is None or pre.score is None or not pre.max_score:
+        return NO_PRETEST
+    return "pretest_high" if pre.score > pre.max_score / 2 else "pretest_low"
 
 
 def active_experiment(db: Session) -> tuple[models.Experiment, ExperimentConfig] | None:
@@ -105,7 +128,7 @@ def assignment_for(db: Session, user: models.User) -> tuple[models.ExperimentAss
     A = models.ExperimentAssignment
     a = db.execute(select(A).where(A.experiment_id == exp.id, A.user_id == user.id)).scalar_one_or_none()
     if a is None:
-        stratum = stratum_for(db, user)
+        stratum = stratum_for(db, user, exp, cfg)
         counts: dict[str, int] = {v: n for v, n in db.execute(
             select(A.variant, func.count(A.id))
             .where(A.experiment_id == exp.id, A.stratum == stratum)

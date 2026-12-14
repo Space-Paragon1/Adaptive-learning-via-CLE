@@ -207,14 +207,14 @@ Goal: everything the README claims actually works.
 ### Phase 5: Prove it (8–12 weeks, in parallel with Phase 4 polish)
 
 - [x] ~~**A/B wiring.** Assign variants at the **user** level, stratified by pre-test score, persisted in `ExperimentAssignment`, and actually used to switch behavior. Add an exposure log.~~
-- [ ] **Study flow.** Build consent → pre-test (fixed, isomorphic items) → learning phase → post-test → SUS survey, with a delayed retention test if possible.
+- [x] ~~**Study flow.** Build consent → pre-test (fixed, isomorphic items) → learning phase → post-test → SUS survey, with a delayed retention test if possible.~~
 - [ ] **Power analysis.** Three arms with 30 people each only reliably detect large effects (around d ≈ 0.6). Either cut to two arms (adaptive vs control) or recruit more people.
 - [ ] **Preregistration.** Preregister on OSF: hypotheses, primary outcome (normalized learning gain), and the analysis plan (mixed-effects with random intercepts per participant).
 - [ ] **IRB.** Get IRB approval before collecting real data. Phase 1's auth and data-protection work is required for that.
 - [ ] **Pilot.** Run a pilot with 8–12 people first to fix UX issues and check the instruments. Then run the main study.
 - [ ] **Researcher dashboard.** Replace `completion_rate` with learning gain, show assignment balance checks, and show per-problem load heatmaps.
 
-> **Phase 5 status (2026-12-14):** A/B wiring done.
+> **Phase 5 status (2026-12-14):** A/B wiring and the study flow done.
 > - **A/B wiring:** each user gets one arm per experiment (`ExperimentAssignment.user_id`,
 >   unique per experiment), made on their first session while the experiment runs. Arms are
 >   balanced within strata by weighted minimisation with random tie-breaks. The arm decides
@@ -222,9 +222,18 @@ Goal: everything the README claims actually works.
 >   gauge is shown; the learner never sees the arm name. Exposures are logged when a session
 >   starts and on every next-problem decision. Results report participants, sessions,
 >   exposures and submissions per arm. Researchers start and stop experiments with
->   `PATCH /experiments/{id}`. **Stratification by pre-test score** uses one stratum
->   (`no_pretest`) until the study-flow line records pre-test scores; the score bands plug
->   into `stratum_for()` in `backend/app/experiments.py`.
+>   `PATCH /experiments/{id}`. In a study, the stratum is the pre-test band (`pretest_low` /
+>   `pretest_high`); otherwise everyone is in `no_pretest`.
+> - **Study flow:** a `study` block in the experiment config (`learning_minutes`, optional
+>   `retention_days`) turns it on. After consent: pre-test → learning phase (the tutor, with a
+>   countdown banner; the learner ends it after the minimum time) → post-test → SUS → optional
+>   retention test, each done once and enforced in order by the server (no tutoring outside
+>   the learning phase). Tests are six code-tracing items in three isomorphic forms, pre/post
+>   counterbalanced, form C for retention; every answer key is checked by running the code
+>   with Node. Results add mean pre/post/retention scores, normalized change (Marx &
+>   Cummings, 2007) and SUS per arm. Study steps are included in data export and deletion.
+>   **Still to do:** the items are a first draft; the pilot should check their difficulty
+>   and reliability before the main study.
 
 ### Phase 6: World-class differentiation (ongoing)
 

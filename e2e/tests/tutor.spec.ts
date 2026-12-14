@@ -13,7 +13,7 @@ const SOLUTIONS: Record<string, string> = {
   "Is Prime": "function isPrime(n) { for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return n >= 2; }",
 };
 
-async function register(page: Page, email: string, { telemetry = true } = {}) {
+async function register(page: Page, email: string, { telemetry = true, expectTutor = true } = {}) {
   await page.goto("/");
   await page.getByRole("button", { name: "Register" }).click();
   await page.getByPlaceholder("Display Name").fill("E2E Student");
@@ -28,7 +28,24 @@ async function register(page: Page, email: string, { telemetry = true } = {}) {
   await page.getByLabel("I agree to take part in this study.").check();
   if (telemetry) await page.getByLabel("Collect interaction telemetry.").check();
   await agree.click();
-  await expect(page.getByLabel("Code editor")).toBeVisible();
+  if (expectTutor) await expect(page.getByLabel("Code editor")).toBeVisible();
+}
+
+/** An API client logged in as a researcher (role set with the CLI, as in a real study). */
+async function researcherApi() {
+  const api = await request.newContext({
+    baseURL: `http://127.0.0.1:${API_PORT}`,
+    extraHTTPHeaders: { Origin: `http://localhost:${WEB_PORT}` },
+  });
+  const researcher = `researcher-${Date.now()}@example.com`;
+  expect((await api.post("/auth/register", {
+    data: { email: researcher, password: "password123", display_name: "R" },
+  })).ok()).toBe(true);
+  execFileSync("python", ["-m", "app.cli", "set-role", researcher, "researcher"], {
+    cwd: path.join(__dirname, "..", "..", "backend"),
+    env: { ...process.env, DATABASE_URL: `sqlite:///${dbFile}` },
+  });
+  return api;
 }
 
 async function currentTitle(page: Page): Promise<string> {
@@ -193,20 +210,8 @@ test.describe("webcam", () => {
 });
 
 test("an experiment arm decides whether the learner sees the load gauge", async ({ page }) => {
-  // A researcher (role set with the CLI, as in a real study) starts an
-  // experiment whose arms both hide the gauge.
-  const api = await request.newContext({
-    baseURL: `http://127.0.0.1:${API_PORT}`,
-    extraHTTPHeaders: { Origin: `http://localhost:${WEB_PORT}` },
-  });
-  const researcher = `researcher-${Date.now()}@example.com`;
-  expect((await api.post("/auth/register", {
-    data: { email: researcher, password: "password123", display_name: "R" },
-  })).ok()).toBe(true);
-  execFileSync("python", ["-m", "app.cli", "set-role", researcher, "researcher"], {
-    cwd: path.join(__dirname, "..", "..", "backend"),
-    env: { ...process.env, DATABASE_URL: `sqlite:///${dbFile}` },
-  });
+  // A researcher starts an experiment whose arms both hide the gauge.
+  const api = await researcherApi();
   const created = await api.post("/experiments", {
     data: { name: "e2e", config: { variants: { a: { show_load: false }, b: { show_load: false, sequencing: "fixed" } } } },
   });
@@ -224,6 +229,61 @@ test("an experiment arm decides whether the learner sees the load gauge", async 
     expect(arms.reduce((n, v) => n + v.exposures, 0)).toBeGreaterThanOrEqual(2); // session + first problem
   } finally {
     // Stop it so it can't affect other tests.
+    await api.patch(`/experiments/${expId}`, { data: { active: false } });
+    await api.dispose();
+  }
+});
+
+test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ page }) => {
+  const api = await researcherApi();
+  const created = await api.post("/experiments", {
+    data: { name: "e2e-study", config: { variants: { a: {}, b: {} }, study: { learning_minutes: 0 } } },
+  });
+  expect(created.ok()).toBe(true);
+  const expId = (await created.json()).id;
+
+  async function answerQuiz(heading: string) {
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    const submit = page.getByRole("button", { name: "Submit answers" });
+    await expect(submit).toBeDisabled();
+    for (let q = 1; q <= 6; q++) {
+      await page.getByRole("group", { name: `Question ${q}` }).getByRole("radio").first().check();
+    }
+    await submit.click();
+  }
+
+  try {
+    // After consent comes the pre-test, not the tutor.
+    await register(page, `study-${Date.now()}@example.com`, { expectTutor: false });
+    await expect(page.getByLabel("Code editor")).toHaveCount(0);
+    await answerQuiz("Before you start: a short quiz");
+
+    // Learning phase: the tutor, with the study banner.
+    await expect(page.getByLabel("Code editor")).toBeVisible();
+    const banner = page.getByRole("region", { name: "Study progress" });
+    await expect(banner).toBeVisible();
+    page.once("dialog", (d) => d.accept());
+    await banner.getByRole("button", { name: "Finish learning phase" }).click();
+
+    await answerQuiz("Learning phase done: one more quiz");
+    await expect(page.getByLabel("Code editor")).toHaveCount(0);
+
+    await expect(page.getByRole("heading", { name: "How was the tutor to use?" })).toBeVisible();
+    const middle = page.getByRole("radio", { name: "3", exact: true });
+    await expect(middle).toHaveCount(10);
+    for (const radio of await middle.all()) await radio.check();
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /finished the study/ })).toBeVisible();
+
+    // A reload keeps the learner on the last step.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /finished the study/ })).toBeVisible();
+
+    const results = await (await api.get(`/experiments/${expId}/results`)).json();
+    const outcomes = Object.values(results.variants).map((v) => (v as { study: Record<string, number> }).study);
+    expect(outcomes.reduce((n, o) => n + o.posttest_n, 0)).toBe(1);
+    expect(outcomes.find((o) => o.sus_n === 1)?.sus_mean).toBe(50);
+  } finally {
     await api.patch(`/experiments/${expId}`, { data: { active: false } });
     await api.dispose();
   }

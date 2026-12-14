@@ -156,6 +156,31 @@ class ProblemOut(BaseModel):
     move_on_at_ms: int | None = None
     server_now_ms: int | None = None
 
+class ItemStepOut(BaseModel):
+    label: str
+    start: int  # line index of the step's label in ``code``
+    end: int  # one past its last line
+
+
+class ParsonsLineOut(BaseModel):
+    id: str
+    text: str
+    indent: int
+
+
+class ItemViewOut(BaseModel):
+    """A problem presented as one item type (app/item_types.py)."""
+    problem_id: str
+    item_type: str
+    level: int | None = None  # faded: how many steps are blanked
+    max_level: int  # steps that can be blanked
+    support: float  # share of the solution handed over, 0 (full) to 1 (worked)
+    starter_code: str
+    code: str | None = None  # worked / subgoals: the annotated solution
+    steps: list[ItemStepOut] | None = None
+    lines: list[ParsonsLineOut] | None = None  # parsons: shuffled
+
+
 class ProblemListItem(BaseModel):
     id: str
     title: str
@@ -166,6 +191,8 @@ class SubmissionIn(BaseModel):
     session_id: str
     problem_id: str
     code: str
+    # How the item was presented (app/item_types.py); "worked"/"subgoals" are study-only.
+    item_type: Literal["full", "faded", "completion", "parsons"] = "full"
 
 class SubmissionOut(BaseModel):
     correct: bool

@@ -326,3 +326,32 @@ test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ p
     await api.dispose();
   }
 });
+
+test("practise one problem as a walkthrough, a completion problem and a Parsons problem", async ({ page }) => {
+  await register(page, `items-${Date.now()}@example.com`);
+  await page.getByRole("button", { name: "Sum of Two Numbers" }).click();
+  await expect(page.getByRole("heading", { name: "Sum of Two Numbers" })).toBeVisible();
+
+  // Subgoal walkthrough: reveal the steps, then try it.
+  await page.getByRole("button", { name: "Step by step" }).click();
+  await expect(page.getByTestId("worked-example")).toContainText("1. Add the two numbers");
+  await expect(page.getByRole("button", { name: "Submit" })).toHaveCount(0);  // studied, not submitted
+  await page.getByRole("button", { name: "Try it yourself" }).click();
+  const editor = page.getByLabel("Code editor");
+  await expect(editor).toHaveValue(/\/\/ TODO: Add the two numbers/);
+
+  // Parsons: put the shuffled lines back in order, then submit.
+  await page.getByRole("button", { name: "Parsons" }).click();
+  const board = page.getByTestId("parsons-board");
+  const want = ["function sum(a, b) {", "return a + b;", "}"];
+  for (let target = 0; target < want.length; target++) {
+    const texts = (await board.locator("li > span:nth-child(2)").allInnerTexts()).map((t) => t.trim());
+    let at = texts.indexOf(want[target], target);
+    while (at > target) {
+      await board.locator("li").nth(at).getByRole("button", { name: "Move up" }).click();
+      at--;
+    }
+  }
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText(/Correct!/)).toBeVisible();
+});

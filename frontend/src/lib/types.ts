@@ -31,6 +31,31 @@ export interface Problem {
   server_now_ms?: number | null;
 }
 
+/** How a problem is presented (backend app/item_types.py), from most to least support. */
+export type ItemType = "worked" | "subgoals" | "parsons" | "completion" | "faded" | "full";
+
+export interface ItemView {
+  problem_id: string;
+  item_type: ItemType;
+  /** faded: how many steps are blanked; max_level: how many can be. */
+  level: number | null;
+  max_level: number;
+  /** Share of the solution handed over: 0 (full problem) to 1 (worked example). */
+  support: number;
+  starter_code: string;
+  /** worked / subgoals: the solution, with each step's line range. */
+  code: string | null;
+  steps: { label: string; start: number; end: number }[] | null;
+  /** parsons: the solution's lines, shuffled. */
+  lines: ParsonsLine[] | null;
+}
+
+export interface ParsonsLine {
+  id: string;
+  text: string;
+  indent: number;
+}
+
 export interface ProblemListItem {
   id: string;
   title: string;

@@ -2,13 +2,23 @@
 
 import type { Problem } from "../lib/types";
 
+// Keyed by skill id (backend/content/skills.yaml).
 const CATEGORY_COLORS: Record<string, string> = {
-  basics: "bg-green-600/20 text-green-400",
+  functions_arithmetic: "bg-green-600/20 text-green-400",
+  conditionals: "bg-green-600/20 text-green-400",
+  loops: "bg-teal-600/20 text-teal-400",
   strings: "bg-blue-600/20 text-blue-400",
   arrays: "bg-purple-600/20 text-purple-400",
+  array_methods: "bg-purple-600/20 text-purple-400",
+  objects_maps: "bg-indigo-600/20 text-indigo-400",
   recursion: "bg-orange-600/20 text-orange-400",
+  sorting_searching: "bg-amber-600/20 text-amber-400",
   data_structures: "bg-red-600/20 text-red-400",
+  dynamic_programming: "bg-rose-600/20 text-rose-400",
+  matrices: "bg-cyan-600/20 text-cyan-400",
 };
+
+const skillName = (id: string) => id.replaceAll("_", " ");
 
 function DifficultyStars({ level }: { level: number }) {
   return (
@@ -36,7 +46,7 @@ export default function ProblemDescription({ problem }: { problem: Problem | nul
         <h2 className="text-lg font-bold text-white">{problem.title}</h2>
         <DifficultyStars level={problem.difficulty} />
         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${categoryClass}`}>
-          {problem.category.replace("_", " ")}
+          {skillName(problem.category)}
         </span>
       </div>
 
@@ -53,11 +63,11 @@ export default function ProblemDescription({ problem }: { problem: Problem | nul
         </div>
       )}
 
-      {problem.concepts.length > 0 && (
+      {problem.concepts.some((c) => c !== problem.category) && (
         <div className="flex gap-1.5 flex-wrap">
-          {problem.concepts.map((c) => (
+          {problem.concepts.filter((c) => c !== problem.category).map((c) => (
             <span key={c} className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-gray-400">
-              {c}
+              {skillName(c)}
             </span>
           ))}
         </div>

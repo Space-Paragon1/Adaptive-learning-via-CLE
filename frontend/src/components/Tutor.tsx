@@ -14,9 +14,21 @@ import ProblemDescription from "./ProblemDescription";
 import ProblemSidebar from "./ProblemSidebar";
 import Navbar from "./Navbar";
 import EffortProbe from "./EffortProbe";
+import WorkedExample from "./WorkedExample";
+import ParsonsBoard from "./ParsonsBoard";
+import { ITEM_TYPE_LABELS, assembleParsons, isStudyOnly } from "../lib/itemTypes";
 import { ProbeScheduler, type ProbeTrigger } from "../lib/experienceSampling";
 import { formatRemaining, msUntil } from "../lib/study";
-import type { Problem, ProblemListItem, LoadEstimate, SubmissionResult, WebcamFeature } from "../lib/types";
+import type {
+  ItemType,
+  ItemView,
+  ParsonsLine,
+  Problem,
+  ProblemListItem,
+  LoadEstimate,
+  SubmissionResult,
+  WebcamFeature,
+} from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 
 export interface TutorConsent {
@@ -42,6 +54,11 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   const [lastResult, setLastResult] = useState<SubmissionResult | null>(null);
   const [localRun, setLocalRun] = useState<RunResult | null>(null);
   const [runningLocal, setRunningLocal] = useState(false);
+
+  // How the current problem is presented (worked example, Parsons...; lib/itemTypes.ts).
+  const [itemType, setItemType] = useState<ItemType>("full");
+  const [itemView, setItemView] = useState<ItemView | null>(null);
+  const [parsonsLines, setParsonsLines] = useState<ParsonsLine[]>([]);
 
   // When the current problem was fetched (device clock), to count down an anchor trial's cap.
   const [problemFetchedAt, setProblemFetchedAt] = useState(() => Date.now());
@@ -305,11 +322,39 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     };
   }, [telemetry]);
 
+  function resetItem() {
+    setItemType("full");
+    setItemView(null);
+    setParsonsLines([]);
+  }
+
+  /** Show the current problem as ``t``; the server builds the view and logs it. */
+  async function presentAs(t: ItemType, level = 1) {
+    if (!currentProblem || !sessionReady) return;
+    try {
+      const v: ItemView = await getJSON(
+        `/problems/${currentProblem.id}/as/${t}?session_id=${encodeURIComponent(sessionId)}&level=${level}`,
+      );
+      setItemView(v);
+      setItemType(t);
+      setLastResult(null);
+      setLocalRun(null);
+      if (t === "parsons") {
+        const ls = v.lines ?? [];
+        setParsonsLines(ls);
+        setCode(assembleParsons(ls));
+      } else if (!isStudyOnly(t)) {
+        setCode(v.starter_code);
+      }
+    } catch {}
+  }
+
   async function selectProblem(id: string) {
     // An anchor trial is part of the study design: it can't be swapped from the list.
     if (currentProblem?.move_on_at_ms != null) return;
     try {
       const p = await getJSON(`/problems/${id}`);
+      resetItem();
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
@@ -370,6 +415,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
         session_id: sessionId,
         problem_id: currentProblem.id,
         code,
+        item_type: itemType,
       });
       setLastResult(result);
       logErrorKind(result.error_kind, currentProblem.id, "submit", result.errors?.[0]);
@@ -398,6 +444,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       const nextId = currentProblem?.move_on_at_ms != null ? null : lastResult?.next_problem_id;
       const p = await getJSON(nextId ? `/problems/${nextId}` : `/problems/next/${sessionId}`);
       setProblemFetchedAt(Date.now());
+      resetItem();
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
@@ -458,8 +505,57 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
             </div>
 
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-              <CodeEditor value={code} onChange={handleCodeChange} onKeystrokeMetrics={onKeystrokeMetrics} />
+              {currentProblem && currentProblem.move_on_at_ms == null && (
+                <div className="flex items-center gap-1 mb-3 flex-wrap" role="group" aria-label="Practice as">
+                  <span className="text-xs text-gray-400 mr-1">Practice as:</span>
+                  {(Object.keys(ITEM_TYPE_LABELS) as ItemType[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={itemType === t}
+                      onClick={() => presentAs(t)}
+                      disabled={!sessionReady}
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium ${
+                        itemType === t ? "bg-blue-600 text-white" : "bg-slate-700 text-gray-300 hover:bg-slate-600"
+                      }`}
+                    >
+                      {ITEM_TYPE_LABELS[t]}
+                    </button>
+                  ))}
+                  {itemType === "faded" && itemView?.level != null && (
+                    <span className="ml-2 flex items-center gap-1 text-xs text-gray-400">
+                      Blanked steps: {itemView.level} of {itemView.max_level}
+                      <button type="button" aria-label="Fewer blanks" disabled={itemView.level <= 1}
+                        onClick={() => presentAs("faded", itemView.level! - 1)}
+                        className="px-1.5 bg-slate-700 rounded disabled:opacity-30">−</button>
+                      <button type="button" aria-label="More blanks" disabled={itemView.level >= itemView.max_level}
+                        onClick={() => presentAs("faded", itemView.level! + 1)}
+                        className="px-1.5 bg-slate-700 rounded disabled:opacity-30">+</button>
+                    </span>
+                  )}
+                </div>
+              )}
 
+              {itemView && isStudyOnly(itemType) ? (
+                <WorkedExample
+                  key={`${itemView.problem_id}:${itemType}`}
+                  view={itemView}
+                  stepwise={itemType === "subgoals"}
+                  onTryIt={() => presentAs("completion")}
+                />
+              ) : itemType === "parsons" ? (
+                <ParsonsBoard
+                  lines={parsonsLines}
+                  onChange={(ls) => {
+                    setParsonsLines(ls);
+                    setCode(assembleParsons(ls));
+                  }}
+                />
+              ) : (
+                <CodeEditor value={code} onChange={handleCodeChange} onKeystrokeMetrics={onKeystrokeMetrics} />
+              )}
+
+              {!isStudyOnly(itemType) && (
               <div className="flex items-center gap-3 mt-4 flex-wrap">
                 <button
                   type="button"
@@ -517,6 +613,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                   </button>
                 )}
               </div>
+              )}
 
               {localRun && (
                 <div className="mt-3 p-3 bg-slate-900/60 border border-slate-700 rounded-lg" aria-live="polite">

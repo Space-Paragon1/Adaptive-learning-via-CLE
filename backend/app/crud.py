@@ -121,11 +121,13 @@ def add_submission(
     hidden_passed: int = 0,
     hidden_total: int = 0,
     problem_version: int | None = None,
+    item_type: str = "full",
 ) -> models.Submission:
     sub = models.Submission(
         session_id=session_id, problem_id=problem_id, code=code,
         correct=correct, tests_passed=tests_passed, tests_total=tests_total,
         hidden_passed=hidden_passed, hidden_total=hidden_total, problem_version=problem_version,
+        item_type=item_type,
     )
     db.add(sub)
     return sub
@@ -317,7 +319,7 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
     sids = _user_session_ids(user_id)
     counts = {}
     for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.EffortProbe, models.Submission,
-                  models.LoadPrediction):
+                  models.LoadPrediction, models.ItemPresentation):
         counts[model.__tablename__] = db.execute(
             delete(model).where(model.session_id.in_(sids)).execution_options(synchronize_session=False)
         ).rowcount
@@ -363,6 +365,7 @@ def export_user_data(db: Session, user: models.User) -> dict:
     ).scalars().all()
     by_session: dict[str, dict] = {s.id: {**row(s), "events": [], "webcam_features": [], "effort_labels": [],
                                           "effort_probes": [], "submissions": [], "load_predictions": [],
+                                          "item_presentations": [],
                                           "experiment_assignment": None}
                                   for s in sessions}
     sids = _user_session_ids(user.id)
@@ -370,6 +373,7 @@ def export_user_data(db: Session, user: models.User) -> dict:
         (models.Event, "events"), (models.WebcamFeature, "webcam_features"),
         (models.EffortLabel, "effort_labels"), (models.EffortProbe, "effort_probes"),
         (models.Submission, "submissions"), (models.LoadPrediction, "load_predictions"),
+        (models.ItemPresentation, "item_presentations"),
     ]
     for model, key in per_session:
         for obj in db.execute(select(model).where(model.session_id.in_(sids)).order_by(model.id)).scalars():

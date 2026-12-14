@@ -1,10 +1,10 @@
 import logging
 import time as _time
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
-from .. import anchor, crud, experiments, models, predictions, schemas, study
+from .. import anchor, crud, experiments, item_types, models, predictions, schemas, study
 from ..auth import get_owned_session, require_user
 from ..db import get_db
 from ..observability import observe_grading
@@ -33,6 +33,30 @@ def get_problem_detail(problem_id: str):
     if not p:
         raise HTTPException(status_code=404, detail="Problem not found")
     return p
+
+
+@router.get("/{problem_id}/as/{item_type}", response_model=schemas.ItemViewOut)
+def get_item_view(
+    problem_id: str,
+    item_type: str,
+    session_id: str,
+    level: int = Query(1, ge=1, le=20),
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_user),
+):
+    """``problem_id`` presented as a worked example, subgoal walkthrough, faded or
+    completion problem, Parsons problem or plain problem; the view is logged."""
+    p = get_problem(problem_id)
+    if not p:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    if item_type not in item_types.ITEM_TYPES:
+        raise HTTPException(status_code=404, detail="Unknown item type")
+    get_owned_session(db, session_id, user)
+    view = item_types.view(p, item_type, level, seed=session_id)
+    db.add(models.ItemPresentation(session_id=session_id, problem_id=problem_id, problem_version=p.get("version"),
+                                   item_type=item_type, level=view["level"], ts_ms=now_ms()))
+    db.commit()
+    return view
 
 
 def _current_load_label(db: Session, session_id: str, sequencing: str = "ml") -> str | None:
@@ -133,6 +157,7 @@ def submit_solution(
         hidden_passed=result.get("hidden_passed", 0),
         hidden_total=result.get("hidden_total", 0),
         problem_version=problem.get("version"),
+        item_type=payload.item_type,
     )
     db.commit()
 

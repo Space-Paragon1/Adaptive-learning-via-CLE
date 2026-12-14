@@ -148,4 +148,7 @@ def as_problem(item: Item) -> dict:
 @lru_cache(maxsize=1)
 def bank() -> tuple[dict[str, Skill], list[dict], str]:
     skills, items, version = load()
+    # Easiest first, then in the skill graph's order: the order lists and fallbacks use.
+    rank = {sid: n for n, sid in enumerate(skills)}
+    items.sort(key=lambda i: (i.difficulty, rank[i.skills[0]]))
     return skills, [as_problem(i) for i in items], version

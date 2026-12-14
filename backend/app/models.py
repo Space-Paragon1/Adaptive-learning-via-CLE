@@ -151,6 +151,8 @@ class Submission(Base):
     # Item version (content YAML) the code was graded against, so analyses can
     # tell results apart after an item's tests change.
     problem_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # How the item was presented when this was submitted (app/item_types.py).
+    item_type: Mapped[str] = mapped_column(String, nullable=False, default="full", server_default="full")
     submitted_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
     session = relationship("Session", back_populates="submissions")
@@ -290,6 +292,26 @@ class LoadPrediction(Base):
     shadow_label: Mapped[str | None] = mapped_column(String, nullable=True)
 
 Index("ix_load_predictions_session_ts", LoadPrediction.session_id, LoadPrediction.ts_ms)
+
+
+class ItemPresentation(Base):
+    """An item shown to a learner as a given type (worked, faded, Parsons...; app/item_types.py).
+
+    Logged by the server when it builds the view, so analyses (and the learner
+    model) know which supports, including the full solution, a learner had seen.
+    """
+    __tablename__ = "item_presentations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
+    problem_id: Mapped[str] = mapped_column(String, nullable=False)
+    problem_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    item_type: Mapped[str] = mapped_column(String, nullable=False)
+    level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source: Mapped[str] = mapped_column(String, nullable=False, default="learner")  # "learner" | "policy"
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+Index("ix_item_presentations_session", ItemPresentation.session_id, ItemPresentation.ts_ms)
 Index("ix_load_predictions_shadow", LoadPrediction.shadow_version)
 
 

@@ -176,6 +176,12 @@ To add an item, write it in a unit file without hidden `expected` values and run
 solution through the real grader, so an unsolvable item fails CI. Bump an item's
 `version` whenever its task or tests change: submissions record it.
 
+Each item can also be practised as a **worked example**, a **step-by-step subgoal
+walkthrough**, a **Parsons problem**, a **completion problem** or a **faded example**
+(`app/item_types.py`), all built from the SUBGOAL comments in its reference
+solution. `GET /problems/{id}/as/{type}?session_id=...` returns the view and logs
+that the learner saw it.
+
 ## Project Structure
 
 ```
@@ -275,6 +281,7 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/load/{session_id}` | Get cognitive load estimate |
 | GET | `/problems` | List all problems |
 | GET | `/problems/{id}` | Problem detail with hints |
+| GET | `/problems/{id}/as/{type}?session_id=` | The problem as a worked example, walkthrough, Parsons, completion, faded or full problem (logged) |
 | GET | `/problems/next/{session_id}` | Adaptive next problem |
 | POST | `/problems/submit` | Submit + evaluate solution |
 

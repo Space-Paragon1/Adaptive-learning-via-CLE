@@ -253,7 +253,7 @@ Goal: everything the README claims actually works.
 ### Phase 4: Real adaptivity (4–6 weeks)
 
 - [x] ~~**Content as data.** Move problems to versioned YAML or JSON with `skills[]`, `prerequisites[]`, `difficulty`, a hidden test set and a reference solution. Grow the bank to 100+ items.~~
-- [ ] **Item types from cognitive load theory.** Add worked examples, faded examples, completion problems, **Parsons problems**, subgoal-labelled walkthroughs and full problems.
+- [x] ~~**Item types from cognitive load theory.** Add worked examples, faded examples, completion problems, **Parsons problems**, subgoal-labelled walkthroughs and full problems.~~
 - [ ] **Learner model.** Track per-skill mastery with Bayesian Knowledge Tracing, or Elo/IRT, which is simpler and works well with little data.
 - [ ] **Policy.** Pick the next instructional move from mastery and load together:
   - High load + low mastery → worked example or Parsons problem
@@ -266,7 +266,7 @@ Goal: everything the README claims actually works.
 - [ ] **LLM tutor (optional, high impact).** Add a Claude-powered hint and explanation assistant whose scaffolding level depends on load and mastery. Add guardrails so it never outputs a full solution, log every response, and include it as its own experiment arm.
 - [ ] **Editor.** Switch to Monaco or CodeMirror 6 with inline error markers.
 
-> **Phase 4 status (2026-12-14):** content as data done.
+> **Phase 4 status (2026-12-14):** content as data and item types done.
 > - **Content as data:** the bank lives in `backend/content/`: `skills.yaml` (12 skills with a
 >   prerequisite graph) and `problems/<unit>.yaml` (105 items, difficulty 1–5, every skill
 >   covered). Each item has an integer `version`, `skills[]`, optional `prerequisites[]`
@@ -283,6 +283,15 @@ Goal: everything the README claims actually works.
 > - **Grader:** class problems now use one generic harness (`"method"` or `"method:<json arg>"`
 >   commands) in the runner, the in-process grader and the browser worker, so new
 >   data-structure items need no grader code.
+> - **Item types:** `app/item_types.py` derives every type from an item's SUBGOAL-annotated
+>   reference solution, so no extra content is written: worked example, step-by-step subgoal
+>   walkthrough, Parsons (seeded shuffle, line ids that don't leak the order), completion (the
+>   largest step blanked) and faded (the last *k* steps blanked, *k* adjustable). Blanks stop
+>   at a scope's closing line and keep brackets balanced; a test parses every faded and
+>   completion variant of all 105 items with Node. `GET /problems/{id}/as/{type}` serves a
+>   view and logs it in `item_presentations` (migration 0013), and each submission records
+>   its item type, so the learner model can discount answers given with support in view.
+>   The tutor has a "Practice as" switch; 4d lets the policy choose instead.
 
 ### Phase 5: Prove it (8–12 weeks, in parallel with Phase 4 polish)
 

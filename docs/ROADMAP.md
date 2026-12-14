@@ -113,7 +113,7 @@ Goal: everything the README claims actually works.
 - [x] **Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.
 - [~] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint. *(Backend done; frontend Sentry not yet.)*
 - [ ] **Deployment.** Host the frontend on Vercel and the backend plus Postgres on Fly.io, Render or Railway. Add preview deploys per PR and manage secrets on the platform.
-- [x] **Quality gates.** Add ruff, mypy, pre-commit, Dependabot, Playwright E2E for register → solve → rate, and fix the N+1 queries.
+- [x] **Quality gates.** Add ruff, mypy, pre-commit, Playwright E2E for register → solve → rate, and fix the N+1 queries.
 
 ⛔ **Gate:** a public demo URL. A security review of the sandbox (try escaping it yourself). No unauthenticated data access.
 
@@ -136,7 +136,7 @@ Goal: everything the README claims actually works.
 >   fetched its first problem before its session existed.
 > - **Timestamps:** per-batch clock-offset correction; `ts_ms` is server time, raw client time
 >   and receive time are kept.
-> - **Quality:** ruff + mypy + pre-commit + Dependabot; N+1 queries removed and guarded by
+> - **Quality:** ruff + mypy + pre-commit (Dependabot was tried and removed); N+1 queries removed and guarded by
 >   query-count tests; Playwright E2E (register → run → submit → rate) in CI.
 > - **Still open for the gate:** deployment (Vercel + Fly/Render/Railway needs account access
 >   and secrets), frontend Sentry, and an independent attempt to break the sandbox.

@@ -80,3 +80,70 @@ describe('ActivityTracker', () => {
     expect(idle).toEqual([40_000]);
   });
 });
+
+import { MAX_CHAR_CELLS, REREAD_MIN_MS, RereadTracker, editDistance } from '../lib/telemetrySignals';
+
+describe('editDistance', () => {
+  it.each([
+    ['', '', 0],
+    ['abc', 'abc', 0],
+    ['kitten', 'sitting', 3],
+    ['function f() {}', 'function f() { return 1; }', 11],
+    ['', 'abc', 3],
+  ])('%j -> %j = %i', (a, b, d) => {
+    expect(editDistance(a, b)).toBe(d);
+    expect(editDistance(b, a)).toBe(d);
+  });
+
+  it('falls back to lines for long code, still bounded and sensible', () => {
+    const lines = Array.from({ length: 400 }, (_, i) => `const v${i} = ${i} * 2; // line ${i}`);
+    const a = lines.join('\n');
+    const b = [...lines.slice(0, 200), 'const inserted = 1;', ...lines.slice(200)].join('\n');
+    const c = lines.map((l, i) => (i % 2 ? l + ' x' : l)).join('\n');
+    expect(a.length * c.length).toBeGreaterThan(MAX_CHAR_CELLS);
+    expect(editDistance(a, b)).toBe('const inserted = 1;\n'.length);
+    const t0 = Date.now();
+    expect(editDistance(a, c)).toBeGreaterThan(0);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+});
+
+describe('RereadTracker', () => {
+  function setup() {
+    const out: [string, number | undefined][] = [];
+    const t = new RereadTracker((via, dwell) => out.push([via, dwell]));
+    return { t, out };
+  }
+
+  it('counts pointer dwell only after coding started and long enough', () => {
+    const { t, out } = setup();
+    t.pointerEnter(0);
+    t.pointerLeave(5_000); // before the first keystroke: first read, not a re-read
+    t.start();
+    t.pointerEnter(10_000);
+    t.pointerLeave(10_000 + REREAD_MIN_MS - 1); // a pass-over
+    t.pointerEnter(20_000);
+    t.pointerLeave(23_000);
+    expect(out).toEqual([['pointer', 3_000]]);
+  });
+
+  it('counts scrolling the text back into view', () => {
+    const { t, out } = setup();
+    t.start();
+    t.visibility(1);
+    t.visibility(0.1);
+    t.visibility(0.3); // partly back: not yet
+    t.visibility(0.8);
+    t.visibility(0.9); // still in view: no second event
+    expect(out).toEqual([['scroll', undefined]]);
+  });
+
+  it('starts over for a new problem', () => {
+    const { t, out } = setup();
+    t.start();
+    t.reset();
+    t.pointerEnter(0);
+    t.pointerLeave(5_000);
+    expect(out).toEqual([]);
+  });
+});

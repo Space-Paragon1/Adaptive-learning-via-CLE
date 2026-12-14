@@ -6,7 +6,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.orm import Session as DBSession
 
-from . import crud, event_schema, models, observability, schemas
+from . import crud, event_schema, experiments, models, observability, schemas
 from .auth import get_owned_session, require_user
 from .db import Base, engine, get_db
 from .features import aggregate_window, heuristic_load_score
@@ -45,6 +45,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets the frontend attach the request ID to its error reports.
+    expose_headers=["X-Request-ID"],
 )
 
 app.include_router(auth_router)
@@ -81,11 +83,17 @@ def create_session(
         payload.consent_webcam and consent.webcam,
         user_id=user.id,
     )
+    assigned = experiments.assignment_for(db, user)
+    variant = assigned[1] if assigned else experiments.DEFAULT_VARIANT
+    if assigned:
+        experiments.log_exposure(db, assigned[0], "session", payload.session_id)
     db.commit()
     return {
         "session_id": payload.session_id,
         "consent_telemetry": payload.consent_telemetry and consent.telemetry,
         "consent_webcam": payload.consent_webcam and consent.webcam,
+        # The learner sees only the UI settings, never the experiment or arm name.
+        "show_load": variant.show_load,
     }
 
 

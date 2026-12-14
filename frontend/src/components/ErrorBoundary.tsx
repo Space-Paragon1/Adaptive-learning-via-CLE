@@ -1,6 +1,7 @@
 "use client";
 
-import { Component, ReactNode } from "react";
+import { Component, ErrorInfo, ReactNode } from "react";
+import { reportError } from "../lib/monitoring";
 
 interface Props {
   children: ReactNode;
@@ -17,6 +18,10 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(error: Error): State {
     return { hasError: true, message: error.message };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    reportError(error, { boundary: "app", component_stack: (info.componentStack ?? "").slice(0, 500) });
   }
 
   render() {

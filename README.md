@@ -29,7 +29,7 @@ graph LR
 - **Role-based auth** (student / researcher / admin) with an httpOnly-cookie JWT; sessions belong to their user, and research data needs the researcher role
 - **Sandboxed grading** — learner code runs in an isolated `runner` container (no network, read-only, resource-limited), never in the API; visible tests also run instantly in a browser Web Worker
 - **Server-side timestamps** with per-batch clock-skew correction
-- **Observability** — JSON logs with request IDs, Prometheus `/metrics`, optional Sentry
+- **Observability** — JSON logs with request IDs, Prometheus `/metrics`, optional Sentry on the backend and frontend (errors tagged with the API request ID; no personal data or code)
 - **Rate limiting** on all ingestion endpoints (slowapi)
 - **Error boundaries** on frontend to prevent full-page crashes
 - **Docker deployment** — one-command startup with PostgreSQL
@@ -283,8 +283,14 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/analytics/feature_correlations` | Pearson r per feature vs effort |
 | GET | `/analytics/ab_results` | Variant comparison across all experiments |
 | GET | `/analytics/export/csv` | Stream all events as CSV |
-| POST | `/experiments` | Create A/B experiment |
-| GET | `/experiments/{id}/results` | Variant stats + chi-squared p-value |
+| POST | `/experiments` | Create an A/B experiment: `{"variants": {"control": {"sequencing": "fixed", "show_load": false}, "adaptive": {"sequencing": "ml"}}}` |
+| PATCH | `/experiments/{id}` | Start or stop it (`{"active": false}`) |
+| GET | `/experiments/{id}/results` | Per arm: participants, sessions, exposures, submissions, chi-squared p-value |
+
+Each learner is assigned to one arm per experiment, on their first session while it runs, balanced
+across arms. The arm sets how the next problem is chosen (`fixed`, `heuristic` or `ml`) and whether
+the load gauge is shown. Every time an arm takes effect, an exposure row is logged. Details are in
+`backend/app/experiments.py`.
 
 ### Admin
 | Method | Endpoint | Purpose |

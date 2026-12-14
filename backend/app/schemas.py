@@ -55,6 +55,7 @@ class SessionOut(BaseModel):
     session_id: str
     consent_telemetry: bool = True
     consent_webcam: bool = False
+    show_load: bool = True
 
 # --- Events ---
 
@@ -159,6 +160,9 @@ class SubmissionOut(BaseModel):
 class ExperimentCreate(BaseModel):
     name: str
     config: dict[str, Any]
+
+class ExperimentUpdate(BaseModel):
+    active: bool
 
 class ExperimentOut(BaseModel):
     id: str

@@ -42,7 +42,7 @@ def test_consent_then_session(make_client):
     r = _session(c, "s1", telemetry=True, webcam=True)
     assert r.status_code == 200
     # The session can't claim webcam consent the participant didn't give.
-    assert r.json() == {"session_id": "s1", "consent_telemetry": True, "consent_webcam": False}
+    assert r.json() == {"session_id": "s1", "consent_telemetry": True, "consent_webcam": False, "show_load": True}
 
 
 def test_declining_to_participate_blocks_sessions(make_client):

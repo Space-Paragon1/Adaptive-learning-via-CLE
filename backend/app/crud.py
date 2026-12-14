@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import case, delete, func, select
+from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from . import models
@@ -158,23 +158,6 @@ def create_experiment(db: Session, name: str, config: dict) -> models.Experiment
     return exp
 
 
-def get_active_experiment(db: Session) -> models.Experiment | None:
-    return db.execute(select(models.Experiment).where(models.Experiment.active == True)).scalar_one_or_none()
-
-
-def assign_experiment(db: Session, session_id: str, experiment_id: str, variant: str) -> models.ExperimentAssignment:
-    a = models.ExperimentAssignment(session_id=session_id, experiment_id=experiment_id, variant=variant)
-    db.add(a)
-    return a
-
-
-def get_session_variant(db: Session, session_id: str) -> str | None:
-    a = db.execute(
-        select(models.ExperimentAssignment).where(models.ExperimentAssignment.session_id == session_id)
-    ).scalar_one_or_none()
-    return a.variant if a else None
-
-
 # --- Analytics ---
 
 def get_all_sessions_summary(db: Session, limit: int = 100, offset: int = 0) -> list[dict]:
@@ -225,23 +208,38 @@ def get_all_sessions_summary(db: Session, limit: int = 100, offset: int = 0) -> 
 
 
 def variant_submission_stats(db: Session, experiment_id: str | None = None) -> dict:
-    """Per-variant session and submission counts, in two grouped queries."""
-    A, S = models.ExperimentAssignment, models.Submission
-    filt = [A.experiment_id == experiment_id] if experiment_id else []
+    """Per-variant participant, session, exposure and submission counts (constant queries).
 
-    sessions = db.execute(
-        select(A.variant, func.count(A.id)).where(*filt).group_by(A.variant)
-    ).all()
+    Per-user assignments cover all of the user's sessions; legacy per-session
+    assignments cover just their session.
+    """
+    A, S, Sess, X = models.ExperimentAssignment, models.Submission, models.Session, models.ExperimentExposure
+    filt = [A.experiment_id == experiment_id] if experiment_id else []
+    covers = or_(
+        and_(A.user_id.is_not(None), Sess.user_id == A.user_id),
+        and_(A.user_id.is_(None), Sess.id == A.session_id),
+    )
+
+    participants = db.execute(select(A.variant, func.count(A.id)).where(*filt).group_by(A.variant)).all()
+    sessions: dict[str, int] = {v: n for v, n in db.execute(
+        select(A.variant, func.count(func.distinct(Sess.id))).join(Sess, covers).where(*filt).group_by(A.variant)
+    ).all()}
     subs = db.execute(
         select(A.variant, func.count(S.id), func.sum(case((S.correct.is_(True), 1), else_=0)))
-        .join(S, S.session_id == A.session_id)
+        .join(Sess, covers)
+        .join(S, S.session_id == Sess.id)
         .where(*filt)
         .group_by(A.variant)
     ).all()
+    xfilt = [X.experiment_id == experiment_id] if experiment_id else []
+    exposures: dict[str, int] = {
+        v: n for v, n in db.execute(select(X.variant, func.count(X.id)).where(*xfilt).group_by(X.variant)).all()
+    }
 
     variants: dict = {
-        v: {"sessions": n, "total_submissions": 0, "correct_submissions": 0, "completion_rate": 0.0}
-        for v, n in sessions
+        v: {"participants": n, "sessions": sessions.get(v, 0), "exposures": exposures.get(v, 0),
+            "total_submissions": 0, "correct_submissions": 0, "completion_rate": 0.0}
+        for v, n in participants
     }
     for v, total, correct in subs:
         variants[v]["total_submissions"] = total
@@ -295,10 +293,15 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
     """
     sids = _user_session_ids(user_id)
     counts = {}
-    for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.Submission,
-                  models.ExperimentAssignment):
+    for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.Submission):
         counts[model.__tablename__] = db.execute(
             delete(model).where(model.session_id.in_(sids)).execution_options(synchronize_session=False)
+        ).rowcount
+    # Experiment rows: per-user ones, and legacy per-session ones.
+    for xmodel in (models.ExperimentExposure, models.ExperimentAssignment):
+        counts[xmodel.__tablename__] = db.execute(
+            delete(xmodel).where(or_(xmodel.user_id == user_id, xmodel.session_id.in_(sids)))
+            .execution_options(synchronize_session=False)
         ).rowcount
     counts["sessions"] = db.execute(
         delete(models.Session).where(models.Session.user_id == user_id).execution_options(synchronize_session=False)
@@ -337,10 +340,12 @@ def export_user_data(db: Session, user: models.User) -> dict:
     for model, key in per_session:
         for obj in db.execute(select(model).where(model.session_id.in_(sids)).order_by(model.id)).scalars():
             by_session[obj.session_id][key].append(row(obj))
-    for a in db.execute(
-        select(models.ExperimentAssignment).where(models.ExperimentAssignment.session_id.in_(sids))
-    ).scalars():
-        by_session[a.session_id]["experiment_assignment"] = row(a)
+    A, X = models.ExperimentAssignment, models.ExperimentExposure
+    for a in db.execute(select(A).where(A.session_id.in_(sids), A.user_id.is_(None))).scalars():
+        if a.session_id is not None:
+            by_session[a.session_id]["experiment_assignment"] = row(a)
+    assignments = db.execute(select(A).where(A.user_id == user.id).order_by(A.id)).scalars().all()
+    exposures = db.execute(select(X).where(X.user_id == user.id).order_by(X.id)).scalars().all()
 
     consents = db.execute(
         select(models.ConsentRecord).where(models.ConsentRecord.user_id == user.id).order_by(models.ConsentRecord.id)
@@ -349,5 +354,7 @@ def export_user_data(db: Session, user: models.User) -> dict:
         "user": {"id": user.id, "email": user.email, "display_name": user.display_name, "role": user.role,
                  "created_at": user.created_at.isoformat() if user.created_at else None},
         "consent_records": [row(c) for c in consents],
+        "experiment_assignments": [row(a) for a in assignments],
+        "experiment_exposures": [row(x) for x in exposures],
         "sessions": list(by_session.values()),
     }

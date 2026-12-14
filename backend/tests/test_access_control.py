@@ -37,7 +37,7 @@ def test_student_gets_403(student_client, method, path):
 
 
 def test_experiment_create_requires_researcher(student_client, client):
-    body = {"name": "e", "config": {"variants": ["control", "adaptive"]}}
+    body = {"name": "e", "config": {"variants": {"control": {}, "adaptive": {}}}}
     assert student_client.post("/experiments", json=body).status_code == 403
     assert client.post("/experiments", json=body).status_code == 200
 

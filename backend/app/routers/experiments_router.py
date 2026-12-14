@@ -1,9 +1,10 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from .. import crud, schemas
+from .. import crud, experiments, schemas
 from ..auth import require_researcher
 from ..db import get_db
 
@@ -14,7 +15,12 @@ router = APIRouter(prefix="/experiments", tags=["experiments"], dependencies=[De
 
 @router.post("", response_model=schemas.ExperimentOut)
 def create_experiment(payload: schemas.ExperimentCreate, db: Session = Depends(get_db)):
-    exp = crud.create_experiment(db, payload.name, payload.config)
+    """Create an experiment. Its config must name 2-6 variants (see app/experiments.py)."""
+    try:
+        config = experiments.ExperimentConfig.model_validate(payload.config)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=f"Invalid experiment config: {e.errors()[0]['msg']}") from None
+    exp = crud.create_experiment(db, payload.name, config.model_dump())
     db.commit()
     db.refresh(exp)
     return {"id": exp.id, "name": exp.name, "config": exp.config, "active": exp.active}
@@ -26,6 +32,18 @@ def get_experiment(experiment_id: str, db: Session = Depends(get_db)):
     exp = db.get(Experiment, experiment_id)
     if not exp:
         raise HTTPException(status_code=404, detail="Experiment not found")
+    return {"id": exp.id, "name": exp.name, "config": exp.config, "active": exp.active}
+
+
+@router.patch("/{experiment_id}", response_model=schemas.ExperimentOut)
+def set_experiment_active(experiment_id: str, payload: schemas.ExperimentUpdate, db: Session = Depends(get_db)):
+    """Start or stop an experiment. Existing assignments are kept either way."""
+    from ..models import Experiment
+    exp = db.get(Experiment, experiment_id)
+    if not exp:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    exp.active = payload.active
+    db.commit()
     return {"id": exp.id, "name": exp.name, "config": exp.config, "active": exp.active}
 
 

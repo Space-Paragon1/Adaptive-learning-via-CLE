@@ -1,3 +1,5 @@
+import { reportError } from "./monitoring";
+
 /** Message from an unknown thrown value. */
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -8,10 +10,13 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:80
 /** An HTTP error from the API, with its status code. */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** The API's X-Request-ID, to find this request in the backend logs. */
+  requestId: string | null;
+  constructor(status: number, message: string, requestId: string | null = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.requestId = requestId;
   }
 }
 
@@ -24,7 +29,10 @@ async function readError(res: Response): Promise<ApiError> {
   } catch {
     // not JSON: keep the raw text
   }
-  return new ApiError(res.status, message || `HTTP ${res.status}`);
+  const err = new ApiError(res.status, message || `HTTP ${res.status}`, res.headers?.get("X-Request-ID") ?? null);
+  // 5xx is our bug; 4xx (not logged in, no consent, validation) is expected.
+  if (res.status >= 500) reportError(err);
+  return err;
 }
 
 // Auth travels in an httpOnly cookie set by the API, so every request must

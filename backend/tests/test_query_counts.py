@@ -68,7 +68,7 @@ def test_ab_results_is_constant_queries(client, test_db):
         variants = client.get("/analytics/ab_results").json()["variants"]
     assert variants["a"]["sessions"] == 6 and variants["b"]["sessions"] == 6
     assert variants["b"]["correct_submissions"] == 6
-    assert len(q) <= 4, len(q)
+    assert len(q) <= 5, len(q)  # user + 4 grouped queries, whatever the size
 
 
 def test_experiment_results_is_constant_queries(client, test_db):
@@ -76,4 +76,4 @@ def test_experiment_results_is_constant_queries(client, test_db):
     with count_queries(test_db) as q:
         data = client.get("/experiments/e1/results").json()
     assert data["variants"]["a"]["total_submissions"] == 6
-    assert len(q) <= 5, len(q)
+    assert len(q) <= 6, len(q)

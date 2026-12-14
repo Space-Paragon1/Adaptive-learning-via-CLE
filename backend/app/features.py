@@ -137,8 +137,8 @@ class SessionWindows:
         self._event_ts = [e.ts_ms for e in self.events]
         self._webcam_ts = [w.ts_ms for w in self.webcam]
 
-    def features(self, end_ts_ms: int) -> dict:
-        start = end_ts_ms - WINDOW_MS
+    def features(self, end_ts_ms: int, window_ms: int = WINDOW_MS) -> dict:
+        start = end_ts_ms - window_ms
         ev = self.events[bisect_left(self._event_ts, start):bisect_right(self._event_ts, end_ts_ms)]
         wc = self.webcam[bisect_left(self._webcam_ts, start):bisect_right(self._webcam_ts, end_ts_ms)]
         return compute_features(ev, wc)

@@ -97,11 +97,15 @@ test("register, run tests locally, submit, and rate effort", async ({ page }) =>
   await expect(page.getByText(/Correct! \(\d+\/\d+ tests passed\)/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Next Problem" })).toBeVisible();
 
-  // Rate effort: the label must be accepted by the API.
-  const labelResponse = page.waitForResponse((r) => r.url().endsWith("/labels/effort"));
-  await page.getByLabel("Effort rating").fill("6");
-  await page.getByRole("button", { name: "Rate" }).click();
-  expect((await labelResponse).status()).toBe(200);
+  // Rate effort on the Paas scale: the label must be accepted by the API.
+  const labelResponse = page.waitForResponse((r) => r.url().endsWith("/labels/paas"));
+  await page.getByRole("button", { name: "Rate my effort" }).click();
+  const probe = page.getByRole("region", { name: "Effort check" });
+  await probe.getByRole("button", { name: "6: Rather high mental effort" }).click();
+  const label = await labelResponse;
+  expect(label.status()).toBe(200);
+  expect(label.request().postDataJSON()).toMatchObject({ rating_1_9: 6, trigger: "manual", window_ms: 60_000 });
+  await expect(probe).toHaveCount(0);
 
   // The next problem loads and differs from the solved one.
   await page.getByRole("button", { name: "Next Problem" }).click();
@@ -265,7 +269,16 @@ test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ p
     page.once("dialog", (d) => d.accept());
     await banner.getByRole("button", { name: "Finish learning phase" }).click();
 
-    await answerQuiz("Learning phase done: one more quiz");
+    // NASA-TLX about the learning phase: every slider needs an answer.
+    await expect(page.getByRole("heading", { name: "How demanding was the learning phase?" })).toBeVisible();
+    const sliders = page.getByRole("slider");
+    await expect(sliders).toHaveCount(6);
+    const next = page.getByRole("button", { name: "Continue" });
+    await expect(next).toBeDisabled();
+    for (const s of await sliders.all()) await s.fill("40");
+    await next.click();
+
+    await answerQuiz("One more quiz");
     await expect(page.getByLabel("Code editor")).toHaveCount(0);
 
     await expect(page.getByRole("heading", { name: "How was the tutor to use?" })).toBeVisible();
@@ -283,6 +296,7 @@ test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ p
     const outcomes = Object.values(results.variants).map((v) => (v as { study: Record<string, number> }).study);
     expect(outcomes.reduce((n, o) => n + o.posttest_n, 0)).toBe(1);
     expect(outcomes.find((o) => o.sus_n === 1)?.sus_mean).toBe(50);
+    expect(outcomes.find((o) => o.tlx_n === 1)?.tlx_mean).toBe(40);
 
     // The researcher sees it on the dashboard: learning gain, balance checks, load per problem.
     const rctx = await browser.newContext();

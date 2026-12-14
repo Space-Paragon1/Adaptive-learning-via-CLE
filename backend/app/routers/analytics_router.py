@@ -10,6 +10,7 @@ from .. import crud, models, research, schemas
 from ..auth import require_researcher
 from ..db import get_db
 from ..features import SessionWindows
+from ..labels import all_labels
 from ..ml_inference import predict_load
 
 # Research data: researchers and admins only.
@@ -54,9 +55,7 @@ def aggregate_stats(db: Session = Depends(get_db)):
 
 @router.get("/feature_correlations")
 def feature_correlations(db: Session = Depends(get_db)):
-    labels = db.execute(
-        select(models.EffortLabel).order_by(models.EffortLabel.session_id, models.EffortLabel.ts_ms)
-    ).scalars().all()
+    labels = all_labels(db)
     if not labels:
         return {"correlations": {}, "sample_size": 0}
 
@@ -75,11 +74,12 @@ def feature_correlations(db: Session = Depends(get_db)):
         # Labels are sorted by session, so each session's data is loaded once.
         if windows is None or windows.session_id != lbl.session_id:
             windows = SessionWindows(db, lbl.session_id)
-        feat = windows.features(lbl.ts_ms)
-        data.append((feat, lbl.rating_1_7))
+        # The window the label describes (Paas probes: up to 3 min before the prompt).
+        feat = windows.features(lbl.ts_ms, lbl.window_ms)
+        data.append((feat, lbl.effort))
         for f in feature_names:
             feature_sums[f] += feat.get(f, 0)
-        effort_sum += lbl.rating_1_7
+        effort_sum += lbl.effort
         n += 1
 
     if n < 2:

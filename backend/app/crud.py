@@ -1,12 +1,19 @@
 from typing import Any
 
-from sqlalchemy import and_, case, delete, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select, union_all
 from sqlalchemy.orm import Session
 
 from . import models
 from .event_schema import EventRejected, validate_event
 from .timestamps import ClockCorrection
 
+# Self-reported effort on 0..1 from both scales (see app/labels.py), as a subquery.
+_efforts = union_all(
+    select(models.EffortLabel.session_id.label("session_id"),
+           ((models.EffortLabel.rating_1_7 - 1) / 6.0).label("effort")),
+    select(models.EffortProbe.session_id, (models.EffortProbe.rating_1_9 - 1) / 8.0)
+    .where(models.EffortProbe.rating_1_9.is_not(None)),
+).subquery()
 
 def upsert_session(
     db: Session, session_id: str, consent_telemetry: bool, consent_webcam: bool, user_id: str | None = None
@@ -73,6 +80,18 @@ def add_effort_label(db: Session, session_id: str, ts_ms: int, rating_1_7: int, 
         return False
     db.add(models.EffortLabel(
         session_id=session_id, ts_ms=ts, client_ts_ms=ts_ms, received_at_ms=clock.received_at_ms, rating_1_7=rating_1_7,
+    ))
+    return True
+
+
+def add_effort_probe(db: Session, payload, clock: ClockCorrection) -> bool:
+    ts = clock.correct(payload.prompted_at_ms)
+    if ts is None:
+        return False
+    db.add(models.EffortProbe(
+        session_id=payload.session_id, ts_ms=ts, client_ts_ms=payload.prompted_at_ms,
+        received_at_ms=clock.received_at_ms, rating_1_9=payload.rating_1_9, trigger=payload.trigger,
+        window_ms=payload.window_ms, problem_id=payload.problem_id, response_ms=payload.response_ms,
     ))
     return True
 
@@ -177,8 +196,8 @@ def get_all_sessions_summary(db: Session, limit: int = 100, offset: int = 0) -> 
         .subquery()
     )
     lbl = (
-        select(models.EffortLabel.session_id, func.avg(models.EffortLabel.rating_1_7).label("mean"))
-        .group_by(models.EffortLabel.session_id)
+        select(_efforts.c.session_id, func.avg(_efforts.c.effort).label("mean"))
+        .group_by(_efforts.c.session_id)
         .subquery()
     )
     rows = db.execute(
@@ -199,7 +218,7 @@ def get_all_sessions_summary(db: Session, limit: int = 100, offset: int = 0) -> 
             "created_at": s.created_at.isoformat(),
             "event_count": n_events or 0,
             # Effort rating 1-7 normalized to a 0-1 load score
-            "mean_load": round((mean - 1) / 6, 3) if mean is not None else None,
+            "mean_load": round(float(mean), 3) if mean is not None else None,
             "problems_attempted": n_subs or 0,
             "problems_solved": int(solved or 0),
         }
@@ -249,8 +268,8 @@ def variant_submission_stats(db: Session, experiment_id: str | None = None) -> d
 
 
 def get_aggregate_stats(db: Session) -> dict:
-    avg_effort = db.execute(select(func.avg(models.EffortLabel.rating_1_7))).scalar()
-    mean_load_score = round((avg_effort - 1) / 6, 3) if avg_effort is not None else None
+    avg_effort = db.execute(select(func.avg(_efforts.c.effort))).scalar()
+    mean_load_score = round(float(avg_effort), 3) if avg_effort is not None else None
     return {
         "total_sessions": db.execute(select(func.count()).select_from(models.Session)).scalar(),
         "total_events": db.execute(select(func.count()).select_from(models.Event)).scalar(),
@@ -293,7 +312,7 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
     """
     sids = _user_session_ids(user_id)
     counts = {}
-    for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.Submission):
+    for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.EffortProbe, models.Submission):
         counts[model.__tablename__] = db.execute(
             delete(model).where(model.session_id.in_(sids)).execution_options(synchronize_session=False)
         ).rowcount
@@ -334,11 +353,13 @@ def export_user_data(db: Session, user: models.User) -> dict:
         select(models.Session).where(models.Session.user_id == user.id).order_by(models.Session.created_at)
     ).scalars().all()
     by_session: dict[str, dict] = {s.id: {**row(s), "events": [], "webcam_features": [], "effort_labels": [],
-                                          "submissions": [], "experiment_assignment": None} for s in sessions}
+                                          "effort_probes": [], "submissions": [], "experiment_assignment": None}
+                                  for s in sessions}
     sids = _user_session_ids(user.id)
     per_session: list[tuple[Any, str]] = [
         (models.Event, "events"), (models.WebcamFeature, "webcam_features"),
-        (models.EffortLabel, "effort_labels"), (models.Submission, "submissions"),
+        (models.EffortLabel, "effort_labels"), (models.EffortProbe, "effort_probes"),
+        (models.Submission, "submissions"),
     ]
     for model, key in per_session:
         for obj in db.execute(select(model).where(model.session_id.in_(sids)).order_by(model.id)).scalars():

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { getJSON, postJSON } from "./api";
 
 /** Where the learner is in the study flow (backend/app/study.py). */
-export type StudyStage = "pretest" | "learning" | "posttest" | "sus" | "retention_wait" | "retention" | "done";
+export type StudyStage =
+  | "pretest" | "learning" | "tlx" | "posttest" | "sus" | "retention_wait" | "retention" | "done";
 export type TestStep = "pretest" | "posttest" | "retention";
 
 export interface StudyState {
@@ -31,6 +32,17 @@ export interface SusForm {
   scale: { min: number; max: number; min_label: string; max_label: string };
 }
 
+export interface TlxItem {
+  id: string;
+  label: string;
+  question: string;
+  low: string;
+  high: string;
+}
+
+export const fetchTlx = (): Promise<{ items: TlxItem[] }> => getJSON("/study/tlx");
+export const submitTlx = (answers: Record<string, number>): Promise<StudyState> =>
+  postJSON("/study/tlx", { answers });
 export const fetchAssessment = (): Promise<Assessment> => getJSON("/study/assessment");
 export const submitAssessment = (step: TestStep, answers: Record<string, number>): Promise<StudyState> =>
   postJSON("/study/assessment", { step, answers });

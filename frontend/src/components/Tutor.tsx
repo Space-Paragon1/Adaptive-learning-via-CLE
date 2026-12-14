@@ -13,6 +13,8 @@ import HintPanel from "./HintPanel";
 import ProblemDescription from "./ProblemDescription";
 import ProblemSidebar from "./ProblemSidebar";
 import Navbar from "./Navbar";
+import EffortProbe from "./EffortProbe";
+import { ProbeScheduler, type ProbeTrigger } from "../lib/experienceSampling";
 import type { Problem, ProblemListItem, LoadEstimate, SubmissionResult, WebcamFeature } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 
@@ -40,7 +42,11 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   const [localRun, setLocalRun] = useState<RunResult | null>(null);
   const [runningLocal, setRunningLocal] = useState(false);
 
-  const [effort, setEffort] = useState(4);
+  // Experience sampling (lib/experienceSampling.ts): one prompt at a time.
+  const schedulerRef = useRef<ProbeScheduler | null>(null);
+  const [probe, setProbe] = useState<
+    { trigger: ProbeTrigger; promptedAt: number; windowMs: number; problemId: string | null } | null
+  >(null);
 
   // Load persisted solved problems for authenticated users
   useEffect(() => {
@@ -172,7 +178,48 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     tlog("problem_start", { problem_id: currentProblem.id, difficulty: currentProblem.difficulty });
   }, [currentProblem, tlog]);
 
+  const openProbe = useCallback((trigger: ProbeTrigger) => {
+    const scheduler = schedulerRef.current;
+    if (!scheduler) return;
+    const now = Date.now();
+    setProbe((open) =>
+      open ?? { trigger, promptedAt: now, windowMs: scheduler.prompted(now), problemId: problemRef.current?.id ?? null }
+    );
+  }, []);
+
+  // The periodic prompt: checked every few seconds once the session exists.
+  useEffect(() => {
+    if (!sessionReady) return;
+    schedulerRef.current = new ProbeScheduler(Date.now());
+    const t = setInterval(() => {
+      if (schedulerRef.current?.dueTimer(Date.now())) openProbe("timer");
+    }, 5000);
+    return () => clearInterval(t);
+  }, [sessionReady, openProbe]);
+
+  async function answerProbe(rating: number | null) {
+    const p = probe;
+    setProbe(null);
+    if (!p) return;
+    const now = Date.now();
+    try {
+      await postJSON("/labels/paas", {
+        session_id: sessionId,
+        prompted_at_ms: p.promptedAt,
+        rating_1_9: rating,
+        trigger: p.trigger,
+        window_ms: p.windowMs,
+        problem_id: p.problemId,
+        response_ms: now - p.promptedAt,
+        sent_at_ms: now,
+      });
+    } catch {
+      // A lost rating is not worth interrupting the learner for.
+    }
+  }
+
   function handleCodeChange(next: string) {
+    schedulerRef.current?.activity(Date.now());
     setCode(next);
     codeRef.current = next;
     const p = problemRef.current;
@@ -317,6 +364,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
 
       if (result.correct) {
         setSolvedIds((prev) => new Set([...prev, currentProblem.id]));
+        if (schedulerRef.current?.dueAfterProblem(Date.now())) openProbe("after_problem");
       }
     } catch (err) {
       setLastResult({ correct: false, tests_passed: 0, tests_total: 0, errors: [errorMessage(err)], next_problem_id: null });
@@ -459,30 +507,18 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
               )}
             </div>
 
-            {/* Effort rating */}
+            {/* Effort rating: the same Paas prompt, on demand */}
             <div className="bg-slate-800 rounded-xl p-4 border border-slate-700 flex items-center gap-4">
-              <span className="text-sm text-gray-400">Effort (1-7):</span>
-              <input
-                type="range"
-                min={1}
-                max={7}
-                value={effort}
-                onChange={(e) => setEffort(parseInt(e.target.value, 10))}
-                className="flex-1 accent-blue-500"
-                title="Effort rating from 1 to 7"
-                aria-label="Effort rating"
-              />
-              <span className="text-lg font-bold text-white w-8 text-center">{effort}</span>
+              <span className="text-sm text-gray-400 flex-1">
+                We&apos;ll ask how hard you&apos;re working every few minutes. You can also tell us any time.
+              </span>
               <button
                 type="button"
-                onClick={async () => {
-                  tlog("effort_rating", { rating_1_7: effort });
-                  const t = Date.now();
-                  await postJSON("/labels/effort", { session_id: sessionId, ts_ms: t, rating_1_7: effort, sent_at_ms: t });
-                }}
-                className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-sm text-white rounded-lg transition"
+                onClick={() => openProbe("manual")}
+                disabled={!sessionReady || probe !== null}
+                className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-sm text-white rounded-lg transition"
               >
-                Rate
+                Rate my effort
               </button>
             </div>
           </div>
@@ -530,6 +566,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
           </div>
         </main>
       </div>
+      {probe && <EffortProbe key={probe.promptedAt} trigger={probe.trigger} onAnswer={answerProbe} />}
     </div>
   );
 }

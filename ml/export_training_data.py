@@ -123,9 +123,24 @@ def main():
     conn.row_factory = sqlite3.Row
 
     # Fetch all effort labels
-    labels = conn.execute(
-        "SELECT session_id, ts_ms, rating_1_7 FROM effort_labels ORDER BY session_id, ts_ms"
-    ).fetchall()
+    # Both label kinds on 0..1 (see backend/app/labels.py). Slider labels keep
+    # the 10 s window; Paas probes describe the window_ms before the prompt.
+    labels = [
+        {"session_id": r["session_id"], "ts_ms": r["ts_ms"], "window_ms": WINDOW_MS,
+         "effort": (r["rating_1_7"] - 1) / 6}
+        for r in conn.execute("SELECT session_id, ts_ms, rating_1_7 FROM effort_labels")
+    ]
+    try:
+        labels += [
+            {"session_id": r["session_id"], "ts_ms": r["ts_ms"], "window_ms": r["window_ms"],
+             "effort": (r["rating_1_9"] - 1) / 8}
+            for r in conn.execute(
+                "SELECT session_id, ts_ms, window_ms, rating_1_9 FROM effort_probes WHERE rating_1_9 IS NOT NULL"
+            )
+        ]
+    except sqlite3.OperationalError:
+        pass  # a database from before experience sampling
+    labels.sort(key=lambda r: (r["session_id"], r["ts_ms"]))
 
     if not labels:
         print("No effort labels found in the database. Nothing to export.")
@@ -139,19 +154,19 @@ def main():
     for label_row in labels:
         session_id = label_row["session_id"]
         label_ts = label_row["ts_ms"]
-        effort = label_row["rating_1_7"]
+        effort = 1 + 6 * label_row["effort"]  # on the 1-7 scale train.py expects
 
-        start_ts = label_ts - WINDOW_MS
+        start_ts = label_ts - label_row["window_ms"]
         end_ts = label_ts
 
-        # Query events in the 10s window
+        # Query events in the window the label describes
         event_rows = conn.execute(
             "SELECT name, payload FROM events "
             "WHERE session_id = ? AND ts_ms >= ? AND ts_ms <= ?",
             (session_id, start_ts, end_ts),
         ).fetchall()
 
-        # Query webcam features in the 10s window
+        # Query webcam features in the same window
         webcam_rows = conn.execute(
             "SELECT face_present, gaze_on_screen, gaze_dispersion, "
             "       blink_rate, head_motion, away_events "

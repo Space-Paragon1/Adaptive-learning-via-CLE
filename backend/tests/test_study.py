@@ -11,6 +11,7 @@ STUDY = {
     "study": {"learning_minutes": 10},
 }
 MIN = 60_000
+TLX = {"mental": 70, "physical": 10, "temporal": 50, "performance": 30, "effort": 60, "frustration": 50}
 
 
 def _experiment(client, config=STUDY):
@@ -109,9 +110,10 @@ def test_full_flow_in_order(client, student_client, clock, test_db):
     # Learning can't end before the minimum time.
     assert c.post("/study/learning/finish").status_code == 409
     clock.ms += 10 * MIN
-    assert c.post("/study/learning/finish").json()["stage"] == "posttest"
+    assert c.post("/study/learning/finish").json()["stage"] == "tlx"
     # No tutoring after the learning phase.
     assert c.post("/sessions", json={"session_id": "late"}).status_code == 409
+    assert c.post("/study/tlx", json={"answers": TLX}).json()["stage"] == "posttest"
 
     state = _take_test(c, correct=5)
     assert state["stage"] == "sus"
@@ -119,7 +121,8 @@ def test_full_flow_in_order(client, student_client, clock, test_db):
     assert r.status_code == 200 and r.json()["stage"] == "done"
 
     steps = {s.step: s for s in test_db.query(models.StudyStep).filter_by(user_id=c.user.id)}
-    assert set(steps) == {"pretest", "learning", "posttest", "sus"}
+    assert set(steps) == {"pretest", "learning", "tlx", "posttest", "sus"}
+    assert steps["tlx"].score == 45.0
     assert {steps["pretest"].form, steps["posttest"].form} == {"A", "B"}
     assert (steps["pretest"].score, steps["posttest"].score, steps["sus"].score) == (2, 5, 75.0)
 
@@ -128,6 +131,7 @@ def test_full_flow_in_order(client, student_client, clock, test_db):
     assert outcome["pretest_mean"] == round(2 / 6, 3) and outcome["posttest_mean"] == round(5 / 6, 3)
     assert outcome["normalized_gain_n"] == 1 and outcome["normalized_gain_mean"] == 0.75
     assert outcome["sus_mean"] == 75.0
+    assert outcome["tlx_mean"] == 45.0
 
 
 def test_steps_cannot_be_skipped_or_repeated(client, student_client):
@@ -171,6 +175,7 @@ def test_retention_test_opens_after_the_delay(client, student_client, clock):
     c = student_client
     _take_test(c, 3)
     c.post("/study/learning/finish")
+    c.post("/study/tlx", json={"answers": TLX})
     _take_test(c, 4)
     assert c.post("/study/sus", json={"answers": [3] * 10}).json()["stage"] == "retention_wait"
     assert c.get("/study/assessment").status_code == 409
@@ -213,3 +218,18 @@ def test_stratum_without_a_study_is_unchanged(client, student_client, test_db):
     client.post("/experiments", json={"name": "plain", "config": {"variants": {"a": {}, "b": {}}}})
     assert student_client.post("/sessions", json={"session_id": "p"}).status_code == 200
     assert test_db.query(models.ExperimentAssignment).one().stratum == experiments.NO_PRETEST
+
+
+def test_tlx_scoring_and_validation(client, student_client):
+    from app.study_instruments import tlx_score
+    assert tlx_score(TLX) == 45.0
+    _experiment(client, {**STUDY, "study": {"learning_minutes": 0}})
+    c = student_client
+    _take_test(c, 3)
+    assert c.post("/study/tlx", json={"answers": TLX}).status_code == 409  # not yet: learning first
+    c.post("/study/learning/finish")
+    for bad in ({**TLX, "mental": 101}, {**TLX, "mental": 33}, {k: v for k, v in TLX.items() if k != "effort"},
+                {**TLX, "fun": 5}):
+        assert c.post("/study/tlx", json={"answers": bad}).status_code == 422
+    assert c.get("/study/tlx").json()["items"][3]["low"] == "Perfect"
+    assert c.post("/study/tlx", json={"answers": TLX}).json()["stage"] == "posttest"

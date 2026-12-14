@@ -181,6 +181,23 @@ def ingest_effort_label(
     return {"ok": True}
 
 
+@app.post("/labels/paas")
+@limiter.limit("30/minute")
+def ingest_effort_probe(
+    request: Request,
+    payload: schemas.EffortProbeIn,
+    db: DBSession = Depends(get_db),
+    user: models.User = Depends(require_user),
+):
+    """An experience-sampling response: a Paas 1-9 rating (or a skip) and the time it covers."""
+    get_owned_session(db, payload.session_id, user)
+    clock = ClockCorrection.for_batch(payload.sent_at_ms)
+    if not crud.add_effort_probe(db, payload, clock):
+        raise HTTPException(status_code=400, detail="Prompt timestamp is too old")
+    db.commit()
+    return {"ok": True}
+
+
 @app.get("/load/{session_id}", response_model=schemas.LoadEstimateOut)
 def get_load(
     session_id: str,

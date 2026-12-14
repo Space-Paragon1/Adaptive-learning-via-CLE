@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -101,6 +101,20 @@ class EffortLabelIn(BaseModel):
     session_id: str
     ts_ms: int
     rating_1_7: int
+    sent_at_ms: int | None = None
+
+class EffortProbeIn(BaseModel):
+    """An experience-sampling response (app/models.py EffortProbe)."""
+    model_config = ConfigDict(extra="forbid")
+    session_id: str
+    # When the prompt appeared, client clock.
+    prompted_at_ms: int
+    rating_1_9: Annotated[int, Field(ge=1, le=9)] | None = None
+    trigger: Literal["timer", "after_problem", "manual"]
+    # What the rating covers: 10 s to 10 min before the prompt.
+    window_ms: Annotated[int, Field(ge=10_000, le=600_000)]
+    problem_id: Annotated[str, Field(max_length=64)] | None = None
+    response_ms: Annotated[int, Field(ge=0, le=3_600_000)] | None = None
     sent_at_ms: int | None = None
 
 # --- Load ---

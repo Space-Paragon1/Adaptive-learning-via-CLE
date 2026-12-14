@@ -1,7 +1,7 @@
 import pytest
 
 from app import models, research
-from tests.test_study import STUDY, _take_test
+from tests.test_study import STUDY, TLX, _take_test
 
 
 def _experiment(client, config):
@@ -67,6 +67,7 @@ def test_learning_gain_has_a_confidence_interval(client, make_client, clock):
         _take_test(c, pre)
         c.post("/sessions", json={"session_id": f"g-{c.user.id}"})
         c.post("/study/learning/finish")
+        c.post("/study/tlx", json={"answers": TLX})
         _take_test(c, post)
     outcomes = [v["study"] for v in client.get(f"/experiments/{exp_id}/results").json()["variants"].values()]
     for o in outcomes:

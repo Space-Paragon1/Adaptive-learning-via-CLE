@@ -19,6 +19,8 @@ export interface StudyOutcome {
   normalized_gain_ci95: [number, number] | null;
   sus_n: number;
   sus_mean: number | null;
+  tlx_n?: number;
+  tlx_mean?: number | null;
   retention_n: number;
   retention_mean: number | null;
 }

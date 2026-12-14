@@ -4,6 +4,8 @@ GET  /study/state              which step the learner is on
 GET  /study/assessment         the current test's items (no answers)
 POST /study/assessment         submit the current test
 POST /study/learning/finish    end the learning phase (after the minimum time)
+GET  /study/tlx                the NASA-TLX subscales
+POST /study/tlx                submit the NASA-TLX
 GET  /study/sus                the SUS items
 POST /study/sus                submit the SUS
 """
@@ -17,7 +19,16 @@ from sqlalchemy.orm import Session
 from .. import crud, models, study
 from ..auth import require_user
 from ..db import get_db
-from ..study_instruments import ASSESSMENT_FORMS, ASSESSMENT_MAX, SUS_ITEMS, public_items, score_assessment, sus_score
+from ..study_instruments import (
+    ASSESSMENT_FORMS,
+    ASSESSMENT_MAX,
+    SUS_ITEMS,
+    TLX_ITEMS,
+    public_items,
+    score_assessment,
+    sus_score,
+    tlx_score,
+)
 from ..timestamps import now_ms
 
 router = APIRouter(prefix="/study", tags=["study"])
@@ -32,6 +43,11 @@ class AssessmentIn(BaseModel):
 class SusIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answers: Annotated[list[Annotated[int, Field(ge=1, le=5)]], Field(min_length=10, max_length=10)]
+
+
+class TlxIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    answers: dict[str, Annotated[int, Field(ge=0, le=100, multiple_of=5)]]
 
 
 def _context(db: Session, user: models.User):
@@ -100,6 +116,24 @@ def finish_learning(user: models.User = Depends(require_user), db: Session = Dep
     if now_ms() < pre.ts_ms + cfg.learning_minutes * 60_000:
         raise HTTPException(status_code=409, detail="The learning phase isn't over yet")
     study.record(db, exp.id, user.id, "learning")
+    _commit(db)
+    return study.state(db, user)
+
+
+@router.get("/tlx")
+def get_tlx(user: models.User = Depends(require_user)):
+    return {"items": TLX_ITEMS, "scale": {"min": 0, "max": 100, "step": 5}}
+
+
+@router.post("/tlx")
+def submit_tlx(payload: TlxIn, user: models.User = Depends(require_user), db: Session = Depends(get_db)):
+    exp, _, stage = _context(db, user)
+    _expect_stage(stage, "tlx")
+    try:
+        score = tlx_score(payload.answers)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    study.record(db, exp.id, user.id, "tlx", answers=payload.answers, score=score, max_score=100)
     _commit(db)
     return study.state(db, user)
 

@@ -136,3 +136,33 @@ def normalized_change(pre: float, post: float, max_score: float) -> float | None
     if pre in (0, max_score):
         return None
     return 0.0
+
+
+# NASA Task Load Index, raw (unweighted) form (Hart & Staveland, 1988; Hart, 2006).
+# Each subscale is 0-100 in steps of 5; higher is always worse (more demand,
+# worse performance). The raw TLX score is the mean of the six.
+TLX_ITEMS = [
+    {"id": "mental", "label": "Mental demand", "question": "How mentally demanding was the task?",
+     "low": "Very low", "high": "Very high"},
+    {"id": "physical", "label": "Physical demand", "question": "How physically demanding was the task?",
+     "low": "Very low", "high": "Very high"},
+    {"id": "temporal", "label": "Temporal demand", "question": "How hurried or rushed was the pace of the task?",
+     "low": "Very low", "high": "Very high"},
+    {"id": "performance", "label": "Performance",
+     "question": "How successful were you in accomplishing what you were asked to do?",
+     "low": "Perfect", "high": "Failure"},
+    {"id": "effort", "label": "Effort",
+     "question": "How hard did you have to work to accomplish your level of performance?",
+     "low": "Very low", "high": "Very high"},
+    {"id": "frustration", "label": "Frustration",
+     "question": "How insecure, discouraged, irritated, stressed, and annoyed were you?",
+     "low": "Very low", "high": "Very high"},
+]
+
+
+def tlx_score(answers: dict[str, int]) -> float:
+    """Raw TLX: the mean of the six 0-100 subscales."""
+    ids = {item["id"] for item in TLX_ITEMS}
+    if set(answers) != ids or any(not (0 <= v <= 100 and v % 5 == 0) for v in answers.values()):
+        raise ValueError("TLX needs all six subscales, each 0-100 in steps of 5")
+    return round(sum(answers.values()) / len(answers), 2)

@@ -19,7 +19,8 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..auth import ROLES, require_admin
 from ..db import get_db
-from ..features import aggregate_window
+from ..features import SessionWindows
+from ..labels import all_labels
 from ..settings import settings
 
 logger = logging.getLogger(__name__)
@@ -42,20 +43,28 @@ FEATURE_COLS = [
 
 
 def _export_training_data(db: Session) -> int:
-    """Build training_data.csv from real EffortLabel rows + matching feature windows."""
-    labels = db.execute(select(models.EffortLabel).order_by(models.EffortLabel.session_id)).scalars().all()
+    """Build training_data.csv from real labels and the feature window each one describes.
+
+    ``effort`` is 0..1 (app/labels.py); ``effort_label`` is the same on the
+    1-7 scale the current training script expects.
+    """
+    labels = all_labels(db)
     if not labels:
         return 0
 
     rows = []
+    windows: SessionWindows | None = None
     for lbl in labels:
         try:
-            feat = aggregate_window(db, lbl.session_id, lbl.ts_ms)
+            if windows is None or windows.session_id != lbl.session_id:
+                windows = SessionWindows(db, lbl.session_id)
+            feat = windows.features(lbl.ts_ms, lbl.window_ms)
             row = {col: feat.get(col, 0.0) for col in FEATURE_COLS}
-            row["effort_label"] = lbl.rating_1_7
+            row.update(session_id=lbl.session_id, window_ms=lbl.window_ms, source=lbl.source,
+                       effort=round(lbl.effort, 4), effort_label=round(1 + 6 * lbl.effort, 3))
             rows.append(row)
         except Exception:
-            logger.exception("Skipping label %s: could not build its feature window", lbl.id)
+            logger.exception("Skipping a label in session %s: could not build its feature window", lbl.session_id)
             continue
 
     if not rows:
@@ -63,7 +72,9 @@ def _export_training_data(db: Session) -> int:
 
     import csv
     with open(DATA_PATH, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FEATURE_COLS + ["effort_label"])
+        writer = csv.DictWriter(
+            f, fieldnames=["session_id", "window_ms", "source", *FEATURE_COLS, "effort", "effort_label"],
+        )
         writer.writeheader()
         writer.writerows(rows)
 

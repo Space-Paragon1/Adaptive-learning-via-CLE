@@ -29,6 +29,7 @@ function OutcomeTable({ variants }: { variants: Record<string, ArmResult> }) {
                 <th className="py-2 pr-4" title="Mean normalized change (Marx & Cummings, 2007), with 95% CI">
                   Learning gain [95% CI]
                 </th>
+                <th className="py-2 pr-4" title="Raw NASA-TLX workload, 0-100 (lower is less demanding)">TLX</th>
                 <th className="py-2 pr-4">SUS</th>
                 <th className="py-2 pr-4">Retention</th>
               </>
@@ -53,6 +54,7 @@ function OutcomeTable({ variants }: { variants: Record<string, ArmResult> }) {
                     {withCi(v.study?.normalized_gain_mean ?? null, v.study?.normalized_gain_ci95 ?? null)}{" "}
                     <span className="text-gray-500 font-normal">n={v.study?.normalized_gain_n ?? 0}</span>
                   </td>
+                  <td className="py-2 pr-4">{v.study?.tlx_mean?.toFixed(1) ?? "–"}</td>
                   <td className="py-2 pr-4">{v.study?.sus_mean?.toFixed(1) ?? "–"}</td>
                   <td className="py-2 pr-4">{pct(v.study?.retention_mean)}</td>
                 </>

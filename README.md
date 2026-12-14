@@ -228,7 +228,7 @@ adaptive-load-tutor/
 │   │       ├── api.ts
 │   │       ├── faceMeshProcessor.ts
 │   │       └── types.ts
-│   └── src/__tests__/                 # Jest test suite (2 files)
+│   └── src/__tests__/                 # Jest unit tests
 ├── ml/
 │   ├── train_config.yaml              # Model hyperparameters
 │   ├── generate_synthetic_data.py     # Bootstrap 600 training samples
@@ -260,7 +260,8 @@ Full interactive docs at **http://localhost:8000/docs**
 | POST | `/events/batch` | Ingest telemetry (120 req/min limit); payloads validated per event |
 | GET | `/events/schema` | The versioned telemetry event schema (JSON Schema, public) |
 | POST | `/webcam/batch` | Ingest webcam features (60 req/min limit) |
-| POST | `/labels/effort` | Submit effort rating 1–7 (30 req/min limit) |
+| POST | `/labels/effort` | Legacy effort rating 1–7 (30 req/min limit) |
+| POST | `/labels/paas` | Experience-sampling response: Paas 1–9 mental effort (or a skip), the prompt time and the window it covers |
 | GET | `/load/{session_id}` | Get cognitive load estimate |
 | GET | `/problems` | List all problems |
 | GET | `/problems/{id}` | Problem detail with hints |
@@ -301,11 +302,20 @@ sizes against their weights, participants per arm within each pre-test stratum, 
 pre-test difference between arms (Hedges' g, judged by What Works Clearinghouse thresholds). A
 heatmap shows the estimated load per problem and arm. See `backend/app/research.py`.
 
+### Effort labels (experience sampling)
+While learners work, the tutor asks for a **Paas 1–9 mental-effort rating** every ~3 minutes (only
+while they are active), after each solved problem (unless it asked under a minute ago), and whenever
+they click "Rate my effort". The prompt doesn't take focus and closes as a skip after a minute.
+Each rating describes the 1–3 minutes before the prompt *appeared*, and its feature window for
+training and correlations is exactly that stretch (`backend/app/labels.py`). Old 1–7 slider labels
+are pooled on a 0–1 scale with their original 10 s window.
+
 ### Study flow
 Add a `study` block to an experiment's config to run it as a study:
 `{"variants": {...}, "study": {"learning_minutes": 20, "retention_days": 7}}` (`retention_days` is
 optional). Every consenting learner then goes through, in order: a **pre-test** → the tutor for at
-least `learning_minutes` (the **learning phase**, which they end themselves) → a **post-test** → the
+least `learning_minutes` (the **learning phase**, which they end themselves) → **NASA-TLX** about the
+learning phase → a **post-test** → the
 **System Usability Scale** → and, if set, a **retention test** that opens `retention_days` later.
 The server enforces the order: tutoring sessions only start during the learning phase.
 

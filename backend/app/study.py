@@ -1,4 +1,4 @@
-"""The study flow: consent → pre-test → learning → post-test → SUS → (retention).
+"""The study flow: consent → pre-test → learning → NASA-TLX → post-test → SUS → (retention).
 
 A study runs when the active experiment's config has a ``study`` block
 (app/experiments.py). Every consenting user then goes through the steps in
@@ -10,6 +10,7 @@ the learning phase, and each step can be completed once.
   per participant; the retention test uses form C.
 * **learning**: the tutor, for at least ``learning_minutes`` after the
   pre-test. The learner ends it themselves.
+* **tlx**: raw NASA-TLX about the learning phase, right after it ends.
 * **sus**: the System Usability Scale.
 * **retention** (optional): opens ``retention_days`` after the SUS.
 
@@ -29,7 +30,7 @@ from .experiments import ExperimentConfig, StudyConfig, active_experiment, parse
 from .study_instruments import ASSESSMENT_MAX, normalized_change
 from .timestamps import now_ms
 
-STEPS = ("pretest", "learning", "posttest", "sus", "retention")
+STEPS = ("pretest", "learning", "tlx", "posttest", "sus", "retention")
 TESTS = ("pretest", "posttest", "retention")
 DAY_MS = 86_400_000
 
@@ -56,7 +57,7 @@ def steps_done(db: Session, experiment_id: str, user_id: str) -> dict[str, model
 
 def stage_of(cfg: StudyConfig, done: dict[str, models.StudyStep], now: int) -> str:
     """The step the user is on, or ``retention_wait`` / ``done``."""
-    for step in ("pretest", "learning", "posttest", "sus"):
+    for step in ("pretest", "learning", "tlx", "posttest", "sus"):
         if step not in done:
             return step
     if cfg.retention_days is None:
@@ -132,7 +133,7 @@ def outcomes(db: Session, experiment_id: str) -> dict[str, dict[str, Any]]:
     cfg = parse_config(exp.config or {}) if exp else None
     arms = set(variant_of.values()) | set(cfg.variants if cfg else ())
     collected: dict[str, dict[str, list[float]]] = {
-        v: {"pretest": [], "posttest": [], "retention": [], "gain": [], "sus": []} for v in arms
+        v: {"pretest": [], "posttest": [], "retention": [], "gain": [], "sus": [], "tlx": []} for v in arms
     }
     for user_id, steps in by_user.items():
         v = variant_of.get(user_id)
@@ -148,9 +149,10 @@ def outcomes(db: Session, experiment_id: str) -> dict[str, dict[str, Any]]:
             g = normalized_change(pre.score, post.score, pre.max_score or ASSESSMENT_MAX)
             if g is not None:
                 c["gain"].append(g)
-        sus = steps.get("sus")
-        if sus is not None and sus.score is not None:
-            c["sus"].append(sus.score)
+        for survey in ("sus", "tlx"):
+            answered = steps.get(survey)
+            if answered is not None and answered.score is not None:
+                c[survey].append(answered.score)
 
     return {
         v: {
@@ -159,6 +161,7 @@ def outcomes(db: Session, experiment_id: str) -> dict[str, dict[str, Any]]:
             "normalized_gain_n": len(c["gain"]), "normalized_gain_mean": _mean(c["gain"]),
             "normalized_gain_ci95": _ci95(c["gain"]),
             "sus_n": len(c["sus"]), "sus_mean": _mean(c["sus"]),
+            "tlx_n": len(c["tlx"]), "tlx_mean": _mean(c["tlx"]),
             "retention_n": len(c["retention"]), "retention_mean": _mean(c["retention"]),
         }
         for v, c in collected.items()

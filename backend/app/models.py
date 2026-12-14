@@ -42,6 +42,7 @@ class Session(Base):
     events = relationship("Event", back_populates="session", cascade="all, delete-orphan")
     webcam = relationship("WebcamFeature", back_populates="session", cascade="all, delete-orphan")
     labels = relationship("EffortLabel", back_populates="session", cascade="all, delete-orphan")
+    probes = relationship("EffortProbe", cascade="all, delete-orphan")
     submissions = relationship("Submission", back_populates="session", cascade="all, delete-orphan")
     experiment_assignment = relationship(
         "ExperimentAssignment", back_populates="session", uselist=False, cascade="all, delete-orphan"
@@ -108,6 +109,31 @@ class EffortLabel(Base):
     session = relationship("Session", back_populates="labels")
 
 Index("ix_labels_session_ts", EffortLabel.session_id, EffortLabel.ts_ms)
+
+
+class EffortProbe(Base):
+    """One experience-sampling prompt: a Paas (1992) 1-9 mental-effort rating, or a skip.
+
+    ``ts_ms`` is when the prompt appeared (server time), and the rating describes
+    the ``window_ms`` before it: the label's feature window ends there, not at
+    the moment the learner answered.
+    """
+    __tablename__ = "effort_probes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    client_ts_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    received_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # None when skipped or timed out.
+    rating_1_9: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # "timer" (every few minutes), "after_problem" or "manual"
+    trigger: Mapped[str] = mapped_column(String, nullable=False)
+    window_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    problem_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    response_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+Index("ix_probes_session_ts", EffortProbe.session_id, EffortProbe.ts_ms)
 
 
 class Submission(Base):

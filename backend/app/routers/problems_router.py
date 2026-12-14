@@ -3,10 +3,10 @@ import time as _time
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .. import crud, models, schemas
+from .. import crud, experiments, models, schemas
 from ..auth import get_owned_session, require_user
 from ..db import get_db
-from ..features import aggregate_window
+from ..features import aggregate_window, heuristic_load_score
 from ..ml_inference import predict_load
 from ..observability import observe_grading
 from ..problems import get_all_problems, get_problem
@@ -34,10 +34,18 @@ def get_problem_detail(problem_id: str):
     return p
 
 
-def _current_load_label(db: Session, session_id: str) -> str | None:
-    """Estimate current load through the single shared path (ML model, else heuristic)."""
+def _current_load_label(db: Session, session_id: str, sequencing: str = "ml") -> str | None:
+    """The load label that drives sequencing, as the learner's variant says.
+
+    ``ml``: the shared path (model, else heuristic). ``heuristic``: the rule-based
+    estimate only. ``fixed``: no adaptation to load.
+    """
+    if sequencing == "fixed":
+        return None
     try:
         feat = aggregate_window(db, session_id, now_ms())
+        if sequencing == "heuristic":
+            return heuristic_load_score(feat)[2]
         _, _, label, _ = predict_load(feat)
         return label
     except Exception:
@@ -48,7 +56,13 @@ def _choose_next(db: Session, session_id: str, current_difficulty: int | None) -
     solved = crud.get_solved_problem_ids(db, session_id)
     if current_difficulty is None:
         current_difficulty = crud.get_last_solved_difficulty(db, session_id)
-    return select_next_problem(solved, _current_load_label(db, session_id), current_difficulty)
+    assigned = experiments.variant_for_session(db, session_id)
+    sequencing = assigned[1].sequencing if assigned else experiments.DEFAULT_VARIANT.sequencing
+    choice = select_next_problem(solved, _current_load_label(db, session_id, sequencing), current_difficulty)
+    if assigned:
+        experiments.log_exposure(db, assigned[0], "sequencing", session_id)
+        db.commit()
+    return choice
 
 
 @router.get("/next/{session_id}", response_model=schemas.ProblemOut)

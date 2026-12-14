@@ -74,7 +74,7 @@ def test_ab_results_with_experiment(client, seeded_session):
     # Create an experiment
     exp_resp = client.post("/experiments", json={
         "name": "test-exp",
-        "config": {"weights": {"control": 50, "heuristic": 50}},
+        "config": {"variants": {"control": {"sequencing": "fixed"}, "heuristic": {"sequencing": "heuristic"}}},
     })
     assert exp_resp.status_code == 200
 

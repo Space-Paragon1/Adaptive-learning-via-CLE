@@ -4,9 +4,9 @@ import path from "node:path";
 // Starts the API (SQLite, local grader) and the production frontend build,
 // then drives a real browser through them.
 const root = path.resolve(__dirname, "..");
-const API_PORT = 8765;
-const WEB_PORT = 3765;
-const dbFile = path.join(__dirname, ".e2e.db");
+export const API_PORT = 8765;
+export const WEB_PORT = 3765;
+export const dbFile = path.join(__dirname, ".e2e.db");
 
 export default defineConfig({
   testDir: "./tests",

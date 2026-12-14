@@ -140,17 +140,42 @@ class Experiment(Base):
 
 
 class ExperimentAssignment(Base):
+    """A user's variant in one experiment (see app/experiments.py).
+
+    Rows from before per-user assignment have a session_id and no user_id.
+    """
     __tablename__ = "experiment_assignments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
+    session_id: Mapped[str | None] = mapped_column(String, ForeignKey("sessions.id"), nullable=True)
+    user_id: Mapped[str | None] = mapped_column(String, ForeignKey("users.id"), nullable=True)
     experiment_id: Mapped[str] = mapped_column(String, ForeignKey("experiments.id"), nullable=False)
     variant: Mapped[str] = mapped_column(String, nullable=False)
+    stratum: Mapped[str | None] = mapped_column(String, nullable=True)
+    assigned_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     session = relationship("Session", back_populates="experiment_assignment")
     experiment = relationship("Experiment", back_populates="assignments")
 
 Index("ix_assignment_session", ExperimentAssignment.session_id)
+Index("ux_assignment_experiment_user", ExperimentAssignment.experiment_id, ExperimentAssignment.user_id, unique=True)
+
+
+class ExperimentExposure(Base):
+    """One moment a variant changed what the learner got."""
+    __tablename__ = "experiment_exposures"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    experiment_id: Mapped[str] = mapped_column(String, ForeignKey("experiments.id"), nullable=False)
+    user_id: Mapped[str | None] = mapped_column(String, ForeignKey("users.id"), nullable=True)
+    session_id: Mapped[str | None] = mapped_column(String, ForeignKey("sessions.id"), nullable=True)
+    variant: Mapped[str] = mapped_column(String, nullable=False)
+    # "session" (UI settings applied) or "sequencing" (a next-problem decision)
+    surface: Mapped[str] = mapped_column(String, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+Index("ix_exposure_experiment", ExperimentExposure.experiment_id, ExperimentExposure.variant)
+Index("ix_exposure_user", ExperimentExposure.user_id)
 
 
 class ConsentRecord(Base):

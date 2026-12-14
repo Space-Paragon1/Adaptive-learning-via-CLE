@@ -57,6 +57,7 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
   // Create the session on the backend (and update its consent flags). Every
   // session-scoped call waits for this: the API rejects unknown sessions.
   const [sessionReady, setSessionReady] = useState(false);
+  const [showLoad, setShowLoad] = useState(false);
   useEffect(() => {
     if (!sessionId) return;
     postJSON("/sessions", {
@@ -64,7 +65,11 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
       consent_telemetry: consent.telemetry,
       consent_webcam: consentWebcam,
     })
-      .then(() => setSessionReady(true))
+      .then((s: { show_load?: boolean }) => {
+        // The study arm decides whether the learner sees their load estimate.
+        setShowLoad(s.show_load !== false);
+        setSessionReady(true);
+      })
       .catch(() => {});
   }, [sessionId, consentWebcam, consent.telemetry]);
 
@@ -482,10 +487,12 @@ export default function Tutor({ consent }: { consent: TutorConsent }) {
 
           {/* Right column: gauge + hints + webcam */}
           <div className="flex-[1.5] space-y-4 min-w-[280px]">
-            <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-              <h3 className="text-xs font-semibold text-gray-400 uppercase mb-3">Cognitive Load</h3>
-              <LoadGauge load={load} />
-            </div>
+            {showLoad && (
+              <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
+                <h3 className="text-xs font-semibold text-gray-400 uppercase mb-3">Cognitive Load</h3>
+                <LoadGauge load={load} />
+              </div>
+            )}
 
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
               <HintPanel

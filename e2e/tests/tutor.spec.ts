@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { expect, request, test, type Page } from "@playwright/test";
+import { API_PORT, WEB_PORT, dbFile } from "../playwright.config";
 
 const SOLUTIONS: Record<string, string> = {
   "Sum of Two Numbers": "function sum(a, b) { return a + b; }",
@@ -50,6 +53,8 @@ test("register, run tests locally, submit, and rate effort", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
   const title = await currentTitle(page);
   const editor = page.getByLabel("Code editor");
+  // No experiment running: the default experience shows the load gauge.
+  await expect(page.getByRole("heading", { name: "Cognitive Load" })).toBeVisible();
 
   // A wrong answer in the browser runner: instant feedback, not a submission.
   await editor.fill(SOLUTIONS[title].replace(/return /, "return 0 && "));
@@ -185,4 +190,41 @@ test.describe("webcam", () => {
     await page.getByLabel("Enable").uncheck();
     await expect(page.getByText("Webcam: Off")).toBeVisible();
   });
+});
+
+test("an experiment arm decides whether the learner sees the load gauge", async ({ page }) => {
+  // A researcher (role set with the CLI, as in a real study) starts an
+  // experiment whose arms both hide the gauge.
+  const api = await request.newContext({
+    baseURL: `http://127.0.0.1:${API_PORT}`,
+    extraHTTPHeaders: { Origin: `http://localhost:${WEB_PORT}` },
+  });
+  const researcher = `researcher-${Date.now()}@example.com`;
+  expect((await api.post("/auth/register", {
+    data: { email: researcher, password: "password123", display_name: "R" },
+  })).ok()).toBe(true);
+  execFileSync("python", ["-m", "app.cli", "set-role", researcher, "researcher"], {
+    cwd: path.join(__dirname, "..", "..", "backend"),
+    env: { ...process.env, DATABASE_URL: `sqlite:///${dbFile}` },
+  });
+  const created = await api.post("/experiments", {
+    data: { name: "e2e", config: { variants: { a: { show_load: false }, b: { show_load: false, sequencing: "fixed" } } } },
+  });
+  expect(created.ok()).toBe(true);
+  const expId = (await created.json()).id;
+
+  try {
+    await register(page, `arm-${Date.now()}@example.com`);
+    await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cognitive Load" })).toHaveCount(0);
+
+    const results = await (await api.get(`/experiments/${expId}/results`)).json();
+    const arms = Object.values(results.variants) as { participants: number; exposures: number }[];
+    expect(arms.reduce((n, v) => n + v.participants, 0)).toBe(1);
+    expect(arms.reduce((n, v) => n + v.exposures, 0)).toBeGreaterThanOrEqual(2); // session + first problem
+  } finally {
+    // Stop it so it can't affect other tests.
+    await api.patch(`/experiments/${expId}`, { data: { active: false } });
+    await api.dispose();
+  }
 });

@@ -283,8 +283,14 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/analytics/feature_correlations` | Pearson r per feature vs effort |
 | GET | `/analytics/ab_results` | Variant comparison across all experiments |
 | GET | `/analytics/export/csv` | Stream all events as CSV |
-| POST | `/experiments` | Create A/B experiment |
-| GET | `/experiments/{id}/results` | Variant stats + chi-squared p-value |
+| POST | `/experiments` | Create an A/B experiment: `{"variants": {"control": {"sequencing": "fixed", "show_load": false}, "adaptive": {"sequencing": "ml"}}}` |
+| PATCH | `/experiments/{id}` | Start or stop it (`{"active": false}`) |
+| GET | `/experiments/{id}/results` | Per arm: participants, sessions, exposures, submissions, chi-squared p-value |
+
+Each learner is assigned to one arm per experiment, on their first session while it runs, balanced
+across arms. The arm sets how the next problem is chosen (`fixed`, `heuristic` or `ml`) and whether
+the load gauge is shown. Every time an arm takes effect, an exposure row is logged. Details are in
+`backend/app/experiments.py`.
 
 ### Admin
 | Method | Endpoint | Purpose |

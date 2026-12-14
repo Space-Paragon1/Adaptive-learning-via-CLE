@@ -8,7 +8,7 @@ interface Session {
   user_email: string;
   created_at: string;
   event_count: number;
-  mean_load: number;
+  mean_load: number | null;
   problems_attempted: number;
   problems_solved: number;
 }

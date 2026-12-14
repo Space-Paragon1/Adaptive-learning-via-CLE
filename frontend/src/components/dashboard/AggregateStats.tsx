@@ -5,7 +5,8 @@ interface AggregateStatsProps {
     total_sessions: number;
     total_events: number;
     total_users: number;
-    mean_load_score: number;
+    // Null until learners have rated their effort.
+    mean_load_score: number | null;
   };
 }
 
@@ -17,8 +18,8 @@ const cards = [
 ] as const;
 
 export default function AggregateStats({ stats }: AggregateStatsProps) {
-  const format = (key: string, value: number) =>
-    key === "mean_load_score" ? value.toFixed(3) : value.toLocaleString();
+  const format = (key: string, value: number | null) =>
+    value == null ? "–" : key === "mean_load_score" ? value.toFixed(3) : value.toLocaleString();
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

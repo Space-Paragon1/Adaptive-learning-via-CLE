@@ -175,6 +175,7 @@ class ExperimentResultsOut(BaseModel):
     variants: dict[str, Any]
     p_value: float | None = None
     significant: bool = False
+    balance: dict[str, Any] | None = None
 
 # --- Analytics ---
 

@@ -45,7 +45,7 @@ async function researcherApi() {
     cwd: path.join(__dirname, "..", "..", "backend"),
     env: { ...process.env, DATABASE_URL: `sqlite:///${dbFile}` },
   });
-  return api;
+  return Object.assign(api, { email: researcher });
 }
 
 async function currentTitle(page: Page): Promise<string> {
@@ -234,7 +234,7 @@ test("an experiment arm decides whether the learner sees the load gauge", async 
   }
 });
 
-test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ page }) => {
+test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ page, browser }) => {
   const api = await researcherApi();
   const created = await api.post("/experiments", {
     data: { name: "e2e-study", config: { variants: { a: {}, b: {} }, study: { learning_minutes: 0 } } },
@@ -283,6 +283,27 @@ test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ p
     const outcomes = Object.values(results.variants).map((v) => (v as { study: Record<string, number> }).study);
     expect(outcomes.reduce((n, o) => n + o.posttest_n, 0)).toBe(1);
     expect(outcomes.find((o) => o.sus_n === 1)?.sus_mean).toBe(50);
+
+    // The researcher sees it on the dashboard: learning gain, balance checks, load per problem.
+    const rctx = await browser.newContext();
+    const rpage = await rctx.newPage();
+    await rpage.goto("/");
+    await rpage.getByPlaceholder("Email").fill(api.email);
+    await rpage.getByPlaceholder("Password").fill("password123");
+    await rpage.getByRole("button", { name: "Sign In" }).click();
+    await rpage.getByRole("link", { name: "Dashboard" }).click();
+    await expect(rpage.getByRole("combobox", { name: "Experiment" })).toHaveValue(expId);
+    const outcomeTable = rpage.getByRole("table", { name: "Outcomes per arm" });
+    await expect(outcomeTable.getByRole("columnheader", { name: /Learning gain/ })).toBeVisible();
+    await expect(outcomeTable.getByRole("row")).toHaveCount(3); // header + two arms
+    await expect(rpage.getByRole("status").filter({ hasText: "Sample ratio" })).toContainText("OK");
+    await expect(rpage.getByRole("status").filter({ hasText: "Pre-test equivalence" })).toBeVisible();
+    // The learner spent under a second in the tutor, so there may be no activity to show yet.
+    await expect(
+      rpage.getByRole("table", { name: "Cognitive load per problem and arm" })
+        .or(rpage.getByText("No problem activity recorded yet.")),
+    ).toBeVisible();
+    await rctx.close();
   } finally {
     await api.patch(`/experiments/${expId}`, { data: { active: false } });
     await api.dispose();

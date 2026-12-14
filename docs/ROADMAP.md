@@ -212,9 +212,9 @@ Goal: everything the README claims actually works.
 - [ ] **Preregistration.** Preregister on OSF: hypotheses, primary outcome (normalized learning gain), and the analysis plan (mixed-effects with random intercepts per participant).
 - [ ] **IRB.** Get IRB approval before collecting real data. Phase 1's auth and data-protection work is required for that.
 - [ ] **Pilot.** Run a pilot with 8–12 people first to fix UX issues and check the instruments. Then run the main study.
-- [ ] **Researcher dashboard.** Replace `completion_rate` with learning gain, show assignment balance checks, and show per-problem load heatmaps.
+- [x] ~~**Researcher dashboard.** Replace `completion_rate` with learning gain, show assignment balance checks, and show per-problem load heatmaps.~~
 
-> **Phase 5 status (2026-12-14):** A/B wiring and the study flow done.
+> **Phase 5 status (2026-12-14):** A/B wiring, the study flow and the researcher dashboard done.
 > - **A/B wiring:** each user gets one arm per experiment (`ExperimentAssignment.user_id`,
 >   unique per experiment), made on their first session while the experiment runs. Arms are
 >   balanced within strata by weighted minimisation with random tie-breaks. The arm decides
@@ -234,6 +234,14 @@ Goal: everything the README claims actually works.
 >   Cummings, 2007) and SUS per arm. Study steps are included in data export and deletion.
 >   **Still to do:** the items are a first draft; the pilot should check their difficulty
 >   and reliability before the main study.
+> - **Researcher dashboard:** pick an experiment to see each arm's pre/post/retention scores,
+>   SUS, and normalized learning gain with a 95% CI (table plus a forest plot); completion rate
+>   is gone. Balance checks: sample-ratio mismatch (chi-squared vs the configured weights,
+>   flagged at p < 0.01), participants per arm within each pre-test stratum, and the largest
+>   pre-test Hedges' g between arms against What Works Clearinghouse thresholds (0.05 / 0.25).
+>   The load heatmap estimates load every 10 s while a learner is active, attributes it to the
+>   problem they were on, and shows mean load or time at high load per problem and arm. Also
+>   fixed: the summary cards crashed when no effort ratings existed yet.
 
 ### Phase 6: World-class differentiation (ongoing)
 

@@ -2,9 +2,10 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import crud, experiments, schemas, study
+from .. import crud, experiments, models, research, schemas, study
 from ..auth import require_researcher
 from ..db import get_db
 
@@ -24,6 +25,22 @@ def create_experiment(payload: schemas.ExperimentCreate, db: Session = Depends(g
     db.commit()
     db.refresh(exp)
     return {"id": exp.id, "name": exp.name, "config": exp.config, "active": exp.active}
+
+
+@router.get("")
+def list_experiments(db: Session = Depends(get_db)):
+    """All experiments, newest first, with their participant counts (2 queries)."""
+    A = models.ExperimentAssignment
+    counts: dict[str, int] = {e: n for e, n in db.execute(
+        select(A.experiment_id, func.count(A.id)).where(A.user_id.is_not(None)).group_by(A.experiment_id)
+    ).all()}
+    rows = db.execute(select(models.Experiment).order_by(models.Experiment.created_at.desc())).scalars().all()
+    return [
+        {"id": e.id, "name": e.name, "active": e.active, "config": e.config,
+         "created_at": e.created_at.isoformat() if e.created_at else None,
+         "participants": counts.get(e.id, 0), "study": bool((e.config or {}).get("study"))}
+        for e in rows
+    ]
 
 
 @router.get("/{experiment_id}", response_model=schemas.ExperimentOut)
@@ -56,6 +73,11 @@ def get_experiment_results(experiment_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Experiment not found")
 
     variants = crud.variant_submission_stats(db, experiment_id)
+    # Every configured arm is listed, including ones nobody is in yet.
+    cfg = experiments.parse_config(exp.config or {})
+    for v in (cfg.variants if cfg else {}):
+        variants.setdefault(v, {"participants": 0, "sessions": 0, "exposures": 0, "total_submissions": 0,
+                                "correct_submissions": 0, "completion_rate": 0.0})
     # Learning outcomes when the experiment ran the study flow.
     for v, outcome in study.outcomes(db, experiment_id).items():
         if v in variants:
@@ -86,4 +108,5 @@ def get_experiment_results(experiment_id: str, db: Session = Depends(get_db)):
         "variants": variants,
         "p_value": p_value,
         "significant": significant,
+        "balance": research.balance(db, exp),
     }

@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models
-from .experiments import ExperimentConfig, StudyConfig, active_experiment
+from .experiments import ExperimentConfig, StudyConfig, active_experiment, parse_config
 from .study_instruments import ASSESSMENT_MAX, normalized_change
 from .timestamps import now_ms
 
@@ -101,8 +101,20 @@ def _mean(xs: list[float]) -> float | None:
     return round(sum(xs) / len(xs), 3) if xs else None
 
 
+def _ci95(xs: list[float]) -> list[float] | None:
+    """t-based 95% confidence interval of the mean; None below two values."""
+    if len(xs) < 2:
+        return None
+    from scipy.stats import t
+
+    m = sum(xs) / len(xs)
+    sd = (sum((x - m) ** 2 for x in xs) / (len(xs) - 1)) ** 0.5
+    half = float(t.ppf(0.975, len(xs) - 1)) * sd / len(xs) ** 0.5
+    return [round(m - half, 3), round(m + half, 3)]
+
+
 def outcomes(db: Session, experiment_id: str) -> dict[str, dict[str, Any]]:
-    """Per-variant learning outcomes of a study (2 queries).
+    """Per-variant learning outcomes of a study (3 queries).
 
     Scores are fractions of the test maximum. ``normalized_gain`` is the mean
     normalized change from pre- to post-test (Marx & Cummings, 2007) over
@@ -116,8 +128,11 @@ def outcomes(db: Session, experiment_id: str) -> dict[str, dict[str, Any]]:
     for row in db.execute(select(T).where(T.experiment_id == experiment_id)).scalars():
         by_user.setdefault(row.user_id, {})[row.step] = row
 
+    exp = db.get(models.Experiment, experiment_id)
+    cfg = parse_config(exp.config or {}) if exp else None
+    arms = set(variant_of.values()) | set(cfg.variants if cfg else ())
     collected: dict[str, dict[str, list[float]]] = {
-        v: {"pretest": [], "posttest": [], "retention": [], "gain": [], "sus": []} for v in set(variant_of.values())
+        v: {"pretest": [], "posttest": [], "retention": [], "gain": [], "sus": []} for v in arms
     }
     for user_id, steps in by_user.items():
         v = variant_of.get(user_id)
@@ -142,6 +157,7 @@ def outcomes(db: Session, experiment_id: str) -> dict[str, dict[str, Any]]:
             "pretest_n": len(c["pretest"]), "pretest_mean": _mean(c["pretest"]),
             "posttest_n": len(c["posttest"]), "posttest_mean": _mean(c["posttest"]),
             "normalized_gain_n": len(c["gain"]), "normalized_gain_mean": _mean(c["gain"]),
+            "normalized_gain_ci95": _ci95(c["gain"]),
             "sus_n": len(c["sus"]), "sus_mean": _mean(c["sus"]),
             "retention_n": len(c["retention"]), "retention_mean": _mean(c["retention"]),
         }

@@ -283,15 +283,23 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/analytics/sessions/{id}/timeline` | Load over time for a session |
 | GET | `/analytics/feature_correlations` | Pearson r per feature vs effort |
 | GET | `/analytics/ab_results` | Variant comparison across all experiments |
+| GET | `/analytics/problem_load` | Load per problem (`?experiment_id=` splits it by arm): the dashboard heatmap |
 | GET | `/analytics/export/csv` | Stream all events as CSV |
+| GET | `/experiments` | All experiments with participant counts |
 | POST | `/experiments` | Create an A/B experiment: `{"variants": {"control": {"sequencing": "fixed", "show_load": false}, "adaptive": {"sequencing": "ml"}}}` |
 | PATCH | `/experiments/{id}` | Start or stop it (`{"active": false}`) |
-| GET | `/experiments/{id}/results` | Per arm: participants, sessions, exposures, submissions, chi-squared p-value; in a study, mean pre/post/retention scores, normalized learning gain and SUS |
+| GET | `/experiments/{id}/results` | Per arm: participants, sessions, exposures, submissions, chi-squared p-value; in a study, mean pre/post/retention scores, normalized learning gain (95% CI) and SUS; balance checks |
 
 Each learner is assigned to one arm per experiment, on their first session while it runs, balanced
 across arms. The arm sets how the next problem is chosen (`fixed`, `heuristic` or `ml`) and whether
 the load gauge is shown. Every time an arm takes effect, an exposure row is logged. Details are in
 `backend/app/experiments.py`.
+
+The **researcher dashboard** (`/dashboard`) shows, for the selected experiment, each arm's learning
+gain with its 95% confidence interval, and three balance checks: a sample-ratio-mismatch test of arm
+sizes against their weights, participants per arm within each pre-test stratum, and the largest
+pre-test difference between arms (Hedges' g, judged by What Works Clearinghouse thresholds). A
+heatmap shows the estimated load per problem and arm. See `backend/app/research.py`.
 
 ### Study flow
 Add a `study` block to an experiment's config to run it as a study:

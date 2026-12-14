@@ -8,24 +8,20 @@ import AggregateStats from "../../components/dashboard/AggregateStats";
 import SessionsTable from "../../components/dashboard/SessionsTable";
 import LoadTimeline from "../../components/dashboard/LoadTimeline";
 import FeatureCorrelation from "../../components/dashboard/FeatureCorrelation";
-import ABResultsChart from "../../components/dashboard/ABResultsChart";
+import ExperimentPanel from "../../components/dashboard/ExperimentPanel";
+import ProblemLoadHeatmap from "../../components/dashboard/ProblemLoadHeatmap";
+import type { ExperimentSummary } from "../../lib/dashboard";
 
 interface AggregateData {
   total_sessions: number;
   total_events: number;
   total_users: number;
-  mean_load_score: number;
+  mean_load_score: number | null;
 }
 
 interface CorrelationData {
   correlations: Record<string, number>;
   sample_size: number;
-}
-
-interface ABVariant {
-  sessions: number;
-  completion_rate: number;
-  correct_submissions: number;
 }
 
 export default function DashboardPage() {
@@ -60,7 +56,8 @@ export default function DashboardPage() {
 function DashboardContent() {
   const [aggregate, setAggregate] = useState<AggregateData | null>(null);
   const [correlations, setCorrelations] = useState<CorrelationData | null>(null);
-  const [abVariants, setAbVariants] = useState<Record<string, ABVariant>>({});
+  const [experiments, setExperiments] = useState<ExperimentSummary[]>([]);
+  const [experimentId, setExperimentId] = useState<string | null>(null);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -68,11 +65,16 @@ function DashboardContent() {
     Promise.allSettled([
       getJSON("/analytics/aggregate"),
       getJSON("/analytics/feature_correlations"),
-      getJSON("/analytics/ab_results"),
-    ]).then(([aggResult, corrResult, abResult]) => {
+      getJSON("/experiments"),
+    ]).then(([aggResult, corrResult, expResult]) => {
       if (aggResult.status === "fulfilled") setAggregate(aggResult.value);
       if (corrResult.status === "fulfilled") setCorrelations(corrResult.value);
-      if (abResult.status === "fulfilled") setAbVariants(abResult.value.variants ?? {});
+      if (expResult.status === "fulfilled") {
+        const list: ExperimentSummary[] = expResult.value;
+        setExperiments(list);
+        // Default to the running experiment, else the newest.
+        setExperimentId((list.find((e) => e.active) ?? list[0])?.id ?? null);
+      }
       setLoading(false);
     });
   }, []);
@@ -107,7 +109,7 @@ function DashboardContent() {
           />
         </section>
 
-        {/* Grid: Timeline, Correlations, A/B Results */}
+        {/* Grid: Timeline, Correlations */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Load Timeline */}
           <section className="bg-slate-800 border border-slate-700 rounded-xl p-6">
@@ -142,20 +144,49 @@ function DashboardContent() {
             )}
           </section>
 
-          {/* A/B Results */}
-          <section className="bg-slate-800 border border-slate-700 rounded-xl p-6 lg:col-span-2">
-            <h2 className="text-xl font-semibold text-white mb-4">
-              A/B Experiment Results
-            </h2>
-            {Object.keys(abVariants).length > 0 ? (
-              <ABResultsChart variants={abVariants} />
-            ) : (
-              <div className="flex items-center justify-center py-12 text-gray-500">
-                {loading ? "Loading..." : "No A/B test results available."}
-              </div>
-            )}
-          </section>
         </div>
+
+        {/* Experiment outcomes and balance */}
+        <section className="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-5" aria-labelledby="exp-heading">
+          <div className="flex items-center gap-4 flex-wrap">
+            <h2 id="exp-heading" className="text-xl font-semibold text-white">Experiment</h2>
+            {experiments.length > 0 && (
+              <select
+                aria-label="Experiment"
+                value={experimentId ?? ""}
+                onChange={(e) => setExperimentId(e.target.value || null)}
+                className="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-gray-200"
+              >
+                <option value="">None: load for all sessions</option>
+                {experiments.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                    {e.active ? " (running)" : ""}
+                    {e.study ? " · study" : ""} · {e.participants} participants
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          {experimentId ? (
+            <ExperimentPanel key={experimentId} experimentId={experimentId} />
+          ) : (
+            <div className="text-gray-500">
+              {loading ? "Loading..." : experiments.length ? "Choose an experiment to see its results." : "No experiments yet."}
+            </div>
+          )}
+        </section>
+
+        {/* Per-problem load */}
+        <section className="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-4" aria-labelledby="heatmap-heading">
+          <h2 id="heatmap-heading" className="text-xl font-semibold text-white">
+            Load per problem
+            <span className="ml-2 text-sm font-normal text-gray-400">
+              {experimentId ? "by arm of the selected experiment" : "all sessions"}
+            </span>
+          </h2>
+          <ProblemLoadHeatmap key={experimentId ?? "all"} experimentId={experimentId} />
+        </section>
       </main>
     </>
   );

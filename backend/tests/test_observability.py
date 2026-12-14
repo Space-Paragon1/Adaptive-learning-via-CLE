@@ -56,3 +56,11 @@ def test_json_log_line_includes_request_id():
     assert line["request_id"] == "rid-1"
     assert line["status"] == 200
     assert line["level"] == "info"
+
+
+def test_request_id_is_readable_cross_origin(anon_client):
+    from app.settings import settings
+
+    origin = settings.allowed_origins_list[0]
+    r = anon_client.get("/health", headers={"Origin": origin})
+    assert "x-request-id" in r.headers.get("access-control-expose-headers", "").lower()

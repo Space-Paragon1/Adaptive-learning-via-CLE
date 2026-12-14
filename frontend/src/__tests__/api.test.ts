@@ -87,3 +87,39 @@ describe('error handling', () => {
     });
   });
 });
+
+describe('monitoring scrubbing', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { scrubEvent, keepBreadcrumb } = require('../lib/monitoring');
+
+  it('drops identity, cookies, bodies and query strings', () => {
+    const e = scrubEvent({
+      user: { id: '1', email: 'a@b.c' },
+      request: { url: 'https://x/y?token=1', cookies: { a: '1' }, headers: { h: '1' }, data: 'code', query_string: 'q' },
+    });
+    expect(e.user).toBeUndefined();
+    expect(e.request).toEqual({ url: 'https://x/y' });
+  });
+
+  it('drops typing and console breadcrumbs, keeps navigation', () => {
+    expect(keepBreadcrumb({ category: 'ui.input' })).toBeNull();
+    expect(keepBreadcrumb({ category: 'console', message: 'function f() {}' })).toBeNull();
+    expect(keepBreadcrumb({ category: 'navigation' })).toEqual({ category: 'navigation' });
+  });
+});
+
+describe('ApiError request id', () => {
+  it('carries the X-Request-ID header', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getJSON, ApiError } = require('../lib/api');
+    (global as unknown as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      text: async () => '{"detail":"Not found"}',
+      headers: { get: (h: string) => (h === 'X-Request-ID' ? 'req-123' : null) },
+    });
+    const err = await getJSON('/x').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.requestId).toBe('req-123');
+  });
+});

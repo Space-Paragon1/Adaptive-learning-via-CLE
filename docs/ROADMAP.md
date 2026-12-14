@@ -111,7 +111,7 @@ Goal: everything the README claims actually works.
   - ~~On the server: re-run against hidden tests in an isolated runner such as Judge0, or a container with gVisor/nsjail, no network, a read-only filesystem, and CPU, memory and PID limits. Never run code in the API process.~~
 - [x] ~~**Auth and roles.** Add `student`, `researcher` and `admin` roles. Protect `/admin`, `/analytics` and `/experiments`. Bind sessions to users and reject writes to sessions the caller doesn't own. Fail startup if `SECRET_KEY` is the default outside dev. Move the token from `localStorage` to an httpOnly cookie.~~
 - [x] ~~**Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.~~
-- [ ] **Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint. *(Partly done: everything except frontend Sentry.)*
+- [x] ~~**Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint.~~
 - [ ] **Deployment.** Host the frontend on Vercel and the backend plus Postgres on Fly.io, Render or Railway. Add preview deploys per PR and manage secrets on the platform.
 - [x] ~~**Quality gates.** Add ruff, mypy, pre-commit, Playwright E2E for register → solve → rate, and fix the N+1 queries.~~
 
@@ -139,7 +139,10 @@ Goal: everything the README claims actually works.
 > - **Quality:** ruff + mypy + pre-commit (Dependabot was tried and removed); N+1 queries removed and guarded by
 >   query-count tests; Playwright E2E (register → run → submit → rate) in CI.
 > - **Still open for the gate:** deployment (Vercel + Fly/Render/Railway needs account access
->   and secrets), frontend Sentry, and an independent attempt to break the sandbox.
+>   and secrets) and an independent attempt to break the sandbox.
+> - **Frontend Sentry (2026-12-14):** loaded only when `NEXT_PUBLIC_SENTRY_DSN` is set; reports
+>   error-boundary crashes and 5xx API errors tagged with the backend's `X-Request-ID`; drops
+>   user identity, cookies, request bodies, query strings and typing/console breadcrumbs.
 
 ### Phase 2: Real sensing (3–4 weeks)
 

@@ -29,7 +29,7 @@ graph LR
 - **Role-based auth** (student / researcher / admin) with an httpOnly-cookie JWT; sessions belong to their user, and research data needs the researcher role
 - **Sandboxed grading** — learner code runs in an isolated `runner` container (no network, read-only, resource-limited), never in the API; visible tests also run instantly in a browser Web Worker
 - **Server-side timestamps** with per-batch clock-skew correction
-- **Observability** — JSON logs with request IDs, Prometheus `/metrics`, optional Sentry
+- **Observability** — JSON logs with request IDs, Prometheus `/metrics`, optional Sentry on the backend and frontend (errors tagged with the API request ID; no personal data or code)
 - **Rate limiting** on all ingestion endpoints (slowapi)
 - **Error boundaries** on frontend to prevent full-page crashes
 - **Docker deployment** — one-command startup with PostgreSQL

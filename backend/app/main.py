@@ -45,6 +45,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets the frontend attach the request ID to its error reports.
+    expose_headers=["X-Request-ID"],
 )
 
 app.include_router(auth_router)

@@ -4,18 +4,21 @@ interface FeatureCorrelationProps {
   correlations: Record<string, number>;
 }
 
-function cellColor(r: number): string {
-  // Map correlation value to a color: green for positive, red for negative
-  const abs = Math.min(Math.abs(r), 1);
-  const opacity = Math.round(abs * 100);
+// Dark green / dark red, so the text on them keeps at least 4.5:1 contrast at every
+// strength (WCAG 1.4.3); the cells sit on the slate-800 card. Tested in __tests__.
+export const POSITIVE_RGB = [22, 101, 52]; // green-800
+export const NEGATIVE_RGB = [153, 27, 27]; // red-800
 
-  if (r >= 0) {
-    return `rgba(34, 197, 94, ${(opacity / 100).toFixed(2)})`;
-  }
-  return `rgba(239, 68, 68, ${(opacity / 100).toFixed(2)})`;
+export function cellOpacity(r: number): number {
+  return Math.round(Math.min(Math.abs(r), 1) * 100) / 100;
 }
 
-function textColor(r: number): string {
+export function cellColor(r: number): string {
+  const [red, green, blue] = r >= 0 ? POSITIVE_RGB : NEGATIVE_RGB;
+  return `rgba(${red}, ${green}, ${blue}, ${cellOpacity(r).toFixed(2)})`;
+}
+
+export function textColor(r: number): string {
   return Math.abs(r) > 0.5 ? "text-white" : "text-gray-200";
 }
 

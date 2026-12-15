@@ -195,3 +195,47 @@ jobs:
           fi
           docker rm -f rh
       - run: docker compose down
+
+  # The laptop pilot (docs/study/PILOT_ON_A_LAPTOP.md), run as a researcher would run it.
+  pilot-stack:
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend, runner-tests]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup and start
+        run: |
+          set -eu
+          deploy/pilot/pilot.sh setup
+          deploy/pilot/pilot.sh up
+          for i in $(seq 1 90); do
+            curl -fsS http://127.0.0.1:8000/health >/dev/null && curl -fsS -o /dev/null http://127.0.0.1:3000 && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/health
+      - name: The database is not published, the app only on localhost
+        run: |
+          set -eu
+          if (exec 3<>/dev/tcp/127.0.0.1/5432) 2>/dev/null; then echo "Postgres port is open" && exit 1; fi
+          ps=$(docker compose -p tutor-pilot -f docker-compose.yml -f docker-compose.pilot.yml ps --format json)
+          echo "$ps" | grep -o '"Publishers":\[[^]]*\]'
+          if echo "$ps" | grep -qE '"URL":"(0\.0\.0\.0|::)"'; then echo "a port is published on all interfaces"; exit 1; fi
+      - name: Admin, study, export, backup
+        run: |
+          set -eu
+          curl -fsS -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
+            -d '{"email":"pi@example.com","password":"pilot-password-1","display_name":"PI"}' \
+            http://127.0.0.1:8000/auth/register >/dev/null
+          deploy/pilot/pilot.sh admin pi@example.com
+          deploy/pilot/pilot.sh cli staff | grep -q 'admin.pi@example.com'
+          deploy/pilot/pilot.sh study pilot-ci | tee created.txt
+          id=$(awk '{print $2}' created.txt)
+          deploy/pilot/pilot.sh experiments | grep -q "pilot-ci.active.study"
+          deploy/pilot/pilot.sh export "$id"
+          head -1 "pilot-data/participants-$id.csv" | grep -q '^participant,variant,stratum'
+          if grep -q 'pi@example.com' "pilot-data/participants-$id.csv"; then echo "email in export"; exit 1; fi
+          deploy/pilot/pilot.sh backup
+          zcat pilot-data/backup-*.sql.gz | grep -q 'CREATE TABLE public.users'
+          test "$(stat -c %a pilot-data)" = 700
+          deploy/pilot/pilot.sh stop-study "$id"
+      - if: always()
+        run: docker compose -p tutor-pilot -f docker-compose.yml -f docker-compose.pilot.yml down -v

@@ -1,0 +1,33 @@
+# Running a pilot (or a small in-person study) on one laptop, with real participants.
+# docs/study/PILOT_ON_A_LAPTOP.md explains every step. Start it with:
+#   docker compose -p tutor-pilot -f docker-compose.yml -f docker-compose.pilot.yml up -d --build
+# Compared with the developer setup in docker-compose.yml:
+#   - the passwords and keys come from a .env file you create, never the published defaults;
+#   - the database is not reachable from outside Docker, and the app only from this laptop;
+#   - the API runs the code baked into the image, without live reload;
+#   - "-p tutor-pilot" keeps the pilot's data in its own volumes, apart from any test data.
+# Needs Docker Compose 2.24 or newer (for !override and !reset).
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${PILOT_DB_PASSWORD:?set PILOT_DB_PASSWORD in .env (see docs/study/PILOT_ON_A_LAPTOP.md)}
+    ports: !reset []
+
+  runner:
+    environment:
+      RUNNER_TOKEN: ${PILOT_RUNNER_TOKEN:?set PILOT_RUNNER_TOKEN in .env}
+
+  backend:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    environment:
+      RUNNER_TOKEN: ${PILOT_RUNNER_TOKEN:?set PILOT_RUNNER_TOKEN in .env}
+      DATABASE_URL: postgresql+psycopg://alt_user:${PILOT_DB_PASSWORD:?set PILOT_DB_PASSWORD in .env}@db:5432/adaptive_load
+      SECRET_KEY: ${PILOT_SECRET_KEY:?set PILOT_SECRET_KEY in .env}
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    volumes: !override
+      - ml_artifacts:/code/ml/artifacts
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:3000:3000"

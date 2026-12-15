@@ -3,7 +3,8 @@
 Tokens are JWTs. Browsers get them in an httpOnly cookie (so page scripts
 can't read them); API clients may send ``Authorization: Bearer <token>``.
 
-Roles are ordered: admin > researcher > student. ``require_role("researcher")``
+Roles are ordered: admin > researcher > instructor > student.
+Instructors see class-level aggregates only (app/instructor.py). ``require_role("researcher")``
 admits researchers and admins.
 
 CSRF: when a state-changing request is authenticated by cookie, its ``Origin``
@@ -28,7 +29,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 
-ROLES = ("student", "researcher", "admin")
+ROLES = ("student", "instructor", "researcher", "admin")
 _ROLE_RANK = {r: i for i, r in enumerate(ROLES)}
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -127,6 +128,7 @@ def require_role(role: str):
     return _dep
 
 
+require_instructor = require_role("instructor")
 require_researcher = require_role("researcher")
 require_admin = require_role("admin")
 

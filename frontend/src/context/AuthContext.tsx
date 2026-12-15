@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { getJSON, postJSON } from "../lib/api";
 
-export type Role = "student" | "researcher" | "admin";
+export type Role = "student" | "instructor" | "researcher" | "admin";
 
 export interface User {
   id: string;
@@ -31,7 +31,7 @@ const AuthContext = createContext<AuthContextType>({
   logout: async () => {},
 });
 
-const RANK: Record<Role, number> = { student: 0, researcher: 1, admin: 2 };
+const RANK: Record<Role, number> = { student: 0, instructor: 1, researcher: 2, admin: 3 };
 
 export function hasRole(user: User | null, role: Role): boolean {
   return !!user && (RANK[user.role] ?? -1) >= RANK[role];

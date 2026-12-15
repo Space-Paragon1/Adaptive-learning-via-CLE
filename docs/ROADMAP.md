@@ -388,7 +388,14 @@ Goal: everything the README claims actually works.
 
 - [ ] **Paper.** Write up the load-model validity, the webcam ablation and the RCT outcome. Submit to L@S, AIED, EDM or SIGCSE.
 - [ ] **Open science.** Release an anonymized dataset with a datasheet, a model card, and a reproducible training notebook.
-- [ ] **Instructor view.** Show class-level load hotspots ("problem 14 overloads 60% of students") so instructors can fix the content itself.
+- [x] ~~**Instructor view.** Show class-level load hotspots ("problem 14 overloads 60% of students") so instructors can fix the content itself.~~
+
+  > **Status:** done. A new `instructor` role (between student and researcher) opens `/instructor`.
+  > `GET /instructor/hotspots` ranks items by the share of learners overloaded on them (a learner
+  > is overloaded on an item when ≥50% of their load samples there read HIGH). It also gives solve
+  > rate, median submissions, hint use, median time and the most common error, each with a
+  > plain-language reason and a suggested fix. Only class totals are returned, and items with
+  > fewer than 5 learners are withheld (k-anonymity). Instructors cannot reach `/analytics/*`.
 - [ ] **Integration.** Support LTI 1.3 so the tutor can live inside Canvas or Moodle.
 - [ ] **Privacy frontier.** Offer an on-device-only mode (webcam features never leave the browser) and optional federated personalization of the load model.
 - [ ] **More languages.** Add Python via Pyodide in the browser sandbox.

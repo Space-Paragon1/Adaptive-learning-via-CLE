@@ -17,6 +17,11 @@ export default function Navbar() {
             Privacy &amp; data
           </Link>
         )}
+        {hasRole(user, "instructor") && (
+          <Link href="/instructor" className="text-sm text-gray-400 hover:text-white transition">
+            Class hotspots
+          </Link>
+        )}
         {hasRole(user, "researcher") && (
           <Link href="/dashboard" className="text-sm text-gray-400 hover:text-white transition">
             Dashboard

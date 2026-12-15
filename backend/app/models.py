@@ -30,7 +30,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     display_name: Mapped[str] = mapped_column(String, nullable=False)
     password_hash: Mapped[str] = mapped_column(String, nullable=False)
-    # "student" | "researcher" | "admin" (see app.auth.ROLES)
+    # "student" | "instructor" | "researcher" | "admin" (see app.auth.ROLES)
     role: Mapped[str] = mapped_column(String, nullable=False, default="student", server_default="student")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 

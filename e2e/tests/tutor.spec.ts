@@ -392,3 +392,21 @@ test("the tutor offers the policy's move after a wrong answer and carries it out
       s.item_presentations.map((p: { source: string; item_type: string }) => `${p.source}:${p.item_type}`)];
   }).toEqual(["wrong_answer", true, ["policy:worked"]]);
 });
+
+test("an instructor sees class hotspots, a student does not", async ({ page }) => {
+  const email = `instructor-${Date.now()}@example.com`;
+  await register(page, email);
+  // A student has no link to the instructor view.
+  await expect(page.getByRole("link", { name: "Class hotspots" })).toHaveCount(0);
+
+  execFileSync("python", ["-m", "app.cli", "set-role", email, "instructor"], {
+    cwd: path.join(__dirname, "..", "..", "backend"),
+    env: { ...process.env, DATABASE_URL: `sqlite:///${dbFile}` },
+  });
+  await page.reload();
+  await page.getByRole("link", { name: "Class hotspots" }).click();
+  await expect(page.getByRole("heading", { name: "Class hotspots" })).toBeVisible();
+  await expect(page.getByTestId("hotspot-summary")).toContainText("sessions");
+  // Instructors don't get the research dashboard.
+  await expect(page.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
+});

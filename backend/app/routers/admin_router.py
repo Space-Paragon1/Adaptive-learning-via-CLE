@@ -8,7 +8,7 @@ GET  /admin/models                   registered versions, and the shadow vs prod
 POST /admin/models/{version}/promote serve this version to learners
 PUT  /admin/models/shadow            set or clear the shadow model
 GET  /admin/users            list users and roles
-PUT  /admin/users/{id}/role  grant or revoke researcher/admin
+PUT  /admin/users/{id}/role  grant or revoke instructor/researcher/admin
 """
 
 import logging

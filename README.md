@@ -29,7 +29,7 @@ graph LR
 - **Model versions and shadow mode** — `POST /admin/retrain` trains in the background; each model is a registered version that runs in shadow (logged, not served) until an admin promotes it, and every served estimate is logged with its model version
 - **A/B testing framework** — deterministic hash-based variant assignment with chi-squared significance testing
 - **Research dashboard** — load timelines, feature correlations, experiment comparisons
-- **Role-based auth** (student / researcher / admin) with an httpOnly-cookie JWT; sessions belong to their user, and research data needs the researcher role
+- **Role-based auth** (student / instructor / researcher / admin) with an httpOnly-cookie JWT; sessions belong to their user, and research data needs the researcher role
 - **Sandboxed grading** — learner code runs in an isolated `runner` container (no network, read-only, resource-limited), never in the API; visible tests also run instantly in a browser Web Worker
 - **Server-side timestamps** with per-batch clock-skew correction
 - **Observability** — JSON logs with request IDs, Prometheus `/metrics`, optional Sentry on the backend and frontend (errors tagged with the API request ID; no personal data or code)
@@ -323,6 +323,7 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/analytics/sessions` | Session summaries with mean load |
 | GET | `/analytics/sessions/{id}/timeline` | Load over time for a session |
 | GET | `/experiments/{id}/participants.csv` | One de-identified row per participant (scores, item correctness, gain, TLX, SUS) for `analysis/` |
+| GET | `/instructor/hotspots?days=90` | Instructor+: items that overload many learners, worst first, with reasons and suggested fixes. Items with fewer than 5 learners are withheld |
 | GET | `/analytics/policy` | Logged policy decisions and rewards, with IPS / SNIPS off-policy value estimates |
 | GET | `/analytics/feature_correlations` | Pearson r per feature vs effort |
 | GET | `/analytics/ab_results` | Variant comparison across all experiments |
@@ -421,7 +422,8 @@ balanced across arms.
 | Role | Can |
 |------|-----|
 | `student` | Use the tutor; read and write only their own sessions |
-| `researcher` | Everything a student can, plus `/analytics/*` and `/experiments/*` (the dashboard) |
+| `instructor` | Everything a student can, plus `/instructor/hotspots` (class aggregates only, never one learner's data) |
+| `researcher` | Everything an instructor can, plus `/analytics/*` and `/experiments/*` (the dashboard) |
 | `admin` | Everything, plus `/admin/*` (retraining, granting roles via `PUT /admin/users/{id}/role`) |
 
 Registration always creates a student. Create the first admin with

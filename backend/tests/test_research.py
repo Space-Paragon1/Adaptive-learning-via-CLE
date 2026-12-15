@@ -1,6 +1,7 @@
 import pytest
 
 from app import models, research
+from app.study_instruments import ASSESSMENT_MAX
 from tests.test_study import STUDY, TLX, _take_test
 
 
@@ -31,7 +32,7 @@ def test_sample_ratio_mismatch():
 
 def test_results_report_balance(client, make_client):
     exp_id = _experiment(client, {**STUDY, "study": {"learning_minutes": 0}})
-    for score in (1, 2, 1, 2, 5, 6):  # four low, two high: each band splits evenly
+    for score in (1, 2, 1, 2, ASSESSMENT_MAX - 1, ASSESSMENT_MAX):  # four low, two high: each band splits evenly
         c = make_client("student")
         _take_test(c, score)
         assert c.post("/sessions", json={"session_id": f"s-{c.user.id}"}).status_code == 200

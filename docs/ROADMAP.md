@@ -422,6 +422,18 @@ Goal: everything the README claims actually works.
 ### Phase 6: World-class differentiation (ongoing)
 
 - [ ] **Paper.** Write up the load-model validity, the webcam ablation and the RCT outcome. Submit to L@S, AIED, EDM or SIGCSE.
+
+  > **Status (2026-12-15):** a draft and its number pipeline are ready; the paper waits for data.
+  > - `docs/paper/manuscript.md` covers both studies: the estimator's validity (prediction of
+  >   effort, the objective anchor, the webcam and multi-scale ablations) and the RCT (H1–H4,
+  >   attrition, sensitivity). The system and method sections come from the code and the
+  >   preregistration; references are real works but must be checked. Introduction, related
+  >   work and discussion are outlined for the authors.
+  > - Every result is a slot filled by `analysis/paper.py` from what `analysis/primary.py`,
+  >   `ml/reproduce.py` and `/analytics/anchor` wrote, in APA format. Synthetic inputs are
+  >   refused, missing numbers are marked rather than guessed, and a test keeps the
+  >   manuscript's slots and the script in step.
+  > - **To do (people):** collect the data, write the bracketed sections, choose the venue.
 - [x] ~~**Open science.** Release an anonymized dataset with a datasheet, a model card, and a reproducible training notebook.~~
 
   > **Status:** the tooling is done; the first release waits for real participants.

@@ -1,5 +1,6 @@
-# The sandboxed code runner on Fly.io (docs/DEPLOYMENT.md). Deploy from the repository root:
-#   fly deploy runner --config deploy/fly/runner.toml
+# The sandboxed code runner on Fly.io (docs/DEPLOYMENT.md). Deploy from the repository root
+# (flyctl moves into the runner folder first, so the config path is relative to it):
+#   fly deploy runner --config ../deploy/fly/runner.toml
 # It must have no public IP: allocate only a private one (fly ips allocate-v6 --private).
 # The API reaches it at http://<app>.flycast:8080. Secret: RUNNER_TOKEN (same as the API's).
 app = "adaptive-tutor-runner"

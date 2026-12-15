@@ -80,7 +80,7 @@ fly apps create adaptive-tutor-runner
 fly ips allocate-v6 --private -a adaptive-tutor-runner      # private (Flycast) address only
 RUNNER_TOKEN=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
 fly secrets set -a adaptive-tutor-runner RUNNER_TOKEN="$RUNNER_TOKEN"
-fly deploy runner --config deploy/fly/runner.toml
+fly deploy runner --config ../deploy/fly/runner.toml
 fly ips list -a adaptive-tutor-runner                       # must show no public addresses
 ```
 

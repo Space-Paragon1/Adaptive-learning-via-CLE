@@ -48,7 +48,7 @@ jobs:
       # The runner first: the new API may send it jobs it needs.
       - name: Deploy the runner
         if: steps.cfg.outputs.on == 'true'
-        run: flyctl deploy runner --config deploy/fly/runner.toml --remote-only
+        run: flyctl deploy runner --config ../deploy/fly/runner.toml --remote-only
       - name: Deploy the API (migrations run once, as the release command)
         if: steps.cfg.outputs.on == 'true'
         run: flyctl deploy . --config deploy/fly/api.toml --dockerfile backend/Dockerfile --remote-only

@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     RUNNER_TOKEN: str = ""
     ALLOW_LOCAL_GRADER: bool = False  # escape hatch for production; don't
     HARNESS_PATH: Path = _DEFAULT_ML_DIR.parent / "runner" / "harness.js"
+    # Python items: the harness and the sandbox prelude (runner/sandbox.py) live next to harness.js.
+    PY_HARNESS_PATH: Path | None = None  # default: HARNESS_PATH's folder / harness.py
+    SANDBOX_PATH: Path | None = None  # default: HARNESS_PATH's folder / sandbox.py
 
     # Observability
     LOG_FORMAT: str = "json"  # "json" or "text"

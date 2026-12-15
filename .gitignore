@@ -114,3 +114,4 @@ ml/artifacts/plots/*.png
 
 # MediaPipe runtime and model, fetched by frontend/scripts/fetch-face-model.mjs
 frontend/public/mediapipe/
+frontend/public/pyodide/

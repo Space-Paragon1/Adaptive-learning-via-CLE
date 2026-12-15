@@ -408,7 +408,18 @@ Goal: everything the README claims actually works.
   > fewer than 5 learners are withheld (k-anonymity). Instructors cannot reach `/analytics/*`.
 - [ ] **Integration.** Support LTI 1.3 so the tutor can live inside Canvas or Moodle.
 - [ ] **Privacy frontier.** Offer an on-device-only mode (webcam features never leave the browser) and optional federated personalization of the load model.
-- [ ] **More languages.** Add Python via Pyodide in the browser sandbox.
+- [x] ~~**More languages.** Add Python via Pyodide in the browser sandbox.~~
+
+  > **Status:** done. Learners pick JavaScript or Python above the problem (remembered per browser);
+  > 15 Python items (`backend/content/problems/python.yaml`, functions and a class) get their own
+  > `?language=` filter on the list and on the next-problem policy. "Run tests" runs the visible tests
+  > in the browser with Pyodide in a module Web Worker (killed and re-warmed on a 3 s timeout); the
+  > server re-grades every submission, hidden tests included, in the runner with `python3 -I -B`
+  > behind a PEP 578 audit-hook sandbox (no file writes, sockets, subprocesses or native-module
+  > imports; 512 MB memory cap). Both sides use the same `harness.py`, so they judge answers alike.
+  > All five item types work for Python (`# SUBGOAL:` comments; faded blanks never cut a block
+  > header from its body). The objective anchor stays JavaScript-only so its two pools stay comparable.
+
 - [ ] **Accessibility.** Pass a WCAG 2.1 AA audit, support the editor fully from the keyboard, and respect reduced motion.
 
   > **Status:** the automated parts are done; a manual audit remains. Every page passes an axe-core

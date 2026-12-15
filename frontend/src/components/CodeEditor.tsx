@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import {
   EditorView,
   drawSelection,
@@ -13,6 +13,7 @@ import {
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { javascript } from "@codemirror/lang-javascript";
+import { python } from "@codemirror/lang-python";
 import { linter, lintGutter } from "@codemirror/lint";
 import type { KeystrokeSummary } from "../lib/eventSchema";
 import { summarizeKeystrokes } from "../lib/telemetrySignals";
@@ -23,7 +24,11 @@ interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
   onKeystrokeMetrics: (metrics: KeystrokeSummary) => void;
+  /** Syntax highlighting and syntax-error markers follow the item's language. */
+  language?: "javascript" | "python";
 }
+
+const languageSupport = (l: "javascript" | "python") => (l === "python" ? python() : javascript());
 
 /**
  * CodeMirror 6 with JavaScript highlighting and inline syntax-error markers.
@@ -43,8 +48,10 @@ interface CodeEditorProps {
  */
 export const EDITOR_HINT_ID = "code-editor-keyboard-hint";
 
-export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: CodeEditorProps) {
+export default function CodeEditor({ value, onChange, onKeystrokeMetrics, language = "javascript" }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const languageConf = useRef(new Compartment());
+  const initialLanguage = useRef(language);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -72,7 +79,7 @@ export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: Code
           indentOnInput(),
           bracketMatching(),
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-          javascript(),
+          languageConf.current.of(languageSupport(initialLanguage.current)),
           linter((v) => syntaxDiagnostics(v.state), { delay: 600 }),
           lintGutter(),
           accessibleOneDark,
@@ -112,6 +119,11 @@ export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: Code
     // The editor is created once; later `value` changes are applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Switch highlighting and parsing when the item's language changes.
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: languageConf.current.reconfigure(languageSupport(language)) });
+  }, [language]);
 
   // Text set by the app (not typed): replace the document without counting it as typing.
   useEffect(() => {

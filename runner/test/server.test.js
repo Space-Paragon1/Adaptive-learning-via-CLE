@@ -21,7 +21,7 @@ async function run(code, opts = {}) {
   const res = await fetch(`${base}/run`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Runner-Token": opts.token ?? "test-token" },
-    body: JSON.stringify({ code, timeout_ms: opts.timeout_ms ?? 3000 }),
+    body: JSON.stringify({ code, timeout_ms: opts.timeout_ms ?? 3000, language: opts.language }),
   });
   return { status: res.status, body: await res.json() };
 }
@@ -110,4 +110,51 @@ test("health endpoint", async () => {
   const res = await fetch(`${base}/health`);
   assert.equal(res.status, 200);
   assert.equal((await res.json()).ok, true);
+});
+
+// --- Python jobs -----------------------------------------------------------
+
+const py = (code, opts = {}) => run(code, { ...opts, language: "python" });
+
+test("python: runs code and returns stdout", async () => {
+  const { status, body } = await py("import json\nprint(json.dumps({'a': [1, 2]}))");
+  assert.equal(status, 200);
+  assert.equal(body.exit_code, 0, body.stderr);
+  assert.equal(body.stdout.trim(), '{"a": [1, 2]}');
+});
+
+test("python: syntax errors reach stderr", async () => {
+  const { body } = await py("def f(:\n  pass");
+  assert.notEqual(body.exit_code, 0);
+  assert.match(body.stderr, /SyntaxError/);
+});
+
+test("python: infinite loops are killed", async () => {
+  const { body } = await py("while True:\n    pass", { timeout_ms: 500 });
+  assert.equal(body.timed_out, true);
+});
+
+for (const [name, code] of [
+  ["file writes", "open('/tmp/pwned', 'w').write('x')"],
+  ["reading other files", "print(open('/etc/hostname').read())"],
+  ["subprocesses", "import subprocess\nsubprocess.run(['id'])"],
+  ["os.system", "import os\nos.system('id')"],
+  ["sockets", "import socket\nsocket.socket()"],
+  ["native code", "import ctypes"],
+]) {
+  test(`python: blocks ${name}`, async () => {
+    const { body } = await py(code);
+    assert.notEqual(body.exit_code, 0);
+    assert.match(body.stderr, /(PermissionError|ImportError): .*not allowed/);
+  });
+}
+
+test("python: child gets an empty environment", async () => {
+  const { body } = await py("import os\nprint(sorted(k for k in os.environ if k != 'LC_CTYPE'))");
+  assert.equal(body.stdout.trim(), "[]");
+});
+
+test("rejects unknown languages", async () => {
+  const { status } = await run("x", { language: "ruby" });
+  assert.equal(status, 400);
 });

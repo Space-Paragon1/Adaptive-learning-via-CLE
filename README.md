@@ -185,6 +185,19 @@ walkthrough**, a **Parsons problem**, a **completion problem** or a **faded exam
 solution. `GET /problems/{id}/as/{type}?session_id=...` returns the view and logs
 that the learner saw it.
 
+### Python
+
+Learners can switch the tutor to **Python** with the language picker above the problem.
+Python items live in `content/problems/python.yaml` (`language: python`, `# SUBGOAL:`
+comments) and work with every item type. "Run tests" runs the visible tests in the
+browser with [Pyodide](https://pyodide.org) (a Web Worker, loaded once; `npm run dev`
+and `npm run build` copy it into `public/pyodide/`). Submissions are graded on the
+server like JavaScript ones: the runner (or, in local development, the API) runs
+`python3 -I -B` with `runner/sandbox.py` prepended, an audit-hook sandbox that blocks
+file writes, sockets, subprocesses and native-module imports. Both sides use
+`runner/harness.py` (`frontend/public/python/harness.py` is a copy a test keeps in step).
+The runner image installs `python3`; set `PYTHON` to use another interpreter.
+
 ## Running a study
 
 The study materials are in `docs/study/` (power analysis, draft preregistration, draft IRB

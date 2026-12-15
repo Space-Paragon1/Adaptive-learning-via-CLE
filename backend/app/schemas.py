@@ -149,6 +149,7 @@ class ProblemOut(BaseModel):
     starter_code: str
     function_name: str
     grader: str = "function"  # "function" | "class" (method calls on one instance)
+    language: str = "javascript"  # "javascript" | "python"
     hints: list[HintOut] = []
     test_cases: list[TestCaseOut] = []
     concepts: list[str] = []
@@ -187,6 +188,7 @@ class ProblemListItem(BaseModel):
     title: str
     difficulty: int
     category: str
+    language: str = "javascript"
 
 class SubmissionIn(BaseModel):
     session_id: str

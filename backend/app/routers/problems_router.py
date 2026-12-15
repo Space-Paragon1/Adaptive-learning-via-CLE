@@ -20,11 +20,16 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/problems", tags=["problems"])
 
 
+Language = Literal["javascript", "python"]
+
+
 @router.get("", response_model=list[schemas.ProblemListItem])
-def list_problems():
+def list_problems(language: Language | None = None):
     return [
-        {"id": p["id"], "title": p["title"], "difficulty": p["difficulty"], "category": p["category"]}
+        {"id": p["id"], "title": p["title"], "difficulty": p["difficulty"], "category": p["category"],
+         "language": p.get("language", "javascript")}
         for p in get_all_problems()
+        if language is None or p.get("language", "javascript") == language
     ]
 
 
@@ -99,8 +104,10 @@ def _anchor_problem(db: Session, session_id: str) -> dict | None:
     return {**problem, "move_on_at_ms": trial.started_at_ms + anchor.TRIAL_CAP_MS, "server_now_ms": now_ms()}
 
 
-def _choose_next(db: Session, session_id: str, current_difficulty: int | None, harder: bool = False) -> dict | None:
-    anchored = _anchor_problem(db, session_id)
+def _choose_next(db: Session, session_id: str, current_difficulty: int | None, harder: bool = False,
+                 language: str = "javascript") -> dict | None:
+    # Anchor trials are JavaScript items (the study's design), whatever the learner picked.
+    anchored = _anchor_problem(db, session_id) if language == "javascript" else None
     if anchored is not None:
         return anchored
     solved = crud.get_solved_problem_ids(db, session_id)
@@ -108,10 +115,11 @@ def _choose_next(db: Session, session_id: str, current_difficulty: int | None, h
         current_difficulty = crud.get_last_solved_difficulty(db, session_id)
     if harder:  # the policy's "harder" move: one level up, whatever the load estimate says
         level = min(MAX_DIFFICULTY, (current_difficulty or MIN_DIFFICULTY) + 1)
-        return select_next_problem(solved, None, level)
+        return select_next_problem(solved, None, level, language=language)
     assigned = experiments.variant_for_session(db, session_id)
     sequencing = assigned[1].sequencing if assigned else experiments.DEFAULT_VARIANT.sequencing
-    choice = select_next_problem(solved, _current_load_label(db, session_id, sequencing), current_difficulty)
+    choice = select_next_problem(solved, _current_load_label(db, session_id, sequencing), current_difficulty,
+                                 language=language)
     if assigned:
         experiments.log_exposure(db, assigned[0], "sequencing", session_id)
     db.commit()  # the exposure and the logged load estimate
@@ -122,11 +130,12 @@ def _choose_next(db: Session, session_id: str, current_difficulty: int | None, h
 def get_next_problem(
     session_id: str,
     harder: bool = False,
+    language: Language = "javascript",
     db: Session = Depends(get_db),
     user: models.User = Depends(require_user),
 ):
     get_owned_session(db, session_id, user)
-    problem = _choose_next(db, session_id, None, harder=harder)
+    problem = _choose_next(db, session_id, None, harder=harder, language=language)
     if not problem:
         raise HTTPException(status_code=404, detail="All problems solved")
     return problem
@@ -174,7 +183,8 @@ def submit_solution(
 
     next_problem_id = None
     if result["correct"]:
-        nxt = _choose_next(db, payload.session_id, problem["difficulty"])
+        nxt = _choose_next(db, payload.session_id, problem["difficulty"],
+                           language=problem.get("language", "javascript"))
         if nxt:
             next_problem_id = nxt["id"]
 

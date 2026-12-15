@@ -9,6 +9,9 @@ Two backends, chosen by GRADER_BACKEND:
   the API, under Node's permission model where available. Not a security
   boundary: network access is open. Production refuses to start with it
   unless ALLOW_LOCAL_GRADER=true.
+
+Python items run as ``python3 -I -B`` with ``runner/sandbox.py`` prepended (an
+audit-hook sandbox; see that file), by the runner service or, locally, here.
 """
 
 from __future__ import annotations
@@ -16,11 +19,13 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 from .settings import settings
 
@@ -34,21 +39,36 @@ class ExecResult:
     infra_error: str | None = None  # the runner itself failed, not the learner's code
 
 
-def execute_js(code: str, timeout: float = 5.0) -> ExecResult:
+LANGUAGES = ("javascript", "python")
+
+
+def execute(code: str, language: str = "javascript", timeout: float = 5.0) -> ExecResult:
+    if language not in LANGUAGES:
+        raise ValueError(f"unsupported language {language!r}")
     backend = settings.GRADER_BACKEND.lower()
     if backend == "runner":
-        return _execute_remote(code, timeout)
+        return _execute_remote(code, timeout, language)
     if backend == "local":
-        return _execute_local(code, timeout)
+        return _execute_local_python(code, timeout) if language == "python" else _execute_local(code, timeout)
     raise RuntimeError(f"Unknown GRADER_BACKEND {settings.GRADER_BACKEND!r}")
+
+
+def execute_js(code: str, timeout: float = 5.0) -> ExecResult:
+    return execute(code, "javascript", timeout)
+
+
+def runner_file(name: str) -> Path:
+    """A file shipped next to the JS harness (runner/), e.g. harness.py or sandbox.py."""
+    override = {"harness.py": settings.PY_HARNESS_PATH, "sandbox.py": settings.SANDBOX_PATH}.get(name)
+    return override or settings.HARNESS_PATH.parent / name
 
 
 # --- remote runner -----------------------------------------------------------
 
-def _execute_remote(code: str, timeout: float) -> ExecResult:
+def _execute_remote(code: str, timeout: float, language: str = "javascript") -> ExecResult:
     req = urllib.request.Request(  # noqa: S310
         settings.RUNNER_URL.rstrip("/") + "/run",
-        data=json.dumps({"code": code, "timeout_ms": int(timeout * 1000)}).encode(),
+        data=json.dumps({"code": code, "timeout_ms": int(timeout * 1000), "language": language}).encode(),
         headers={"Content-Type": "application/json", "X-Runner-Token": settings.RUNNER_TOKEN},
         method="POST",
     )
@@ -110,3 +130,28 @@ def _execute_local(code: str, timeout: float) -> ExecResult:
     finally:
         if tmp_path and os.path.exists(tmp_path):
             os.unlink(tmp_path)
+
+
+def _execute_local_python(code: str, timeout: float) -> ExecResult:
+    """Dev/tests only: the same sandbox prelude the runner uses, in a child interpreter."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "main.py")
+        with open(path, "w") as f:
+            f.write(_sandbox_prelude() + "\n" + code)
+        try:
+            r = subprocess.run(
+                [sys.executable, "-I", "-B", path],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                cwd=tmp,
+                env={"PATH": os.environ.get("PATH", "")},
+            )
+        except subprocess.TimeoutExpired:
+            return ExecResult(-1, "", "", timed_out=True)
+        return ExecResult(r.returncode, r.stdout[-256_000:], r.stderr[-4000:])
+
+
+@lru_cache(maxsize=1)
+def _sandbox_prelude() -> str:
+    return runner_file("sandbox.py").read_text()

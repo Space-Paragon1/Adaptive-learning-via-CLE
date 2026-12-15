@@ -23,6 +23,8 @@ export interface Problem {
   /** Name of the function (or class) the tests call. */
   function_name: string;
   grader: "function" | "class" | "stack";
+  /** Absent on older servers: JavaScript. */
+  language?: Language;
   hints: { id: string; text: string; level: number }[];
   test_cases: { input: unknown[]; expected: unknown }[];
   concepts: string[];
@@ -69,11 +71,14 @@ export interface PolicyDecision {
   candidates: string[];
 }
 
+export type Language = "javascript" | "python";
+
 export interface ProblemListItem {
   id: string;
   title: string;
   difficulty: number;
   category: string;
+  language?: Language;
 }
 
 export interface SubmissionResult {

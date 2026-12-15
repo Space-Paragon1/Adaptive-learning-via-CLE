@@ -412,3 +412,36 @@ test("an instructor sees class hotspots, a student does not", async ({ page }) =
   // Instructors don't get the research dashboard.
   await expect(page.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
 });
+
+test("practise in Python: Pyodide runs the tests in the browser, the server grades the submission", async ({ page }) => {
+  const PY: Record<string, string> = {
+    "Add Two Numbers (Python)": "def add(a, b):\n    return a + b\n",
+    "Maximum of Two (Python)": "def max_of_two(a, b):\n    return a if a > b else b\n",
+  };
+  await register(page, `py-${Date.now()}@example.com`);
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/problems/next/") && r.url().includes("language=python")),
+    page.getByText("Python", { exact: true }).click(),
+  ]);
+  const heading = page.getByRole("heading", { name: /\(Python\)$/ });
+  await expect(heading).toBeVisible();
+  const title = (await heading.innerText()).trim();
+  expect(Object.keys(PY)).toContain(title);
+  // Only Python problems are listed.
+  await expect(page.getByRole("button", { name: "Sum of Two Numbers" })).toHaveCount(0);
+
+  const editor = page.getByLabel("Code editor");
+  // A syntax error is caught in the browser, before anything is submitted.
+  await editor.fill("def add(a, b)\n    return a + b\n");
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.getByText(/SyntaxError/).first()).toBeVisible({ timeout: 60_000 });
+
+  // The right answer passes the visible tests locally...
+  await editor.fill(PY[title]);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.getByText(/Local run: (\d)\/\1 visible tests passed/)).toBeVisible({ timeout: 30_000 });
+
+  // ...and the server agrees, hidden tests included.
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText(/Correct!/)).toBeVisible();
+});

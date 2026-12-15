@@ -2,7 +2,10 @@ FROM node:22-bookworm-slim
 
 ENV NODE_ENV=production PORT=8080 WORK_DIR=/tmp
 WORKDIR /srv
-COPY package.json server.js harness.js ./
+# Python 3 for Python items (sandbox.py is prepended to every Python job).
+RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/*
+COPY package.json server.js harness.js harness.py sandbox.py ./
 
 # Run as an unprivileged user. Compose adds the rest of the sandbox:
 # internal-only network, read-only root fs, tmpfs /tmp, cap_drop ALL,

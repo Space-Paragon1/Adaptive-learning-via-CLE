@@ -29,7 +29,8 @@ ITEM_TYPES = ("worked", "subgoals", "parsons", "completion", "faded", "full")
 # and to discount mastery evidence that was earned with the answer in view.
 SUPPORT = {"worked": 1.0, "subgoals": 1.0, "parsons": 0.6, "completion": 0.4, "faded": 0.5, "full": 0.0}
 
-_SUBGOAL = re.compile(r"^(\s*)//\s*SUBGOAL:\s*(.+?)\s*$")
+# "// SUBGOAL: ..." in JavaScript, "# SUBGOAL: ..." in Python.
+_SUBGOAL = re.compile(r"^(\s*)(//|#)\s*SUBGOAL:\s*(.+?)\s*$")
 _OPEN, _CLOSE = "([{", ")]}"
 
 
@@ -37,13 +38,34 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
 
-def _balance(lines: list[str]) -> int:
+def _balance(lines: list[str], comment: str = "//") -> int:
     """Open minus close brackets, ignoring string literals and line comments (roughly)."""
     n = 0
     for line in lines:
-        code = re.sub(r"//.*$", "", re.sub(r"(['\"`])(?:\\.|(?!\1).)*\1", '""', line))
+        code = re.sub(re.escape(comment) + r".*$", "", re.sub(r"(['\"`])(?:\\.|(?!\1).)*\1", '""', line))
         n += sum(code.count(c) for c in _OPEN) - sum(code.count(c) for c in _CLOSE)
     return n
+
+
+def _opens_outside(lines: list[str], body: list[int]) -> bool:
+    """Python: whether a block header (``...:``) in ``body`` has its block run past ``body``.
+
+    Blanking such a header would orphan its indented lines, as dropping an unbalanced
+    ``{`` would in JavaScript.
+    """
+    for j in body:
+        code = re.sub(r"#.*$", "", re.sub(r"(['\"])(?:\\.|(?!\1).)*\1", '""', lines[j])).rstrip()
+        if not code.endswith(":"):
+            continue
+        k = j + 1
+        while k < len(lines) and (not lines[k].strip() or _indent(lines[k]) > _indent(lines[j])):
+            k += 1
+        last = k - 1
+        while last > j and not lines[last].strip():
+            last -= 1
+        if last > body[-1]:
+            return True
+    return False
 
 
 @dataclass
@@ -52,6 +74,7 @@ class Step:
     comment: int  # index of the SUBGOAL comment line
     end: int  # one past the step's last line (next comment, a scope close or EOF)
     blank: tuple[int, int] | None  # lines a TODO may replace, or None if none can go
+    comment_marker: str = "//"  # "//" (JavaScript) or "#" (Python)
 
 
 def steps(solution: str) -> tuple[list[str], list[Step]]:
@@ -60,16 +83,18 @@ def steps(solution: str) -> tuple[list[str], list[Step]]:
     out: list[Step] = []
     for k, (i, m) in enumerate(marks):
         stop = marks[k + 1][0] if k + 1 < len(marks) else len(lines)
-        depth = len(m.group(1))
+        depth, marker = len(m.group(1)), m.group(2)
         end = i + 1
         while end < stop and (not lines[end].strip() or _indent(lines[end]) >= depth):
             end += 1
         body = list(range(i + 1, end))
-        while body and _balance([lines[j] for j in body]) != 0:
+        while body and _balance([lines[j] for j in body], marker) != 0:
+            body.pop()
+        while marker == "#" and body and _opens_outside(lines, body):
             body.pop()
         while body and not lines[body[-1]].strip():
             body.pop()
-        out.append(Step(m.group(2), i, end, (body[0], body[-1] + 1) if body else None))
+        out.append(Step(m.group(3), i, end, (body[0], body[-1] + 1) if body else None, marker))
     return lines, out
 
 
@@ -84,7 +109,11 @@ def _blank(lines: list[str], chosen: list[Step]) -> str:
     out: list[str] = []
     for i, line in enumerate(lines):
         if i in todo:
-            out.append(f"{' ' * _indent(line)}// TODO: {todo[i].label}")
+            step = todo[i]
+            # A Python block can't hold only a comment, so the TODO is a ``pass`` statement.
+            todo_line = (f"pass  # TODO: {step.label}" if step.comment_marker == "#"
+                         else f"// TODO: {step.label}")
+            out.append(f"{' ' * _indent(line)}{todo_line}")
         elif i not in drop:
             out.append(line)
     return "\n".join(out) + "\n"

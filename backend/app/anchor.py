@@ -36,8 +36,9 @@ def _digest(*parts: str) -> int:
 def plan(user_id: str, experiment_id: str, pairs: int) -> list[tuple[str, str]]:
     """The participant's anchor trials: [(condition, problem_id)], counterbalanced and fixed."""
     h = _digest(experiment_id, user_id)
-    easy = [p["id"] for p in get_all_problems() if p["difficulty"] == EASY]
-    hard = [p["id"] for p in get_all_problems() if p["difficulty"] == HARD]
+    js = [p for p in get_all_problems() if p.get("language", "javascript") == "javascript"]
+    easy = [p["id"] for p in js if p["difficulty"] == EASY]
+    hard = [p["id"] for p in js if p["difficulty"] == HARD]
     # A per-person rotation of each pool, so items vary across people.
     easy = easy[h % len(easy):] + easy[:h % len(easy)]
     hard = hard[(h >> 8) % len(hard):] + hard[:(h >> 8) % len(hard)]

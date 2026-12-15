@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { postJSON, getJSON, errorMessage } from "../lib/api";
 import { runTestsInWorker, type RunResult } from "../lib/browserRunner";
+import { preloadPython, runPythonTests } from "../lib/pythonRunner";
+import LanguagePicker, { loadLanguage, saveLanguage } from "./LanguagePicker";
 import { Telemetry } from "./Telemetry";
 import { EVENT_SCHEMA_VERSION, type EventName, type EventPayloads, type KeystrokeSummary } from "../lib/eventSchema";
 import { ActivityTracker, RereadTracker, editDistance, errorTypeOf } from "../lib/telemetrySignals";
@@ -23,6 +25,7 @@ import { formatRemaining, msUntil } from "../lib/study";
 import type {
   ItemType,
   ItemView,
+  Language,
   ParsonsLine,
   PolicyDecision,
   Problem,
@@ -49,6 +52,14 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
 
   // Problem state
   const [problems, setProblems] = useState<ProblemListItem[]>([]);
+  // The language the learner practises; problems are listed and chosen in it.
+  // Tutor renders only on the client (after auth), so the saved choice can be read at once.
+  const [language, setLanguage] = useState<Language>(() =>
+    typeof window === "undefined" ? "javascript" : loadLanguage(),
+  );
+  useEffect(() => {
+    if (language === "python") void preloadPython();
+  }, [language]);
   const [currentProblem, setCurrentProblem] = useState<Problem | null>(null);
   const [code, setCode] = useState("");
   const [solvedIds, setSolvedIds] = useState<Set<string>>(new Set());
@@ -167,13 +178,13 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
 
   // Fetch problems list
   useEffect(() => {
-    getJSON("/problems").then(setProblems).catch(() => {});
-  }, []);
+    getJSON(`/problems?language=${language}`).then(setProblems).catch(() => {});
+  }, [language]);
 
-  // Fetch first/next problem
+  // Fetch first/next problem (again when the learner switches language)
   useEffect(() => {
     if (!sessionReady) return;
-    getJSON(`/problems/next/${sessionId}`)
+    getJSON(`/problems/next/${sessionId}?language=${language}`)
       .then((p: Problem) => {
         setProblemFetchedAt(Date.now());
         setCurrentProblem(p);
@@ -182,7 +193,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
         setLocalRun(null);
       })
       .catch(() => {});
-  }, [sessionId, sessionReady]);
+  }, [sessionId, sessionReady, language]);
 
   const tlog = useCallback(
     <N extends EventName>(name: N, payload: EventPayloads[N]) => telemetry?.log(name, payload),
@@ -449,12 +460,13 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       mode: "local",
       changed_since_last_run: noteRun(code),
     });
-    const r = await runTestsInWorker({
+    const req = {
       code,
       entry: currentProblem.function_name,
-      kind: currentProblem.grader === "function" ? "function" : "class",
+      kind: currentProblem.grader === "function" ? ("function" as const) : ("class" as const),
       tests: currentProblem.test_cases,
-    });
+    };
+    const r = currentProblem.language === "python" ? await runPythonTests(req) : await runTestsInWorker(req);
     setLocalRun(r);
     setRunningLocal(false);
     logErrorKind(r.errorKind, currentProblem.id, "local", r.fatal ?? r.outcomes.find((o) => o.error)?.error);
@@ -511,7 +523,9 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       // "harder" (the policy's move, accepted by the learner) asks for a level up.
       const nextId = harder || currentProblem?.move_on_at_ms != null ? null : lastResult?.next_problem_id;
       const p = await getJSON(
-        nextId ? `/problems/${nextId}` : `/problems/next/${sessionId}${harder ? "?harder=true" : ""}`,
+        nextId
+          ? `/problems/${nextId}`
+          : `/problems/next/${sessionId}?language=${currentProblem?.language ?? language}${harder ? "&harder=true" : ""}`,
       );
       setProblemFetchedAt(Date.now());
       resetItem();
@@ -571,6 +585,14 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
               onPointerLeave={() => rereadRef.current?.pointerLeave(Date.now())}
               className="bg-slate-800 rounded-xl p-5 border border-slate-700"
             >
+              <LanguagePicker
+                value={language}
+                onChange={(l) => {
+                  if (currentProblem?.move_on_at_ms != null) return; // not during an anchor trial
+                  saveLanguage(l);
+                  setLanguage(l);
+                }}
+              />
               <ProblemDescription problem={currentProblem} />
             </div>
 
@@ -649,7 +671,12 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                   }}
                 />
               ) : (
-                <CodeEditor value={code} onChange={handleCodeChange} onKeystrokeMetrics={onKeystrokeMetrics} />
+                <CodeEditor
+                  value={code}
+                  onChange={handleCodeChange}
+                  onKeystrokeMetrics={onKeystrokeMetrics}
+                  language={currentProblem?.language ?? "javascript"}
+                />
               )}
 
               {!isStudyOnly(itemType) && (

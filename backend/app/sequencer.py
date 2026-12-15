@@ -12,7 +12,7 @@ import re
 import secrets
 from functools import lru_cache
 
-from .execution import execute_js
+from .execution import execute, runner_file
 from .problems import PROBLEM_BANK, get_problem
 from .settings import settings
 
@@ -47,15 +47,18 @@ def select_next_problem(
     current_load: str | None,
     current_difficulty: int | None = None,
     exclude_id: str | None = None,
+    language: str = "javascript",
 ) -> dict | None:
     """Pick the unsolved problem closest to the target difficulty.
 
     Deterministic: ties are broken by preferring the easier side when load is
     HIGH and the harder side otherwise, then by bank order. Both
     ``POST /problems/submit`` and ``GET /problems/next`` call this with the
-    same inputs, so they agree on what comes next.
+    same inputs, so they agree on what comes next. Only items in ``language`` are
+    considered: a learner practising JavaScript is never switched to Python.
     """
-    unsolved = [p for p in PROBLEM_BANK if p["id"] not in solved_ids and p["id"] != exclude_id]
+    unsolved = [p for p in PROBLEM_BANK if p["id"] not in solved_ids and p["id"] != exclude_id
+                and p.get("language", "javascript") == language]
     if not unsolved:
         return None
 
@@ -94,11 +97,31 @@ def _harness_template() -> str:
     return settings.HARNESS_PATH.read_text()
 
 
+@lru_cache(maxsize=1)
+def _py_harness_template() -> str:
+    return runner_file("harness.py").read_text()
+
+
+_PY_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
 def build_script(problem: dict, code: str, marker: str) -> str:
     entry = problem["function_name"]
+    kind = "function" if problem.get("grader", "function") == "function" else "class"
+    if problem.get("language", "javascript") == "python":
+        if not _PY_IDENTIFIER.match(entry):
+            raise ValueError(f"invalid function_name {entry!r}")
+        # Python string literals (repr), decoded by the harness: JSON's true/null aren't Python.
+        harness = (
+            _py_harness_template()
+            .replace("__ALT_TESTS__", repr(json.dumps(problem["test_cases"])))
+            .replace("__ALT_MARKER__", repr(marker))
+            .replace("__ALT_KIND__", repr(kind))
+            .replace("__ALT_ENTRY__", repr(entry))
+        )
+        return f"{code}\n\n{harness}"
     if not _IDENTIFIER.match(entry):
         raise ValueError(f"invalid function_name {entry!r}")
-    kind = "function" if problem.get("grader", "function") == "function" else "class"
     harness = (
         _harness_template()
         .replace("__ALT_TESTS__", json.dumps(problem["test_cases"]))
@@ -135,15 +158,16 @@ def grade(problem: dict, code: str, timeout: float = 5.0) -> dict:
                 "hidden_total": len(hidden), "errors": [msg], "error_kind": kind}
 
     marker = f"__ALT_RESULT_{secrets.token_hex(8)}__"
-    res = execute_js(build_script({**problem, "test_cases": tests}, code, marker), timeout=timeout)
+    language = problem.get("language", "javascript")
+    res = execute(build_script({**problem, "test_cases": tests}, code, marker), language, timeout=timeout)
 
     if res.infra_error:
         return fail(res.infra_error, "infra")
     if res.timed_out:
         return fail("Timeout: code took too long to execute (possible infinite loop)", "timeout")
     if marker not in res.stdout:
-        line = _first_error_line(res.stderr) or "Program exited without producing results"
-        return fail(line, "compile" if line.startswith("SyntaxError") else "runtime")
+        line = _first_error_line(res.stderr, language) or "Program exited without producing results"
+        return fail(line, "compile" if line.startswith(_COMPILE_ERRORS) else "runtime")
 
     try:
         results = json.loads(res.stdout.split(marker, 1)[1])
@@ -178,9 +202,18 @@ def grade(problem: dict, code: str, timeout: float = 5.0) -> dict:
             "hidden_total": len(hidden), "errors": errors, "error_kind": kind}
 
 
-def _first_error_line(stderr: str) -> str:
-    """Pull the useful line (e.g. 'SyntaxError: Unexpected token') out of a Node trace."""
-    for line in stderr.splitlines():
+_COMPILE_ERRORS = ("SyntaxError", "IndentationError", "TabError")
+
+
+def _first_error_line(stderr: str, language: str = "javascript") -> str:
+    """Pull the useful line (e.g. 'SyntaxError: Unexpected token') out of a Node or Python trace.
+
+    Node puts it near the top; Python's traceback ends with it.
+    """
+    lines = stderr.splitlines()
+    if language == "python":
+        lines = [ln for ln in reversed(lines) if ln and not ln.startswith(" ")]
+    for line in lines:
         stripped = line.strip()
         head = stripped.split(":")[0]
         if stripped and (head.endswith("Error") or head == "Error"):

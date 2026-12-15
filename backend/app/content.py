@@ -10,12 +10,13 @@ Each item has:
   ``difficulty`` 1-5;
 * ``skills``: the skills it practises, main skill first; ``prerequisites``:
   skills to master before it (default: the main skill's prerequisites);
+* ``language``: ``javascript`` (default) or ``python``;
 * ``function_name`` and ``grader`` (``function``, or ``class`` for method
   calls on one instance), ``starter_code``, ``hints``;
 * ``test_cases`` (shown to the learner) and ``hidden_tests`` (run on submit,
   never sent, so passing means solving, not pattern-matching the examples);
 * ``reference_solution``: never sent. It must pass every test
-  (tests/test_grader.py), and its ``// SUBGOAL: ...`` comments label the
+  (tests/test_grader.py), and its ``// SUBGOAL: ...`` (Python: ``# SUBGOAL: ...``) comments label the
   steps that worked examples and Parsons problems are built from.
 
 Loading validates the whole bank (unique ids, known skills, an acyclic skill
@@ -66,6 +67,8 @@ class Item(BaseModel):
     prerequisites: list[str] | None = None
     function_name: str = Field(pattern=r"^[A-Za-z_$][A-Za-z0-9_$]*$")
     grader: Literal["function", "class"] = "function"
+    # The item's programming language; Python items are graded by runner/harness.py.
+    language: Literal["javascript", "python"] = "javascript"
     starter_code: str
     test_cases: list[TestCase] = Field(min_length=MIN_VISIBLE_TESTS)
     hidden_tests: list[TestCase] = Field(min_length=MIN_HIDDEN_TESTS)

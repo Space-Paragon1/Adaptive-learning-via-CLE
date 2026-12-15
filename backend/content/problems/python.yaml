@@ -1,0 +1,870 @@
+# Unit: Python versions of core skills. Schema: backend/app/content.py (language: python).
+# Expected values were computed by running each reference_solution.
+- id: py_add
+  version: 1
+  title: Add Two Numbers (Python)
+  description: Write a function `add(a, b)` that returns the sum of a and b.
+  difficulty: 1
+  skills:
+  - functions_arithmetic
+  language: python
+  function_name: add
+  starter_code: |
+    def add(a, b):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - 1
+    - 2
+    expected: 3
+  - input:
+    - -3
+    - 3
+    expected: 0
+  - input:
+    - 10
+    - 5
+    expected: 15
+  hidden_tests:
+  - input:
+    - 0
+    - 0
+    expected: 0
+  - input:
+    - -7
+    - -8
+    expected: -15
+  - input:
+    - 123
+    - 877
+    expected: 1000
+  hints:
+  - id: add_h1
+    text: Python adds with the + operator.
+    level: 1
+  - id: add_h2
+    text: return a + b
+    level: 2
+  reference_solution: |
+    def add(a, b):
+        # SUBGOAL: Add the two numbers
+        total = a + b
+        # SUBGOAL: Return the result
+        return total
+- id: py_max_of_two
+  version: 1
+  title: Maximum of Two (Python)
+  description: Write a function `max_of_two(a, b)` that returns the larger number, without using `max`.
+  difficulty: 1
+  skills:
+  - conditionals
+  language: python
+  function_name: max_of_two
+  starter_code: |
+    def max_of_two(a, b):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - 3
+    - 7
+    expected: 7
+  - input:
+    - 9
+    - 2
+    expected: 9
+  - input:
+    - 4
+    - 4
+    expected: 4
+  hidden_tests:
+  - input:
+    - -1
+    - -5
+    expected: -1
+  - input:
+    - 0
+    - 0
+    expected: 0
+  - input:
+    - 100
+    - 101
+    expected: 101
+  hints:
+  - id: max_of_h1
+    text: Use an if statement to compare a and b.
+    level: 1
+  - id: max_of_h2
+    text: 'if a > b: return a, otherwise return b.'
+    level: 2
+  reference_solution: |
+    def max_of_two(a, b):
+        # SUBGOAL: Compare the two numbers
+        if a > b:
+            return a
+        # SUBGOAL: Otherwise b is at least as large
+        return b
+- id: py_fizzbuzz_one
+  version: 1
+  title: FizzBuzz for One Number (Python)
+  description: Write `fizzbuzz(n)` that returns "FizzBuzz" if n is divisible by 3 and 5, "Fizz" if only by 3, "Buzz" if only
+    by 5, and otherwise n as a string.
+  difficulty: 2
+  skills:
+  - conditionals
+  language: python
+  function_name: fizzbuzz
+  starter_code: |
+    def fizzbuzz(n):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - 3
+    expected: Fizz
+  - input:
+    - 5
+    expected: Buzz
+  - input:
+    - 15
+    expected: FizzBuzz
+  - input:
+    - 7
+    expected: '7'
+  hidden_tests:
+  - input:
+    - 30
+    expected: FizzBuzz
+  - input:
+    - 9
+    expected: Fizz
+  - input:
+    - 10
+    expected: Buzz
+  - input:
+    - 1
+    expected: '1'
+  hints:
+  - id: fizzbu_h1
+    text: Check the most specific case (divisible by 15) first.
+    level: 1
+  - id: fizzbu_h2
+    text: n % 3 == 0 tests divisibility; str(n) turns a number into text.
+    level: 2
+  reference_solution: |
+    def fizzbuzz(n):
+        # SUBGOAL: Check divisibility by both first
+        if n % 15 == 0:
+            return "FizzBuzz"
+        # SUBGOAL: Then by 3 and by 5
+        if n % 3 == 0:
+            return "Fizz"
+        if n % 5 == 0:
+            return "Buzz"
+        # SUBGOAL: Otherwise return the number as text
+        return str(n)
+- id: py_sum_to_n
+  version: 1
+  title: Sum from 1 to n (Python)
+  description: Write `sum_to(n)` that returns 1 + 2 + ... + n using a loop. Return 0 for n = 0.
+  difficulty: 2
+  skills:
+  - loops
+  language: python
+  function_name: sum_to
+  starter_code: |
+    def sum_to(n):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - 3
+    expected: 6
+  - input:
+    - 10
+    expected: 55
+  - input:
+    - 0
+    expected: 0
+  hidden_tests:
+  - input:
+    - 1
+    expected: 1
+  - input:
+    - 100
+    expected: 5050
+  - input:
+    - 7
+    expected: 28
+  hints:
+  - id: sum_to_h1
+    text: Keep a running total and add each number from 1 to n.
+    level: 1
+  - id: sum_to_h2
+    text: 'for i in range(1, n + 1): total += i'
+    level: 2
+  reference_solution: |
+    def sum_to(n):
+        # SUBGOAL: Start the total at zero
+        total = 0
+        # SUBGOAL: Add every number from 1 to n
+        for i in range(1, n + 1):
+            total += i
+        return total
+- id: py_is_prime
+  version: 1
+  title: Is Prime (Python)
+  description: Write `is_prime(n)` that returns True if n is prime, False otherwise. Assume n >= 2.
+  difficulty: 2
+  skills:
+  - loops
+  language: python
+  function_name: is_prime
+  starter_code: |
+    def is_prime(n):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - 2
+    expected: true
+  - input:
+    - 7
+    expected: true
+  - input:
+    - 9
+    expected: false
+  - input:
+    - 13
+    expected: true
+  hidden_tests:
+  - input:
+    - 25
+    expected: false
+  - input:
+    - 97
+    expected: true
+  - input:
+    - 49
+    expected: false
+  hints:
+  - id: is_pri_h1
+    text: A number is prime if nothing between 2 and its square root divides it.
+    level: 1
+  - id: is_pri_h2
+    text: Loop while d * d <= n and return False when n % d == 0.
+    level: 2
+  reference_solution: |
+    def is_prime(n):
+        # SUBGOAL: Try every divisor up to the square root
+        d = 2
+        while d * d <= n:
+            if n % d == 0:
+                return False
+            d += 1
+        # SUBGOAL: No divisor found, so n is prime
+        return True
+- id: py_reverse_string
+  version: 1
+  title: Reverse a String (Python)
+  description: Write `reverse(s)` that returns the string s backwards, using a loop (not slicing).
+  difficulty: 2
+  skills:
+  - strings
+  language: python
+  function_name: reverse
+  starter_code: |
+    def reverse(s):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - hello
+    expected: olleh
+  - input:
+    - ab
+    expected: ba
+  - input:
+    - ''
+    expected: ''
+  hidden_tests:
+  - input:
+    - racecar
+    expected: racecar
+  - input:
+    - Python
+    expected: nohtyP
+  - input:
+    - a b
+    expected: b a
+  hints:
+  - id: revers_h1
+    text: Build the answer one character at a time.
+    level: 1
+  - id: revers_h2
+    text: 'for ch in s: out = ch + out'
+    level: 2
+  reference_solution: |
+    def reverse(s):
+        # SUBGOAL: Start with an empty result
+        out = ""
+        # SUBGOAL: Put each character in front of the result
+        for ch in s:
+            out = ch + out
+        return out
+- id: py_count_vowels
+  version: 1
+  title: Count Vowels (Python)
+  description: Write `count_vowels(s)` that returns how many of the characters in s are vowels (a, e, i, o, u, either case).
+  difficulty: 2
+  skills:
+  - strings
+  language: python
+  function_name: count_vowels
+  starter_code: |
+    def count_vowels(s):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - hello
+    expected: 2
+  - input:
+    - AEIOU
+    expected: 5
+  - input:
+    - xyz
+    expected: 0
+  hidden_tests:
+  - input:
+    - ''
+    expected: 0
+  - input:
+    - Programming
+    expected: 3
+  - input:
+    - queue
+    expected: 4
+  hints:
+  - id: count__h1
+    text: Lower-case the string so you only check five letters.
+    level: 1
+  - id: count__h2
+    text: 'if ch in "aeiou": count += 1'
+    level: 2
+  reference_solution: |
+    def count_vowels(s):
+        # SUBGOAL: Start counting at zero
+        count = 0
+        # SUBGOAL: Count each character that is a vowel
+        for ch in s.lower():
+            if ch in "aeiou":
+                count += 1
+        return count
+- id: py_list_max
+  version: 1
+  title: Largest in a List (Python)
+  description: Write `largest(nums)` that returns the largest number in a non-empty list, without using `max`.
+  difficulty: 2
+  skills:
+  - arrays
+  language: python
+  function_name: largest
+  starter_code: |
+    def largest(nums):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - - 3
+      - 9
+      - 2
+    expected: 9
+  - input:
+    - - -5
+      - -1
+      - -8
+    expected: -1
+  - input:
+    - - 7
+    expected: 7
+  hidden_tests:
+  - input:
+    - - 1
+      - 2
+      - 3
+      - 4
+    expected: 4
+  - input:
+    - - 10
+      - 10
+      - 3
+    expected: 10
+  - input:
+    - - -2
+      - 0
+      - -1
+    expected: 0
+  hints:
+  - id: list_m_h1
+    text: Keep the best value seen so far.
+    level: 1
+  - id: list_m_h2
+    text: Start with nums[0] and compare each later number to it.
+    level: 2
+  reference_solution: |
+    def largest(nums):
+        # SUBGOAL: Assume the first number is the largest
+        best = nums[0]
+        # SUBGOAL: Replace it whenever a larger number appears
+        for x in nums[1:]:
+            if x > best:
+                best = x
+        return best
+- id: py_evens
+  version: 1
+  title: Keep the Even Numbers (Python)
+  description: Write `evens(nums)` that returns a new list with only the even numbers of nums, in order.
+  difficulty: 2
+  skills:
+  - array_methods
+  language: python
+  function_name: evens
+  starter_code: |
+    def evens(nums):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - - 1
+      - 2
+      - 3
+      - 4
+    expected:
+    - 2
+    - 4
+  - input:
+    - - 5
+      - 7
+    expected: []
+  - input:
+    - []
+    expected: []
+  hidden_tests:
+  - input:
+    - - 0
+      - -2
+      - 3
+    expected:
+    - 0
+    - -2
+  - input:
+    - - 10
+      - 11
+      - 12
+      - 13
+    expected:
+    - 10
+    - 12
+  - input:
+    - - 8
+    expected:
+    - 8
+  hints:
+  - id: evens_h1
+    text: A list comprehension can filter a list.
+    level: 1
+  - id: evens_h2
+    text: '[x for x in nums if x % 2 == 0]'
+    level: 2
+  reference_solution: |
+    def evens(nums):
+        # SUBGOAL: Keep the numbers divisible by 2
+        result = [x for x in nums if x % 2 == 0]
+        # SUBGOAL: Return the new list
+        return result
+- id: py_word_count
+  version: 1
+  title: Count Words (Python)
+  description: Write `word_count(text)` that returns a dict mapping each word (split on spaces, lower-cased) to how many times
+    it appears.
+  difficulty: 3
+  skills:
+  - objects_maps
+  language: python
+  function_name: word_count
+  starter_code: |
+    def word_count(text):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - the cat the hat
+    expected:
+      the: 2
+      cat: 1
+      hat: 1
+  - input:
+    - Hi hi HI
+    expected:
+      hi: 3
+  - input:
+    - ''
+    expected: {}
+  hidden_tests:
+  - input:
+    - one
+    expected:
+      one: 1
+  - input:
+    - a b a c b a
+    expected:
+      a: 3
+      b: 2
+      c: 1
+  - input:
+    - Go go stop
+    expected:
+      go: 2
+      stop: 1
+  hints:
+  - id: word_c_h1
+    text: Split the text into words, then count each with a dictionary.
+    level: 1
+  - id: word_c_h2
+    text: counts[word] = counts.get(word, 0) + 1
+    level: 2
+  reference_solution: |
+    def word_count(text):
+        # SUBGOAL: Start with an empty dictionary
+        counts = {}
+        # SUBGOAL: Add one for every word
+        for word in text.lower().split():
+            counts[word] = counts.get(word, 0) + 1
+        return counts
+- id: py_factorial
+  version: 1
+  title: Factorial (Python)
+  description: Write a recursive function `factorial(n)` that returns n! (with 0! = 1).
+  difficulty: 2
+  skills:
+  - recursion
+  language: python
+  function_name: factorial
+  starter_code: |
+    def factorial(n):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - 0
+    expected: 1
+  - input:
+    - 3
+    expected: 6
+  - input:
+    - 5
+    expected: 120
+  hidden_tests:
+  - input:
+    - 1
+    expected: 1
+  - input:
+    - 10
+    expected: 3628800
+  - input:
+    - 7
+    expected: 5040
+  hints:
+  - id: factor_h1
+    text: Every recursive function needs a base case.
+    level: 1
+  - id: factor_h2
+    text: return n * factorial(n - 1)
+    level: 2
+  reference_solution: |
+    def factorial(n):
+        # SUBGOAL: Base case: 0! is 1
+        if n == 0:
+            return 1
+        # SUBGOAL: Recursive case: n times (n - 1)!
+        return n * factorial(n - 1)
+- id: py_binary_search
+  version: 1
+  title: Binary Search (Python)
+  description: Write `binary_search(nums, target)` that returns the index of target in the sorted list nums, or -1 if it isn't
+    there.
+  difficulty: 3
+  skills:
+  - sorting_searching
+  language: python
+  function_name: binary_search
+  starter_code: |
+    def binary_search(nums, target):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - - 1
+      - 3
+      - 5
+      - 7
+    - 5
+    expected: 2
+  - input:
+    - - 1
+      - 3
+      - 5
+      - 7
+    - 4
+    expected: -1
+  - input:
+    - []
+    - 1
+    expected: -1
+  hidden_tests:
+  - input:
+    - - 2
+      - 4
+      - 6
+      - 8
+      - 10
+    - 2
+    expected: 0
+  - input:
+    - - 2
+      - 4
+      - 6
+      - 8
+      - 10
+    - 10
+    expected: 4
+  - input:
+    - - 5
+    - 5
+    expected: 0
+  hints:
+  - id: binary_h1
+    text: Compare with the middle element and discard half the list each time.
+    level: 1
+  - id: binary_h2
+    text: 'Use // for integer division: mid = (lo + hi) // 2'
+    level: 2
+  reference_solution: |
+    def binary_search(nums, target):
+        # SUBGOAL: Search the whole list at first
+        lo, hi = 0, len(nums) - 1
+        # SUBGOAL: Halve the range until the target is found
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if nums[mid] == target:
+                return mid
+            if nums[mid] < target:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        # SUBGOAL: The range is empty, so it isn't there
+        return -1
+- id: py_stack
+  version: 1
+  title: Stack Class (Python)
+  description: Write a class `Stack` with methods `push(x)` (returns nothing), `pop()` (removes and returns the top item,
+    or None if empty) and `size()`.
+  difficulty: 3
+  skills:
+  - data_structures
+  language: python
+  function_name: Stack
+  grader: class
+  starter_code: |
+    class Stack:
+        def __init__(self):
+            # your code here
+            pass
+  test_cases:
+  - input:
+    - push:1
+    - push:2
+    - pop
+    - size
+    expected:
+    - null
+    - null
+    - 2
+    - 1
+  - input:
+    - pop
+    - size
+    expected:
+    - null
+    - 0
+  hidden_tests:
+  - input:
+    - push:5
+    - push:6
+    - push:7
+    - pop
+    - pop
+    - size
+    expected:
+    - null
+    - null
+    - null
+    - 7
+    - 6
+    - 1
+  - input:
+    - push:"a"
+    - size
+    - pop
+    - pop
+    expected:
+    - null
+    - 1
+    - a
+    - null
+  hints:
+  - id: stack_h1
+    text: A Python list already has append() and pop().
+    level: 1
+  - id: stack_h2
+    text: pop() should return None when the list is empty.
+    level: 2
+  reference_solution: |
+    class Stack:
+        def __init__(self):
+            # SUBGOAL: Store the items in a list
+            self.items = []
+
+        def push(self, x):
+            # SUBGOAL: Add to the end
+            self.items.append(x)
+
+        def pop(self):
+            # SUBGOAL: Remove from the end, if there is anything
+            if not self.items:
+                return None
+            return self.items.pop()
+
+        def size(self):
+            return len(self.items)
+- id: py_climb_stairs
+  version: 1
+  title: Climbing Stairs (Python)
+  description: Write `climb(n)` that returns how many ways there are to climb n stairs taking 1 or 2 steps at a time (climb(0)
+    = 1).
+  difficulty: 4
+  skills:
+  - dynamic_programming
+  language: python
+  function_name: climb
+  starter_code: |
+    def climb(n):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - 1
+    expected: 1
+  - input:
+    - 2
+    expected: 2
+  - input:
+    - 5
+    expected: 8
+  hidden_tests:
+  - input:
+    - 0
+    expected: 1
+  - input:
+    - 10
+    expected: 89
+  - input:
+    - 3
+    expected: 3
+  hints:
+  - id: climb__h1
+    text: The ways to reach stair n are the ways to reach n-1 plus the ways to reach n-2.
+    level: 1
+  - id: climb__h2
+    text: 'Keep only the last two counts: a, b = b, a + b'
+    level: 2
+  reference_solution: |
+    def climb(n):
+        # SUBGOAL: Ways to reach the first two stairs
+        a, b = 1, 1
+        # SUBGOAL: Each stair is reached from one or two below
+        for _ in range(n - 1):
+            a, b = b, a + b
+        return b if n > 0 else 1
+- id: py_transpose
+  version: 1
+  title: Transpose a Matrix (Python)
+  description: Write `transpose(m)` that returns the transpose of a non-empty rectangular matrix (a list of rows).
+  difficulty: 3
+  skills:
+  - matrices
+  language: python
+  function_name: transpose
+  starter_code: |
+    def transpose(m):
+        # your code here
+        pass
+  test_cases:
+  - input:
+    - - - 1
+        - 2
+      - - 3
+        - 4
+    expected:
+    - - 1
+      - 3
+    - - 2
+      - 4
+  - input:
+    - - - 1
+        - 2
+        - 3
+    expected:
+    - - 1
+    - - 2
+    - - 3
+  hidden_tests:
+  - input:
+    - - - 1
+      - - 2
+      - - 3
+    expected:
+    - - 1
+      - 2
+      - 3
+  - input:
+    - - - 1
+        - 2
+      - - 3
+        - 4
+      - - 5
+        - 6
+    expected:
+    - - 1
+      - 3
+      - 5
+    - - 2
+      - 4
+      - 6
+  hints:
+  - id: transp_h1
+    text: Row i, column j of the result is row j, column i of m.
+    level: 1
+  - id: transp_h2
+    text: '[row[c] for row in m] collects column c.'
+    level: 2
+  reference_solution: |
+    def transpose(m):
+        # SUBGOAL: One new row for each old column
+        result = []
+        for c in range(len(m[0])):
+            # SUBGOAL: Collect column c from every row
+            result.append([row[c] for row in m])
+        return result

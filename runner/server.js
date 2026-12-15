@@ -1,6 +1,6 @@
 // Sandboxed code runner.
 //
-// POST /run  {"code": "<js>", "timeout_ms": 5000}
+// POST /run  {"code": "<js or python>", "timeout_ms": 5000, "language": "javascript" | "python"}
 //   -> {"exit_code", "stdout", "stderr", "timed_out", "output_truncated"}
 // GET  /health
 //
@@ -13,6 +13,10 @@
 // The container adds the outer layers (see docker-compose.yml): no network
 // egress, read-only root filesystem, non-root user, no capabilities, memory,
 // CPU and PID limits. Never run this outside such a container in production.
+//
+// Python jobs run as `python3 -I -B` with sandbox.py prepended: an irremovable audit
+// hook that refuses file writes, reads outside the Python installation, subprocesses,
+// sockets and native code, plus an address-space cap (Python has no permission model).
 //
 // Requests must carry X-Runner-Token when RUNNER_TOKEN is set.
 
@@ -34,6 +38,9 @@ const MAX_OUTPUT_BYTES = 256 * 1024;
 const MAX_TIMEOUT_MS = 10_000;
 const HEAP_MB = Number(process.env.JOB_HEAP_MB || 64);
 const WORK_DIR = process.env.WORK_DIR || os.tmpdir();
+const PYTHON = process.env.PYTHON || "python3";
+const SANDBOX_PY = fs.readFileSync(path.join(__dirname, "sandbox.py"), "utf8");
+const LANGUAGES = new Set(["javascript", "python"]);
 
 function permissionFlag() {
   const [major, minor] = process.versions.node.split(".").map(Number);
@@ -62,17 +69,25 @@ function release() {
   else running--;
 }
 
-function runJob(code, timeoutMs) {
+function runJob(code, timeoutMs, language = "javascript") {
   return new Promise((resolve) => {
     const dir = fs.mkdtempSync(path.join(WORK_DIR, "job-"));
-    const file = path.join(dir, "main.js");
-    fs.writeFileSync(file, code, { mode: 0o400 });
+    const python = language === "python";
+    const file = path.join(dir, python ? "main.py" : "main.js");
+    fs.writeFileSync(file, python ? `${SANDBOX_PY}\n${code}` : code, { mode: 0o400 });
 
-    const args = [`--max-old-space-size=${HEAP_MB}`];
-    if (PERMISSION_FLAG) args.push(PERMISSION_FLAG, `--allow-fs-read=${file}`);
-    args.push(file);
+    let cmd = process.execPath;
+    let args;
+    if (python) {
+      cmd = PYTHON;
+      args = ["-I", "-B", file];
+    } else {
+      args = [`--max-old-space-size=${HEAP_MB}`];
+      if (PERMISSION_FLAG) args.push(PERMISSION_FLAG, `--allow-fs-read=${file}`);
+      args.push(file);
+    }
 
-    const child = spawn(process.execPath, args, {
+    const child = spawn(cmd, args, {
       env: {},
       cwd: dir,
       detached: true, // own process group, so we can kill everything it starts
@@ -170,13 +185,15 @@ function createServer() {
         return send(res, 400, { error: "invalid JSON" });
       }
       if (typeof body.code !== "string") return send(res, 400, { error: "code must be a string" });
+      const language = body.language ?? "javascript";
+      if (!LANGUAGES.has(language)) return send(res, 400, { error: "unsupported language" });
       const timeoutMs = Math.min(Math.max(Number(body.timeout_ms) || 5000, 100), MAX_TIMEOUT_MS);
 
       const slot = acquire();
       if (slot === null) return send(res, 503, { error: "runner busy" });
       await slot;
       try {
-        send(res, 200, await runJob(body.code, timeoutMs));
+        send(res, 200, await runJob(body.code, timeoutMs, language));
       } catch (err) {
         send(res, 500, { error: String(err) });
       } finally {

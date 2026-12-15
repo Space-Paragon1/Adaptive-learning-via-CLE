@@ -43,7 +43,13 @@ def test_every_item_yields_parseable_faded_and_completion_code():
         sol = p["reference_solution"]
         n = len(it.blankable(sol))
         assert n >= 1, p["id"]
-        variants += [it.faded(sol, k) for k in range(1, n + 1)] + [it.completion(sol)]
+        mine = [it.faded(sol, k) for k in range(1, n + 1)] + [it.completion(sol)]
+        if p.get("language") == "python":
+            for code in mine:  # Python: compile() parses without running
+                assert "pass  # TODO:" in code, (p["id"], code)
+                compile(code, p["id"], "exec")
+        else:
+            variants += mine
     import json
     r = subprocess.run([shutil.which("node"), "-e", script], input=json.dumps(variants),
                        capture_output=True, text=True, check=False)

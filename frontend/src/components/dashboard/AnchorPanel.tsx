@@ -37,7 +37,7 @@ export default function AnchorPanel({ experimentId }: { experimentId: string }) 
 
   if (error) return <p className="text-red-400">Could not load the anchor analysis: {error}</p>;
   if (!data) return <p className="text-gray-400">Loading...</p>;
-  if (data.participants === 0) return <p className="text-gray-500">No anchor trials yet.</p>;
+  if (data.participants === 0) return <p className="text-gray-400">No anchor trials yet.</p>;
 
   return (
     <div className="space-y-2">
@@ -62,7 +62,7 @@ export default function AnchorPanel({ experimentId }: { experimentId: string }) 
           <Row label="Self-reported effort (Paas)" r={data.self_report} />
         </tbody>
       </table>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-gray-400">
         A valid load estimate should be clearly higher on the hard trials (positive difference, AUC well above 0.5),
         independently of what learners report.
       </p>

@@ -31,7 +31,7 @@ export default function DashboardPage() {
     return (
       <>
         <Navbar />
-        <main className="max-w-7xl mx-auto px-4 py-8 text-gray-400">Loading...</main>
+        <main id="main" tabIndex={-1} className="outline-none max-w-7xl mx-auto px-4 py-8 text-gray-400">Loading...</main>
       </>
     );
   }
@@ -39,7 +39,7 @@ export default function DashboardPage() {
     return (
       <>
         <Navbar />
-        <main className="max-w-7xl mx-auto px-4 py-8">
+        <main id="main" tabIndex={-1} className="outline-none max-w-7xl mx-auto px-4 py-8">
           <h1 className="text-2xl font-bold text-white">Researchers only</h1>
           <p className="mt-2 text-gray-400">
             {user
@@ -82,7 +82,7 @@ function DashboardContent() {
   return (
     <>
       <Navbar />
-      <main className="max-w-7xl mx-auto px-4 py-8 space-y-8">
+      <main id="main" tabIndex={-1} className="outline-none max-w-7xl mx-auto px-4 py-8 space-y-8">
         {/* Page title */}
         <div>
           <h1 className="text-3xl font-bold text-white">Analytics Dashboard</h1>
@@ -97,7 +97,7 @@ function DashboardContent() {
         ) : aggregate ? (
           <AggregateStats stats={aggregate} />
         ) : (
-          <div className="text-gray-500">Could not load aggregate stats.</div>
+          <div className="text-gray-400">Could not load aggregate stats.</div>
         )}
 
         {/* Sessions table */}
@@ -124,7 +124,7 @@ function DashboardContent() {
             {selectedSession ? (
               <LoadTimeline sessionId={selectedSession} />
             ) : (
-              <div className="flex items-center justify-center py-12 text-gray-500">
+              <div className="flex items-center justify-center py-12 text-gray-400">
                 Select a session above to view its load timeline.
               </div>
             )}
@@ -138,7 +138,7 @@ function DashboardContent() {
             {correlations ? (
               <FeatureCorrelation correlations={correlations.correlations} />
             ) : (
-              <div className="flex items-center justify-center py-12 text-gray-500">
+              <div className="flex items-center justify-center py-12 text-gray-400">
                 {loading ? "Loading..." : "No correlation data available."}
               </div>
             )}
@@ -175,7 +175,7 @@ function DashboardContent() {
               anchor={Boolean(experiments.find((e) => e.id === experimentId)?.config?.study?.anchor_pairs)}
             />
           ) : (
-            <div className="text-gray-500">
+            <div className="text-gray-400">
               {loading ? "Loading..." : experiments.length ? "Choose an experiment to see its results." : "No experiments yet."}
             </div>
           )}

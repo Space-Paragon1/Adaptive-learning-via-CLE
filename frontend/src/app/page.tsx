@@ -32,7 +32,7 @@ export default function Page() {
     return (
       <>
         <Navbar />
-        <main className="max-w-2xl mx-auto px-4 py-10">
+        <main id="main" tabIndex={-1} className="outline-none max-w-2xl mx-auto px-4 py-10">
           {declined ? (
             <div className="space-y-3">
               <h1 className="text-2xl font-bold text-white">You chose not to take part</h1>
@@ -58,7 +58,7 @@ export default function Page() {
     return (
       <>
         <Navbar />
-        <main className="max-w-3xl mx-auto px-4 py-10">
+        <main id="main" tabIndex={-1} className="outline-none max-w-3xl mx-auto px-4 py-10">
           <StudyFlow state={study.state} onChange={study.setState} />
         </main>
       </>

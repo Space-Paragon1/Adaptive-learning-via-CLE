@@ -56,7 +56,7 @@ export default function SessionsTable({
 
   if (sessions.length === 0) {
     return (
-      <div className="flex items-center justify-center py-12 text-gray-500">
+      <div className="flex items-center justify-center py-12 text-gray-400">
         No sessions found.
       </div>
     );

@@ -562,7 +562,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
         </aside>
 
         {/* Main area — two columns */}
-        <main className="flex-1 flex flex-col lg:flex-row gap-4 p-4 overflow-y-auto">
+        <main id="main" tabIndex={-1} className="outline-none flex-1 flex flex-col lg:flex-row gap-4 p-4 overflow-y-auto">
           {/* Left column: problem + editor */}
           <div className="flex-[3] space-y-4 min-w-0">
             <div
@@ -688,7 +688,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
 
                 {moveOnIn !== null && !lastResult?.correct && (
                   moveOnIn > 0 ? (
-                    <span className="text-xs text-gray-500">Stuck? You can move on in {formatRemaining(moveOnIn)}.</span>
+                    <span className="text-xs text-gray-400">Stuck? You can move on in {formatRemaining(moveOnIn)}.</span>
                   ) : (
                     <button
                       type="button"
@@ -716,7 +716,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                 <div className="mt-3 p-3 bg-slate-900/60 border border-slate-700 rounded-lg" aria-live="polite">
                   <div className="text-xs font-semibold mb-1 text-gray-300">
                     Local run: {localRun.passed}/{localRun.total} visible tests passed
-                    <span className="ml-2 font-normal text-gray-500">(not submitted)</span>
+                    <span className="ml-2 font-normal text-gray-400">(not submitted)</span>
                   </div>
                   {localRun.fatal && <div className="text-xs text-red-300 font-mono">{localRun.fatal}</div>}
                   {localRun.outcomes.map((o, i) =>

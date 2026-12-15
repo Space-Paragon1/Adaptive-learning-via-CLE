@@ -29,7 +29,7 @@ export default function ProblemSidebar({
                 : "hover:bg-slate-700/50 text-gray-300"
             }`}
           >
-            <span className={`text-xs ${solved ? "text-green-400" : "text-gray-600"}`}>
+            <span className={`text-xs ${solved ? "text-green-400" : "text-gray-400"}`}>
               {solved ? "✓" : "○"}
             </span>
             <span className="flex-1 truncate">{p.title}</span>

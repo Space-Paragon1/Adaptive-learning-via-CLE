@@ -14,10 +14,10 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { javascript } from "@codemirror/lang-javascript";
 import { linter, lintGutter } from "@codemirror/lint";
-import { oneDark } from "@codemirror/theme-one-dark";
 import type { KeystrokeSummary } from "../lib/eventSchema";
 import { summarizeKeystrokes } from "../lib/telemetrySignals";
 import { editStats, syntaxDiagnostics } from "../lib/editorDiagnostics";
+import { accessibleOneDark } from "../lib/editorTheme";
 
 interface CodeEditorProps {
   value: string;
@@ -35,7 +35,14 @@ interface CodeEditorProps {
  * Typing is summarised every 2 s for telemetry (characters typed and deleted,
  * inter-key intervals). Text the app sets (a new problem, a faded starter) is
  * not counted: only transactions that come from the user are.
+ *
+ * Keyboard: Tab indents, so it can't also move focus. Esc then Tab (within 2 s)
+ * leaves the editor, and Ctrl+M (Shift+Alt+M on macOS) toggles Tab between
+ * indenting and moving focus. Both are CodeMirror built-ins; the hint below the
+ * editor says so and is linked to it with aria-describedby.
  */
+export const EDITOR_HINT_ID = "code-editor-keyboard-hint";
+
 export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -68,8 +75,12 @@ export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: Code
           javascript(),
           linter((v) => syntaxDiagnostics(v.state), { delay: 600 }),
           lintGutter(),
-          oneDark,
-          EditorView.contentAttributes.of({ "aria-label": "Code editor", spellcheck: "false" }),
+          accessibleOneDark,
+          EditorView.contentAttributes.of({
+            "aria-label": "Code editor",
+            "aria-describedby": EDITOR_HINT_ID,
+            spellcheck: "false",
+          }),
           EditorView.theme({
             "&": { minHeight: "300px", fontSize: "14px", borderRadius: "0.5rem" },
             ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", minHeight: "300px" },
@@ -127,5 +138,13 @@ export default function CodeEditor({ value, onChange, onKeystrokeMetrics }: Code
     return () => clearInterval(timer);
   }, [onKeystrokeMetrics]);
 
-  return <div ref={hostRef} className="border border-slate-700 rounded-lg overflow-hidden" data-testid="code-editor" />;
+  return (
+    <div>
+      <div ref={hostRef} className="border border-slate-700 rounded-lg overflow-hidden" data-testid="code-editor" />
+      <p id={EDITOR_HINT_ID} className="mt-1 text-xs text-gray-400">
+        Tab indents. To leave the editor with the keyboard, press <kbd>Esc</kbd> then <kbd>Tab</kbd>, or{" "}
+        <kbd>Ctrl</kbd>+<kbd>M</kbd> to make Tab move focus.
+      </p>
+    </div>
+  );
 }

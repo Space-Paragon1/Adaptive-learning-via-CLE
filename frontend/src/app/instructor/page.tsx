@@ -21,7 +21,7 @@ export default function InstructorPage() {
     return (
       <>
         <Navbar />
-        <main className="max-w-6xl mx-auto px-4 py-8 text-gray-400">Loading...</main>
+        <main id="main" tabIndex={-1} className="outline-none max-w-6xl mx-auto px-4 py-8 text-gray-400">Loading...</main>
       </>
     );
   }
@@ -29,7 +29,7 @@ export default function InstructorPage() {
     return (
       <>
         <Navbar />
-        <main className="max-w-6xl mx-auto px-4 py-8">
+        <main id="main" tabIndex={-1} className="outline-none max-w-6xl mx-auto px-4 py-8">
           <h1 className="text-2xl font-bold text-white">Instructors only</h1>
           <p className="mt-2 text-gray-400">
             {user
@@ -68,7 +68,7 @@ function HotspotsContent() {
   return (
     <>
       <Navbar />
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main" tabIndex={-1} className="outline-none max-w-6xl mx-auto px-4 py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-white">Class hotspots</h1>
@@ -126,7 +126,7 @@ function HotspotsContent() {
               </ol>
             )}
 
-            <p className="mt-8 text-xs text-gray-500">
+            <p className="mt-8 text-xs text-gray-400">
               A learner counts as overloaded on an item when at least {pct(report.thresholds.overload_share)} of
               their load samples on it (one every {report.thresholds.step_s} s while active, at least{" "}
               {report.thresholds.min_samples}) read as high. Load is estimated from interaction patterns and may

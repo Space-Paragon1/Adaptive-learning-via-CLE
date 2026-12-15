@@ -26,7 +26,7 @@ export default function ProblemLoadHeatmap({ experimentId }: { experimentId: str
 
   if (error) return <p className="text-red-400">Could not load the heatmap: {error}</p>;
   if (!data) return <p className="text-gray-400">Computing load per problem...</p>;
-  if (data.problems.length === 0) return <p className="text-gray-500">No problem activity recorded yet.</p>;
+  if (data.problems.length === 0) return <p className="text-gray-400">No problem activity recorded yet.</p>;
 
   return (
     <div className="space-y-3">
@@ -51,7 +51,7 @@ export default function ProblemLoadHeatmap({ experimentId }: { experimentId: str
             </label>
           ))}
         </fieldset>
-        <span className="text-gray-500 text-xs">
+        <span className="text-gray-400 text-xs">
           {data.sessions} sessions, sampled every {data.step_s} s while active. Cells show the value and learner count.
         </span>
       </div>
@@ -72,12 +72,12 @@ export default function ProblemLoadHeatmap({ experimentId }: { experimentId: str
               <tr key={p.problem_id}>
                 <th scope="row" className="text-left pr-3 font-normal text-gray-200 whitespace-nowrap">
                   {p.title}
-                  {p.difficulty != null && <span className="ml-1 text-xs text-gray-500">d{p.difficulty}</span>}
+                  {p.difficulty != null && <span className="ml-1 text-xs text-gray-400">d{p.difficulty}</span>}
                 </th>
                 {data.columns.map((c) => {
                   const cell = p.cells[c];
                   if (!cell) {
-                    return <td key={c} className="w-24 text-center text-gray-600 bg-slate-900/50 rounded">–</td>;
+                    return <td key={c} className="w-24 text-center text-gray-400 bg-slate-900/50 rounded">–</td>;
                   }
                   const v = cell[metric];
                   return (
@@ -88,7 +88,7 @@ export default function ProblemLoadHeatmap({ experimentId }: { experimentId: str
                       title={`${p.title} (${c}): mean load ${cell.mean_load.toFixed(2)}, ${pct(cell.high_share)} of time at high load; ${cell.samples} samples from ${cell.learners} learner(s)`}
                     >
                       {metric === "mean_load" ? v.toFixed(2) : pct(v)}
-                      <span className="block text-[10px] opacity-75">n={cell.learners}</span>
+                      <span className="block text-[10px]">n={cell.learners}</span>
                     </td>
                   );
                 })}

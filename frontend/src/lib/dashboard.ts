@@ -94,7 +94,8 @@ export function withCi(mean: number | null, ci: [number, number] | null): string
 export function heatColor(value: number): string {
   const v = Math.min(1, Math.max(0, value));
   const hue = Math.round(130 - 130 * v); // 130 green → 0 red
-  return `hsl(${hue} 65% 32%)`;
+  // 27% lightness keeps white text at 4.5:1 or more across the whole scale (WCAG AA).
+  return `hsl(${hue} 65% 27%)`;
 }
 
 export interface PairedResult {

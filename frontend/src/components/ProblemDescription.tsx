@@ -22,9 +22,9 @@ const skillName = (id: string) => id.replaceAll("_", " ");
 
 function DifficultyStars({ level }: { level: number }) {
   return (
-    <span className="text-amber-400">
+    <span className="text-amber-400" role="img" aria-label={`Difficulty ${level} of 5`}>
       {"★".repeat(level)}
-      <span className="text-gray-600">{"★".repeat(5 - level)}</span>
+      <span className="text-gray-400">{"★".repeat(5 - level)}</span>
     </span>
   );
 }
@@ -32,7 +32,7 @@ function DifficultyStars({ level }: { level: number }) {
 export default function ProblemDescription({ problem }: { problem: Problem | null }) {
   if (!problem) {
     return (
-      <div className="p-6 text-center text-gray-500">
+      <div className="p-6 text-center text-gray-400">
         Loading problem...
       </div>
     );

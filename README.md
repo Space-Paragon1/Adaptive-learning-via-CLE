@@ -433,6 +433,13 @@ Production (`ENV=production`) refuses to start unless `SECRET_KEY` is a random
 value of 32+ characters and grading uses the sandboxed runner
 (`GRADER_BACKEND=runner` with a `RUNNER_TOKEN`). See `.env.example`.
 
+## Accessibility
+
+Every page passes an axe-core WCAG 2.1 AA audit in the e2e suite. In the editor, Tab indents;
+press **Esc then Tab** to leave it, or **Ctrl+M** to make Tab move focus. `prefers-reduced-motion`
+is respected. See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) for what is checked and what
+still needs a manual audit.
+
 ## Running Tests
 
 ```bash

@@ -48,7 +48,7 @@ export default function HintPanel({
       </div>
 
       {visibleHints.length === 0 ? (
-        <p className="text-xs text-gray-500">No hints revealed yet. Click to get help.</p>
+        <p className="text-xs text-gray-400">No hints revealed yet. Click to get help.</p>
       ) : (
         <div className="space-y-2">
           {visibleHints.map((h) => (

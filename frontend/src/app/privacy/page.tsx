@@ -58,7 +58,7 @@ export default function PrivacyPage() {
   return (
     <>
       <Navbar />
-      <main className="max-w-2xl mx-auto px-4 py-10 space-y-10">
+      <main id="main" tabIndex={-1} className="outline-none max-w-2xl mx-auto px-4 py-10 space-y-10">
         {loading ? (
           <p className="text-gray-400">Loading...</p>
         ) : !isAuthenticated ? (

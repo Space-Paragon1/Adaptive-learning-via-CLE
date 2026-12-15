@@ -12,7 +12,7 @@ export default function LoadGauge({ load }: { load: LoadEstimate | null }) {
   if (!load) {
     return (
       <div className="flex flex-col items-center py-6">
-        <div className="text-gray-500 text-sm">Collecting data...</div>
+        <div className="text-gray-400 text-sm">Collecting data...</div>
       </div>
     );
   }

@@ -39,7 +39,7 @@ export default function ParsonsBoard({
             }}
             className="flex items-center gap-2 bg-slate-900 rounded px-2 py-1 focus:outline focus:outline-blue-500"
           >
-            <span className="text-gray-500 w-6 text-right select-none">{i + 1}</span>
+            <span className="text-gray-400 w-6 text-right select-none">{i + 1}</span>
             <span className="flex-1 whitespace-pre text-gray-200">{" ".repeat(l.indent) + l.text}</span>
             <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}
               className="px-2 text-gray-300 hover:text-white disabled:opacity-30">↑</button>

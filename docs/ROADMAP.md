@@ -401,6 +401,13 @@ Goal: everything the README claims actually works.
 - [ ] **More languages.** Add Python via Pyodide in the browser sandbox.
 - [ ] **Accessibility.** Pass a WCAG 2.1 AA audit, support the editor fully from the keyboard, and respect reduced motion.
 
+  > **Status:** the automated parts are done; a manual audit remains. Every page passes an axe-core
+  > WCAG 2.1 AA audit in CI (`e2e/tests/a11y.spec.ts`), after fixing low-contrast text, editor syntax
+  > colours and heatmap cells. The editor is usable from the keyboard: there is a skip link,
+  > Esc then Tab leaves the editor, and Ctrl+M toggles Tab focus, with an announced hint. Reduced
+  > motion turns off transitions. Automated rules can't prove AA, so the manual screen-reader,
+  > zoom and timing checks are listed in `docs/ACCESSIBILITY.md`. Tick this once they pass.
+
 ---
 
 ## Suggested order for the next 4 weeks

@@ -49,11 +49,11 @@ function OutcomeTable({ variants }: { variants: Record<string, ArmResult> }) {
               <td className="py-2 pr-4">{v.participants}</td>
               {study ? (
                 <>
-                  <td className="py-2 pr-4">{pct(v.study?.pretest_mean)} <span className="text-gray-500">n={v.study?.pretest_n ?? 0}</span></td>
-                  <td className="py-2 pr-4">{pct(v.study?.posttest_mean)} <span className="text-gray-500">n={v.study?.posttest_n ?? 0}</span></td>
+                  <td className="py-2 pr-4">{pct(v.study?.pretest_mean)} <span className="text-gray-400">n={v.study?.pretest_n ?? 0}</span></td>
+                  <td className="py-2 pr-4">{pct(v.study?.posttest_mean)} <span className="text-gray-400">n={v.study?.posttest_n ?? 0}</span></td>
                   <td className="py-2 pr-4 font-semibold">
                     {withCi(v.study?.normalized_gain_mean ?? null, v.study?.normalized_gain_ci95 ?? null)}{" "}
-                    <span className="text-gray-500 font-normal">n={v.study?.normalized_gain_n ?? 0}</span>
+                    <span className="text-gray-400 font-normal">n={v.study?.normalized_gain_n ?? 0}</span>
                   </td>
                   <td className="py-2 pr-4">{v.study?.tlx_mean?.toFixed(1) ?? "–"}</td>
                   <td className="py-2 pr-4">{v.study?.sus_mean?.toFixed(1) ?? "–"}</td>
@@ -70,7 +70,7 @@ function OutcomeTable({ variants }: { variants: Record<string, ArmResult> }) {
         </tbody>
       </table>
       {!study && (
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs text-gray-400">
           This experiment doesn&apos;t run the study flow, so there are no learning-gain measures.
         </p>
       )}
@@ -123,7 +123,7 @@ function GainChart({ variants }: { variants: Record<string, ArmResult> }) {
           );
         })}
       </svg>
-      <figcaption className="text-xs text-gray-500">
+      <figcaption className="text-xs text-gray-400">
         Mean normalized gain per arm (dot) with its 95% confidence interval (line). Above 0: learners improved.
       </figcaption>
     </figure>
@@ -219,7 +219,7 @@ export default function ExperimentPanel({ experimentId, anchor = false }: { expe
   if (error) return <p className="text-red-400">Could not load results: {error}</p>;
   if (!results) return <p className="text-gray-400">Loading...</p>;
   if (Object.keys(results.variants).length === 0 && !results.balance) {
-    return <p className="text-gray-500">No participants yet.</p>;
+    return <p className="text-gray-400">No participants yet.</p>;
   }
 
   return (
@@ -229,7 +229,7 @@ export default function ExperimentPanel({ experimentId, anchor = false }: { expe
         {Object.keys(results.variants).length > 0 ? (
           <OutcomeTable variants={results.variants} />
         ) : (
-          <p className="text-gray-500">No participants yet.</p>
+          <p className="text-gray-400">No participants yet.</p>
         )}
         <GainChart variants={results.variants} />
       </div>

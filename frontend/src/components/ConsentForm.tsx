@@ -70,7 +70,7 @@ export default function ConsentForm({ initial, submitLabel = "Save", onSaved, sh
               <p className="mt-1 text-sm text-gray-300 leading-relaxed">{s.body}</p>
             </section>
           ))}
-          <p className="text-xs text-gray-500">Consent document version {doc.version}</p>
+          <p className="text-xs text-gray-400">Consent document version {doc.version}</p>
         </div>
       )}
 
@@ -88,7 +88,7 @@ export default function ConsentForm({ initial, submitLabel = "Save", onSaved, sh
             // Optional data can't be collected from someone who isn't taking part.
             const disabled = !c.required && !choices.participate;
             return (
-              <label key={c.key} className={`flex items-start gap-3 text-sm ${disabled ? "text-gray-500" : "text-gray-200"}`}>
+              <label key={c.key} className={`flex items-start gap-3 text-sm ${disabled ? "text-gray-400" : "text-gray-200"}`}>
                 <input
                   type="checkbox"
                   className="mt-0.5 accent-blue-500"
@@ -98,7 +98,7 @@ export default function ConsentForm({ initial, submitLabel = "Save", onSaved, sh
                 />
                 <span>
                   {c.label}
-                  {c.required ? <span className="ml-1 text-xs text-gray-500">(required)</span> : null}
+                  {c.required ? <span className="ml-1 text-xs text-gray-400">(required)</span> : null}
                 </span>
               </label>
             );

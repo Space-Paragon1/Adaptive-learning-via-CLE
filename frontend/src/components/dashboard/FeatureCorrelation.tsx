@@ -26,7 +26,7 @@ export default function FeatureCorrelation({
 
   if (entries.length === 0) {
     return (
-      <div className="flex items-center justify-center py-12 text-gray-500">
+      <div className="flex items-center justify-center py-12 text-gray-400">
         No correlation data available.
       </div>
     );

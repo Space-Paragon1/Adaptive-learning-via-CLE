@@ -31,7 +31,7 @@ export default function AggregateStats({ stats }: AggregateStatsProps) {
           <span className="text-3xl font-bold text-white">
             {format(key, stats[key])}
           </span>
-          <span className="mt-2 text-sm text-gray-400">{label}</span>
+          <span className="mt-2 text-sm text-gray-300">{label}</span>
         </div>
       ))}
     </div>

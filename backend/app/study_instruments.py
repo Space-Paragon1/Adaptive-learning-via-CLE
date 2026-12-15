@@ -49,6 +49,24 @@ ASSESSMENT_FORMS: dict[str, list[Item]] = {
         _item("A6", "const xs = [1, 2, 3, 4, 5, 6];\n"
                     "console.log(xs.filter((x) => x % 2 === 1).reduce((acc, x) => acc + x, 0));",
               ["12", "9", "21", "3"], 1),
+        _item("A7", "let c = 0;\nfor (let i = 0; i < 3; i++) {\n  for (let j = 0; j < 4; j++) {\n"
+                    "    c++;\n  }\n}\nconsole.log(c);",
+              ["7", "12", "4", "3"], 1),
+        _item("A8", "const x = 14;\nif (x % 3 === 0) console.log(\"fizz\");\n"
+                    "else if (x % 7 === 0) console.log(\"seven\");\n"
+                    "else if (x % 2 === 0) console.log(\"even\");\nelse console.log(\"other\");",
+              ["fizz", "seven", "even", "other"], 1),
+        _item("A9", "let s = 0;\nfor (let i = 1; i <= 6; i++) {\n  if (i % 3 === 0) continue;\n"
+                    "  s += i;\n}\nconsole.log(s);",
+              ["21", "9", "12", "3"], 2),
+        _item("A10", "const p = { a: 2, b: 5 };\np.a += p.b;\nconsole.log(p.a * 2);",
+              ["4", "10", "NaN", "14"], 3),
+        _item("A11", "function p(b, e) {\n  if (e === 0) return 1;\n  return b * p(b, e - 1);\n}\n"
+                     "console.log(p(2, 3));",
+              ["8", "6", "5", "16"], 0),
+        _item("A12", "const w = [\"red\", \"green\", \"blue\"];\n"
+                     "console.log(w.map((x) => x.length).join(\"-\"));",
+              ["red-green-blue", "3-5-4", "12", "3,5,4"], 1),
     ],
     "B": [
         _item("B1", "let t = 0;\nfor (let i = 1; i <= 5; i++) {\n  t += i;\n}\nconsole.log(t);",
@@ -66,6 +84,24 @@ ASSESSMENT_FORMS: dict[str, list[Item]] = {
         _item("B6", "const xs = [2, 3, 4, 5, 6, 7];\n"
                     "console.log(xs.filter((x) => x % 2 === 1).reduce((acc, x) => acc + x, 0));",
               ["12", "27", "3", "15"], 3),
+        _item("B7", "let c = 0;\nfor (let i = 0; i < 2; i++) {\n  for (let j = 0; j < 5; j++) {\n"
+                    "    c++;\n  }\n}\nconsole.log(c);",
+              ["10", "7", "5", "2"], 0),
+        _item("B8", "const x = 21;\nif (x % 3 === 0) console.log(\"fizz\");\n"
+                    "else if (x % 7 === 0) console.log(\"seven\");\n"
+                    "else if (x % 2 === 0) console.log(\"even\");\nelse console.log(\"other\");",
+              ["seven", "other", "fizz", "even"], 2),
+        _item("B9", "let s = 0;\nfor (let i = 1; i <= 7; i++) {\n  if (i % 3 === 0) continue;\n"
+                    "  s += i;\n}\nconsole.log(s);",
+              ["28", "19", "9", "7"], 1),
+        _item("B10", "const p = { a: 3, b: 6 };\np.a += p.b;\nconsole.log(p.a * 2);",
+              ["18", "6", "12", "NaN"], 0),
+        _item("B11", "function p(b, e) {\n  if (e === 0) return 1;\n  return b * p(b, e - 1);\n}\n"
+                     "console.log(p(3, 2));",
+              ["6", "5", "27", "9"], 3),
+        _item("B12", "const w = [\"cat\", \"horse\", \"owl\"];\n"
+                     "console.log(w.map((x) => x.length).join(\"-\"));",
+              ["11", "3,5,3", "3-5-3", "cat-horse-owl"], 2),
     ],
     "C": [
         _item("C1", "let t = 0;\nfor (let i = 1; i <= 6; i++) {\n  t += i;\n}\nconsole.log(t);",
@@ -83,10 +119,28 @@ ASSESSMENT_FORMS: dict[str, list[Item]] = {
         _item("C6", "const xs = [3, 4, 5, 8, 9, 10];\n"
                     "console.log(xs.filter((x) => x % 2 === 1).reduce((acc, x) => acc + x, 0));",
               ["17", "22", "39", "3"], 0),
+        _item("C7", "let c = 0;\nfor (let i = 0; i < 3; i++) {\n  for (let j = 0; j < 5; j++) {\n"
+                    "    c++;\n  }\n}\nconsole.log(c);",
+              ["8", "5", "15", "3"], 2),
+        _item("C8", "const x = 28;\nif (x % 3 === 0) console.log(\"fizz\");\n"
+                    "else if (x % 7 === 0) console.log(\"seven\");\n"
+                    "else if (x % 2 === 0) console.log(\"even\");\nelse console.log(\"other\");",
+              ["even", "seven", "fizz", "other"], 1),
+        _item("C9", "let s = 0;\nfor (let i = 1; i <= 8; i++) {\n  if (i % 3 === 0) continue;\n"
+                    "  s += i;\n}\nconsole.log(s);",
+              ["36", "9", "8", "27"], 3),
+        _item("C10", "const p = { a: 1, b: 7 };\np.a += p.b;\nconsole.log(p.a * 2);",
+              ["NaN", "16", "2", "14"], 1),
+        _item("C11", "function p(b, e) {\n  if (e === 0) return 1;\n  return b * p(b, e - 1);\n}\n"
+                     "console.log(p(2, 4));",
+              ["8", "6", "32", "16"], 3),
+        _item("C12", "const w = [\"sun\", \"planet\", \"moon\"];\n"
+                     "console.log(w.map((x) => x.length).join(\"-\"));",
+              ["3-6-4", "sun-planet-moon", "13", "3,6,4"], 0),
     ],
 }
 
-ASSESSMENT_MAX = 6
+ASSESSMENT_MAX = 12
 
 
 def public_items(form: str) -> list[dict]:

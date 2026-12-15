@@ -71,7 +71,7 @@ export or delete their data at any time; data is deleted 12 months after the stu
 - Paas ratings are a subjective proxy for load, and probing itself may interrupt work.
 - Webcam features are noisy and depend on lighting and hardware; many people decline them.
 - A single learning session shows short-term effects only.
-- JavaScript problems only; six-item tests have limited reliability (lengthen after the pilot).
+- JavaScript problems only; 12-item tests (simulated KR-20 about .70; the pilot measures the real value).
 
 ## 8. References
 

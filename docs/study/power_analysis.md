@@ -47,11 +47,13 @@ Effects of adaptive tutoring on near-transfer tests are usually smaller than tha
    15% attrition. If only about 60 people can be recruited (30 per arm), say so in the
    preregistration and treat the RCT as a pilot-scale estimate with a confidence interval,
    not a test of H1.
-3. **Lengthen the tests.** With 6 items the simulated KR-20 is about .55 (analysis/pilot.py
-   on `analysis/simulate.py` data). Unreliable outcomes attenuate effects and cost power:
-   12 isomorphic items per form would help more than another 10 participants.
+3. **Lengthen the tests (done: 12 items per form).** With 6 items the simulated KR-20 was
+   about .55 (analysis/pilot.py on `analysis/simulate.py` data); with 12 it is about .70.
+   Unreliable outcomes attenuate effects and cost power: 12 isomorphic items per form help
+   more than another 10 participants. The pilot measures the real reliability.
 
-A two-arm experiment config:
+A two-arm experiment config (also in `docs/study/configs/two_arm.json`, ready for
+`python -m app.cli experiment-create`):
 
 ```json
 {"variants": {"control":  {"sequencing": "fixed", "policy": "off", "show_load": false},

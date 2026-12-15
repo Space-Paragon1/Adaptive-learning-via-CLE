@@ -94,3 +94,15 @@ def test_experiment_create_from_stdin_and_export_to_stdout(test_db, monkeypatch,
     captured = capsys.readouterr()
     assert captured.out.splitlines()[0].startswith("participant")
     assert "wrote 0 participant(s) to stdout" in captured.err
+
+
+def test_every_documented_study_config_is_valid():
+    import json
+    from pathlib import Path
+
+    from app.experiments import ExperimentConfig
+
+    configs = sorted((Path(__file__).resolve().parents[2] / "docs" / "study" / "configs").glob("*.json"))
+    assert configs
+    for path in configs:
+        ExperimentConfig.model_validate(json.loads(path.read_text()))

@@ -14,7 +14,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
-ITEMS = 6
+ITEMS = 12  # per form, as in backend/app/study_instruments.py
 TESTS = ("pretest", "posttest", "retention")
 
 

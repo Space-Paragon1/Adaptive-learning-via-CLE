@@ -10,7 +10,7 @@
 
 Participants use a web-based programming tutor for one session of about [45–60] minutes,
 plus an optional [10]-minute retention test [7] days later. In order, enforced by the server
-(`backend/app/study.py`): informed consent → six-item code-tracing pre-test → tutoring
+(`backend/app/study.py`): informed consent → 12-item code-tracing pre-test → tutoring
 ([30] minutes minimum) → NASA-TLX workload questionnaire → post-test → System Usability
 Scale → retention test. During tutoring they write small JavaScript functions; every few
 minutes they may be asked "How much mental effort did you invest?" (1–9; skippable).

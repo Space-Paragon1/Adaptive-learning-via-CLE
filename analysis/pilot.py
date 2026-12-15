@@ -21,8 +21,13 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-ITEMS = 6
 TESTS = ("pretest", "posttest", "retention")
+
+
+def item_columns(df: pd.DataFrame, test: str) -> list[str]:
+    """``<test>_q1``, ``<test>_q2``, ... as present in the export (the test length can change)."""
+    cols = [c for c in df.columns if c.startswith(f"{test}_q") and c[len(test) + 2:].isdigit()]
+    return sorted(cols, key=lambda c: int(c[len(test) + 2:]))
 
 
 def kr20(items: np.ndarray) -> float | None:
@@ -55,8 +60,8 @@ def item_stats(items: np.ndarray) -> list[dict]:
 def check(df: pd.DataFrame) -> dict:
     res: dict = {"n": len(df), "tests": {}}
     for test in TESTS:
-        cols = [f"{test}_q{i}" for i in range(1, ITEMS + 1)]
-        taken = df.dropna(subset=cols)
+        cols = item_columns(df, test)
+        taken = df.dropna(subset=cols) if cols else df.iloc[0:0]
         if taken.empty:
             continue
         m = taken[cols].to_numpy(int)

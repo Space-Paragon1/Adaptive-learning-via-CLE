@@ -1,0 +1,9 @@
+# Local checks only (screen-reader pass, demos): turns on the AI tutor with its offline
+# stand-in, so no API key is needed and nothing leaves the machine.
+#   docker compose -f docker-compose.yml -f docker-compose.check.yml up --build
+# Never use this for real participants: the stand-in's hints are canned.
+services:
+  backend:
+    environment:
+      LLM_TUTOR_ENABLED: "true"
+      LLM_TUTOR_BACKEND: fake

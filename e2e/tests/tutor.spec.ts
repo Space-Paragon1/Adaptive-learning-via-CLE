@@ -335,8 +335,10 @@ test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ p
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     const submit = page.getByRole("button", { name: "Submit answers" });
     await expect(submit).toBeDisabled();
-    for (let q = 1; q <= 6; q++) {
-      await page.getByRole("group", { name: `Question ${q}` }).getByRole("radio").first().check();
+    // Every form has 12 items (backend/app/study_instruments.py).
+    await expect(page.getByRole("group", { name: /^Question \d+$/ })).toHaveCount(12);
+    for (let q = 1; q <= 12; q++) {
+      await page.getByRole("group", { name: `Question ${q}`, exact: true }).getByRole("radio").first().check();
     }
     await submit.click();
   }

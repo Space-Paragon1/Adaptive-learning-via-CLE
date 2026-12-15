@@ -4,7 +4,7 @@ import subprocess
 import pytest
 
 from app import experiments, models, study
-from app.study_instruments import ASSESSMENT_FORMS, SUS_ITEMS, normalized_change, sus_score
+from app.study_instruments import ASSESSMENT_FORMS, ASSESSMENT_MAX, SUS_ITEMS, normalized_change, sus_score
 
 STUDY = {
     "variants": {"control": {"sequencing": "fixed", "show_load": False}, "adaptive": {}},
@@ -53,8 +53,8 @@ def test_every_answer_key_matches_what_the_code_prints(item):
 
 def test_forms_are_isomorphic():
     sizes = {f: len(items) for f, items in ASSESSMENT_FORMS.items()}
-    assert set(sizes.values()) == {6}
-    for k in range(6):
+    assert set(sizes.values()) == {ASSESSMENT_MAX}
+    for k in range(ASSESSMENT_MAX):
         prompts = {items[k]["prompt"] for items in ASSESSMENT_FORMS.values()}
         lines = {items[k]["code"].count("\n") for items in ASSESSMENT_FORMS.values()}
         assert len(prompts) == 1 and len(lines) == 1  # same idea, same shape
@@ -128,8 +128,10 @@ def test_full_flow_in_order(client, student_client, clock, test_db):
 
     results = client.get(f"/experiments/{exp_id}/results").json()
     outcome = results["variants"][a.variant]["study"]
-    assert outcome["pretest_mean"] == round(2 / 6, 3) and outcome["posttest_mean"] == round(5 / 6, 3)
-    assert outcome["normalized_gain_n"] == 1 and outcome["normalized_gain_mean"] == 0.75
+    assert outcome["pretest_mean"] == round(2 / ASSESSMENT_MAX, 3)
+    assert outcome["posttest_mean"] == round(5 / ASSESSMENT_MAX, 3)
+    gain = normalized_change(2, 5, ASSESSMENT_MAX)  # (5 - 2) / (max - 2)
+    assert outcome["normalized_gain_n"] == 1 and outcome["normalized_gain_mean"] == round(gain, 3)
     assert outcome["sus_mean"] == 75.0
     assert outcome["tlx_mean"] == 45.0
 
@@ -187,7 +189,7 @@ def test_retention_test_opens_after_the_delay(client, student_client, clock):
 
 def test_pretest_band_balances_arms(client, make_client, test_db):
     exp_id = _experiment(client, {**STUDY, "study": {"learning_minutes": 0}})
-    for score in (1, 1, 5, 5):
+    for score in (1, 1, ASSESSMENT_MAX - 1, ASSESSMENT_MAX - 1):
         c = make_client("student")
         _take_test(c, score)
         assert c.post("/sessions", json={"session_id": f"s-{c.user.id}"}).status_code == 200
@@ -255,8 +257,10 @@ def test_participants_csv_is_de_identified_with_item_scores(client, student_clie
     assert len(rows) == 1 and list(rows[0]) == study.PARTICIPANT_COLUMNS
     row = rows[0]
     assert row["participant"] == study.pseudonym(exp_id, c.user.id)
-    assert float(row["pretest_score"]) == round(2 / 6, 4) and float(row["posttest_score"]) == round(5 / 6, 4)
-    assert float(row["normalized_gain"]) == 0.75 and float(row["sus"]) == 75.0
+    assert float(row["pretest_score"]) == round(2 / ASSESSMENT_MAX, 4)
+    assert float(row["posttest_score"]) == round(5 / ASSESSMENT_MAX, 4)
+    assert float(row["normalized_gain"]) == round(normalized_change(2, 5, ASSESSMENT_MAX), 4)
+    assert float(row["sus"]) == 75.0
     assert [row[f"pretest_q{i}"] for i in range(1, 7)] == ["1", "1", "0", "0", "0", "0"]
     assert row["retention_q1"] == "" and float(row["learning_minutes"]) == 10.0
     assert student_client.get(f"/experiments/{exp_id}/participants.csv").status_code == 403

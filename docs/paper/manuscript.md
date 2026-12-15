@@ -181,7 +181,7 @@ used form C.
 
 **Measures.**
 
-- Tests: [6] code-tracing items per form, scored as the fraction correct.
+- Tests: 12 code-tracing items per form, scored as the fraction correct.
 - Normalized change (Marx & Cummings, 2007).
 - Raw NASA-TLX.
 - SUS (Brooke, 1996).
@@ -241,7 +241,7 @@ not worth its intrusion.]
 - Self-reported effort is the training label, so the estimator inherits its biases. The
   anchor is a partial check.
 - Single institution and course; [N]; short exposure.
-- Short tests ([6] items) limit reliability. [Report KR-20.]
+- Twelve-item tests have modest reliability. [Report KR-20.]
 - Learners who use screen readers, switch access or dictation interact differently and
   may be mis-estimated. The tutor stays usable, but the estimates are not validated for them.
 - The adaptive arm bundles several changes (sequencing, instructional moves, the gauge).

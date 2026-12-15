@@ -109,3 +109,14 @@ def test_tlx_and_imputed_sensitivity_analysis():
     # Missing completely at random: the imputed estimate agrees with complete cases.
     assert imp["adaptive"]["estimate"] == pytest.approx(res["h1_ancova"]["adaptive"]["estimate"], abs=0.03)
     assert imp["adaptive"]["p"] < 0.05
+
+
+def test_pilot_reads_the_test_length_from_the_export_and_12_items_are_reliable_enough():
+    df = simulate.simulate(n_per_arm=200, seed=1)
+    assert len(pilot.item_columns(df, "pretest")) == simulate.ITEMS == 12
+    res = pilot.check(df)
+    # docs/study/power_analysis.md: 6 items gave KR-20 of about .55; the pilot plan wants .6+.
+    assert res["tests"]["pretest"]["kr20"] > 0.6
+    # A shorter export (an older 6-item study) still works.
+    short = df.drop(columns=[c for c in df.columns if c.startswith("pretest_q") and int(c[9:]) > 6])
+    assert len(pilot.check(short)["tests"]["pretest"]["items"]) == 6

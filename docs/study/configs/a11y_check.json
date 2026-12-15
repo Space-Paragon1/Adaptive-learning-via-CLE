@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "check_a": {"sequencing": "ml", "policy": "rules", "show_load": true, "tutor": "llm"},
+    "check_b": {"sequencing": "ml", "policy": "rules", "show_load": true, "tutor": "llm"}
+  },
+  "study": {"learning_minutes": 1}
+}

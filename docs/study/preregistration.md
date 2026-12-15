@@ -68,7 +68,7 @@ whichever comes first. No interim analyses of the outcome.
 **Manipulated.** Arm (control, adaptive).
 
 **Measured.**
-- *Pre-, post-, retention test:* [6] code-tracing items per form, scored as the fraction
+- *Pre-, post-, retention test:* 12 code-tracing items per form, scored as the fraction
   correct (`backend/app/study_instruments.py`).
 - *Normalized change* (Marx & Cummings, 2007) from pre- to post-test.
 - *NASA-TLX* (raw, six subscales, 0–100) after the learning phase.
@@ -118,8 +118,8 @@ off-policy value estimates (`GET /analytics/policy`); effects by pre-test stratu
 
 **Open decisions before submitting.**
 - Two arms (recommended) or three (adds `heuristic`; needs about 70 per arm).
-- Test length: 6 items gives low reliability in simulation (KR-20 ≈ .55); consider 12
-  items per form after the pilot.
+- Test length: settled at 12 items per form (6 gave a simulated KR-20 of about .55;
+  12 give about .70). Revisit only if the pilot flags items.
 - Learning-phase length and retention delay.
 
 **References.**

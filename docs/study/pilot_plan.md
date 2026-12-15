@@ -23,10 +23,10 @@ under IRB approval, **excluded from the main study's analysis**.
 | Check | Source | Action if it fails |
 |---|---|---|
 | Everyone gets through the flow; no one is stuck | Funnel in `pilot.py`, observer notes | Fix the UX before the main study |
-| Pre-test not at floor or ceiling (< 15% scoring 0 or 6/6) | `pilot.py` | Replace items |
+| Pre-test not at floor or ceiling (< 15% scoring 0 or 12/12) | `pilot.py` | Replace items |
 | Items with difficulty < .20 or > .90, or item-rest r < .20 | `pilot.py` flagged items | Revise the item in all three forms; re-check the answer key test |
 | Forms A and B equivalent (similar pre-test means) | `pilot.py` form equivalence | Revise the harder form |
-| KR-20 of each test | `pilot.py` | Below .6: lengthen to 12 items per form |
+| KR-20 of each test | `pilot.py` | Below .6: replace the flagged items (the tests already have 12 items per form) |
 | Pre/post correlation r | `primary.py` dry run, or a correlation of the two columns | Re-run `analysis/power.py` with it and update the preregistration |
 | Learning-phase time | `pilot.py` median | Set `learning_minutes` |
 | Policy suggestions appear and are understood | `GET /analytics/policy`, debrief | Adjust wording in `frontend/src/lib/policyMoves.ts` |

@@ -8,9 +8,12 @@ import type { WebcamFeature } from "../lib/types";
 export default function WebcamFeatures({
   enabled,
   onFeatures,
+  local = false,
 }: {
   enabled: boolean;
   onFeatures: (f: WebcamFeature) => void;
+  /** On-device mode: nothing from the camera leaves the browser. */
+  local?: boolean;
 }) {
   const [rawStatus, setStatus] = useState<"off" | "starting" | "on" | "blocked" | "unavailable">("off");
   const status = enabled ? rawStatus : "off";
@@ -78,8 +81,9 @@ export default function WebcamFeatures({
         </span>
       </div>
       <p className="text-xs text-gray-400">
-        Face tracking runs in your browser. Only numbers (blink rate, gaze, head movement) are sent; no images
-        or video are stored or transmitted.
+        {local
+          ? "Face tracking runs in your browser, and nothing from the camera leaves it."
+          : "Face tracking runs in your browser. Only numbers (blink rate, gaze, head movement) are sent; no images or video are stored or transmitted."}
       </p>
       {/* A self-view while the camera is on, so it is never on unnoticed. Rendered (not display:none) so frames decode. */}
       <video

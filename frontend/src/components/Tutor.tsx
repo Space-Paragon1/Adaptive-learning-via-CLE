@@ -8,7 +8,8 @@ import LanguagePicker, { loadLanguage, saveLanguage } from "./LanguagePicker";
 import { Telemetry } from "./Telemetry";
 import { EVENT_SCHEMA_VERSION, type EventName, type EventPayloads, type KeystrokeSummary } from "../lib/eventSchema";
 import { ActivityTracker, RereadTracker, editDistance, errorTypeOf } from "../lib/telemetrySignals";
-import WebcamFeatures from "./WebcamFeatures";
+import WebcamPanel, { loadWebcamMode, saveWebcamMode, type DeviceInfo, type WebcamMode } from "./WebcamPanel";
+import { OnDeviceEngine, emptyStore, forgetStore, loadStore, saveStore, type Features } from "../lib/onDevice";
 import CodeEditor from "./CodeEditor";
 import LoadGauge from "./LoadGauge";
 import HintPanel from "./HintPanel";
@@ -43,11 +44,26 @@ export interface TutorConsent {
 
 /** `banner` is shown under the navigation bar (the study's learning-phase banner). */
 export default function Tutor({ consent, banner }: { consent: TutorConsent; banner?: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   // Tutor only renders client-side after login, so window.crypto is available.
   const [sessionId] = useState<string>(() => window.crypto.randomUUID());
   const [consentWebcam, setConsentWebcam] = useState(false);
   const webcamBuf = useRef<WebcamFeature[]>([]);
+  // Where the camera's features go: kept in this browser (lib/onDevice.ts) or sent to the study.
+  const [webcamMode, setWebcamMode] = useState<WebcamMode>(() => loadWebcamMode(consent.webcam));
+  const shareWebcam = consentWebcam && consent.webcam && webcamMode === "study";
+  const onDevice = consentWebcam && !shareWebcam;
+  const onDeviceRef = useRef(false);
+  useEffect(() => {
+    onDeviceRef.current = onDevice;
+  }, [onDevice]);
+  const userId = user?.id ?? "anonymous";
+  const [engine] = useState(() => new OnDeviceEngine(loadStore(userId)));
+  const deviceInfoOf = (e: OnDeviceEngine): DeviceInfo => ({
+    baseline: e.store.baseline.length, ratings: e.pairs.length, share: e.store.share,
+  });
+  const [deviceInfo, setDeviceInfo] = useState<DeviceInfo>(() => deviceInfoOf(engine));
+  const lastActivityRef = useRef(0);
   const [load, setLoad] = useState<LoadEstimate | null>(null);
 
   // Problem state
@@ -122,7 +138,9 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     postJSON("/sessions", {
       session_id: sessionId,
       consent_telemetry: consent.telemetry,
-      consent_webcam: consentWebcam,
+      consent_webcam: shareWebcam,
+      // The server then refuses any webcam upload for this session.
+      webcam_on_device: onDevice,
     })
       .then((s: { show_load?: boolean }) => {
         // The study arm decides whether the learner sees their load estimate.
@@ -130,7 +148,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
         setSessionReady(true);
       })
       .catch(() => {});
-  }, [sessionId, consentWebcam, consent.telemetry]);
+  }, [sessionId, shareWebcam, onDevice, consent.telemetry]);
 
   // Start telemetry batching
   useEffect(() => {
@@ -144,15 +162,15 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
         sent_at_ms: Date.now(),
       });
     });
-    telemetry.log("session_start", { consent_webcam: consentWebcam });
+    telemetry.log("session_start", { consent_webcam: shareWebcam });
     return () => telemetry.stop();
-  }, [telemetry, sessionId, sessionReady, consentWebcam]);
+  }, [telemetry, sessionId, sessionReady, shareWebcam]);
 
   // Flush webcam features every 3s
   useEffect(() => {
     if (!sessionId) return;
     const t = setInterval(async () => {
-      if (!consentWebcam || webcamBuf.current.length === 0) return;
+      if (!shareWebcam || webcamBuf.current.length === 0) return;
       const features = webcamBuf.current.splice(0, 20);
       try {
         await postJSON("/webcam/batch", { session_id: sessionId, features, sent_at_ms: Date.now() });
@@ -161,20 +179,51 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       }
     }, 3000);
     return () => clearInterval(t);
-  }, [sessionId, consentWebcam]);
+  }, [sessionId, shareWebcam]);
+
+  // On-device mode: fetch the load model (as JSON) and the shared calibration once.
+  const [modelLoaded, setModelLoaded] = useState(false);
+  useEffect(() => {
+    if (!onDevice || modelLoaded) return;
+    getJSON("/on-device/model")
+      .then(async (m: { version: string; model: OnDeviceEngine["model"] }) => {
+        engine.model = m.model;
+        engine.modelVersion = m.version;
+        engine.shared = await getJSON(`/on-device/calibration?model_version=${encodeURIComponent(m.version)}`);
+        setModelLoaded(true);
+        setDeviceInfo(deviceInfoOf(engine));
+      })
+      .catch(() => {});
+  }, [onDevice, modelLoaded, engine]);
+
+  // On-device mode: learn the learner's usual look in their first active minutes with the camera on.
+  useEffect(() => {
+    if (!onDevice) return;
+    const t = setInterval(() => {
+      const now = Date.now();
+      if (now - lastActivityRef.current < 10_000 && engine.sampleBaseline(now)) {
+        saveStore(userId, engine.store);
+        setDeviceInfo(deviceInfoOf(engine));
+      }
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [onDevice, engine, userId]);
 
   // Poll load estimate every 3s
   useEffect(() => {
     if (!sessionReady) return;
     const t = setInterval(async () => {
       try {
-        const data = await getJSON(`/load/${sessionId}`); // window ends at server time
-        setLoad(data);
+        // Window ends at server time. On-device mode asks for the features too and adds the camera here.
+        const local = onDeviceRef.current;
+        const data = await getJSON(`/load/${sessionId}${local ? "?include_features=true" : ""}`);
+        setLoad(local && data?.features ? engine.toLoad(engine.estimate(data.features as Features, Date.now())) : data);
+        // Policy moves use the server's estimate, so nothing derived from the camera is sent.
         if (data?.label === "HIGH") requestMoveRef.current("high_load");
       } catch {}
     }, 3000);
     return () => clearInterval(t);
-  }, [sessionId, sessionReady]);
+  }, [sessionId, sessionReady, engine]);
 
   // Fetch problems list
   useEffect(() => {
@@ -270,10 +319,18 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     } catch {
       // A lost rating is not worth interrupting the learner for.
     }
+    // On-device mode: the rating also personalizes the estimate here.
+    if (onDeviceRef.current && rating !== null && engine.addRating(p.promptedAt, p.windowMs, rating)) {
+      saveStore(userId, engine.store);
+      setDeviceInfo(deviceInfoOf(engine));
+      const update = engine.shareable();
+      if (update) postJSON("/on-device/calibration", update).catch(() => {});
+    }
   }
 
   function handleCodeChange(next: string) {
     schedulerRef.current?.activity(Date.now());
+    lastActivityRef.current = Date.now();
     setCode(next);
     codeRef.current = next;
     const p = problemRef.current;
@@ -538,8 +595,10 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
 
   // Stable callback: a new function each render would restart the webcam processor.
   const onWebcamFeatures = useCallback((f: WebcamFeature) => {
-    webcamBuf.current.push(f);
-  }, []);
+    // On-device mode: into the local engine, never into the upload buffer.
+    if (onDeviceRef.current) engine.add(f);
+    else webcamBuf.current.push(f);
+  }, [engine]);
 
   const onKeystrokeMetrics = useCallback(
     (metrics: KeystrokeSummary) => {
@@ -800,30 +859,34 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
               />
             </div>
 
-            <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-semibold text-gray-400 uppercase">Webcam</h3>
-                <label
-                  className={`flex items-center gap-2 text-sm text-gray-300 ${consent.webcam ? "cursor-pointer" : "opacity-50"}`}
-                  title={consent.webcam ? undefined : "Turn on webcam consent under Privacy & data first"}
-                >
-                  <input
-                    type="checkbox"
-                    disabled={!consent.webcam}
-                    checked={consentWebcam && consent.webcam}
-                    onChange={(e) => {
-                      setConsentWebcam(e.target.checked);
-                      // Withdrawing consent discards anything not yet sent.
-                      if (!e.target.checked) webcamBuf.current = [];
-                      tlog("consent_webcam_changed", { enabled: e.target.checked });
-                    }}
-                    className="accent-blue-500"
-                  />
-                  Enable
-                </label>
-              </div>
-              <WebcamFeatures enabled={consentWebcam && consent.webcam} onFeatures={onWebcamFeatures} />
-            </div>
+            <WebcamPanel
+              enabled={consentWebcam}
+              onEnabledChange={(on) => {
+                setConsentWebcam(on);
+                // Turning the camera off discards anything not yet sent.
+                if (!on) webcamBuf.current = [];
+                tlog("consent_webcam_changed", { enabled: on });
+              }}
+              mode={webcamMode}
+              onModeChange={(m) => {
+                setWebcamMode(m);
+                saveWebcamMode(m);
+                webcamBuf.current = [];
+              }}
+              studyAllowed={consent.webcam}
+              onFeatures={onWebcamFeatures}
+              device={deviceInfo}
+              onShareChange={(share) => {
+                engine.store.share = share;
+                saveStore(userId, engine.store);
+                setDeviceInfo(deviceInfoOf(engine));
+              }}
+              onForget={() => {
+                forgetStore(userId);
+                engine.store = emptyStore();
+                setDeviceInfo(deviceInfoOf(engine));
+              }}
+            />
           </div>
         </main>
       </div>

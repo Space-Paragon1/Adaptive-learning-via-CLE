@@ -51,11 +51,13 @@ class SessionCreate(BaseModel):
     session_id: str
     consent_telemetry: bool = True
     consent_webcam: bool = False
+    webcam_on_device: bool = False  # app/on_device.py: the camera's features stay in the browser
 
 class SessionOut(BaseModel):
     session_id: str
     consent_telemetry: bool = True
     consent_webcam: bool = False
+    webcam_on_device: bool = False
     show_load: bool = True
 
 # --- Events ---
@@ -128,6 +130,16 @@ class LoadEstimateOut(BaseModel):
     confidence: float
     recommended_action: str | None = None
     model_version: str | None = None  # "heuristic" when no trained model is in use
+    # With ?include_features=true: the model's inputs as the server sees them (on-device mode).
+    features: dict[str, float] | None = None
+
+
+class CalibrationUpdateIn(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    model_version: str = Field(min_length=1, max_length=100)
+    d_slope: float
+    d_intercept: float
 
 # --- Problems ---
 

@@ -13,6 +13,12 @@ def serve(db: Session, session_id: str, user_id: str | None, ts_ms: int, context
 
     ``use_ml=False`` is the heuristic arm of an experiment: no model and no shadow.
     """
+    return serve_with_features(db, session_id, user_id, ts_ms, context, use_ml)[0]
+
+
+def serve_with_features(db: Session, session_id: str, user_id: str | None, ts_ms: int, context: str,
+                        use_ml: bool = True) -> tuple[Estimate, dict]:
+    """``serve``, also returning the features the estimate was made from."""
     feat = LoadFeatures(db).at(session_id, user_id, ts_ms)
     est = estimate(feat) if use_ml else _heuristic(feat)
     shadow = shadow_estimate(feat) if use_ml else None
@@ -23,10 +29,10 @@ def serve(db: Session, session_id: str, user_id: str | None, ts_ms: int, context
         shadow_score=round(shadow[1], 4) if shadow else None,
         shadow_label=shadow[2] if shadow else None,
     ))
-    return est
+    return est, feat
 
 
-__all__ = ["HEURISTIC", "serve"]
+__all__ = ["HEURISTIC", "serve", "serve_with_features"]
 
 
 def shadow_report(db: Session, shadow_version: str, limit: int = 50_000) -> dict:

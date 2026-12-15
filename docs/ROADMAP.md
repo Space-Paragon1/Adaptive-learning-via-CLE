@@ -420,7 +420,22 @@ Goal: everything the README claims actually works.
   > and end to end in a browser (`e2e/tests/lti.spec.ts`). Not yet: Deep Linking and grade
   > passback (AGS).
 
-- [ ] **Privacy frontier.** Offer an on-device-only mode (webcam features never leave the browser) and optional federated personalization of the load model.
+- [x] ~~**Privacy frontier.** Offer an on-device-only mode (webcam features never leave the browser) and optional federated personalization of the load model.~~
+
+  > **Status:** done (docs/PRIVACY_MODE.md). "Keep on this device" is the default webcam mode,
+  > and the only one without webcam consent. The session is flagged `webcam_on_device`, so the
+  > server refuses webcam uploads for it. The browser fills in the 36 webcam model columns
+  > against a baseline kept on the device, and runs the production model, exported as JSON by
+  > `app/portable_model.py` (gradient boosting, random forest, ridge; exact to 1e-9 against
+  > scikit-learn), or the heuristic. Policy moves use the server's telemetry-only estimate,
+  > so nothing derived from the camera is sent. A shared fixture
+  > (`scripts/make_on_device_fixture.py`) keeps the browser exactly equal to the server's code.
+  > An e2e test checks that no request carries a webcam measurement. Personalization: a
+  > per-learner calibration fitted on the device to the learner's effort ratings. Federated
+  > (opt-in): two clipped, noised numbers per learner, averaged by the server and published
+  > only from 5 learners up. This is not a formal differential-privacy guarantee, and the
+  > docs say so.
+
 - [x] ~~**More languages.** Add Python via Pyodide in the browser sandbox.~~
 
   > **Status:** done. Learners pick JavaScript or Python above the problem (remembered per browser);

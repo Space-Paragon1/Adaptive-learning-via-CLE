@@ -72,6 +72,11 @@ export default function LoadGauge({ load }: { load: LoadEstimate | null }) {
       <div className="text-xs text-gray-400 mt-1">
         Confidence: {(confidence * 100).toFixed(0)}%
       </div>
+      {load.on_device && (
+        <div className="text-xs text-gray-400 mt-1" data-testid="load-on-device">
+          Estimated on this device
+        </div>
+      )}
 
     </div>
   );

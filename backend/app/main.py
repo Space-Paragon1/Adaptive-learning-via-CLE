@@ -17,6 +17,7 @@ from .routers.auth_router import router as auth_router
 from .routers.experiments_router import router as experiments_router
 from .routers.instructor_router import router as instructor_router
 from .routers.lti_router import router as lti_router
+from .routers.on_device_router import router as on_device_router
 from .routers.policy_router import router as policy_router
 from .routers.privacy_router import router as privacy_router
 from .routers.problems_router import router as problems_router
@@ -62,6 +63,7 @@ app.include_router(study_router)
 app.include_router(policy_router)
 app.include_router(instructor_router)
 app.include_router(lti_router)
+app.include_router(on_device_router)
 
 
 @app.get("/health")
@@ -96,6 +98,7 @@ def create_session(
         payload.consent_telemetry and consent.telemetry,
         payload.consent_webcam and consent.webcam,
         user_id=user.id,
+        webcam_on_device=payload.webcam_on_device,
     )
     assigned = experiments.assignment_for(db, user)
     variant = assigned[1] if assigned else experiments.DEFAULT_VARIANT
@@ -105,7 +108,8 @@ def create_session(
     return {
         "session_id": payload.session_id,
         "consent_telemetry": payload.consent_telemetry and consent.telemetry,
-        "consent_webcam": payload.consent_webcam and consent.webcam,
+        "consent_webcam": payload.consent_webcam and consent.webcam and not payload.webcam_on_device,
+        "webcam_on_device": payload.webcam_on_device,
         # The learner sees only the UI settings, never the experiment or arm name.
         "show_load": variant.show_load,
     }
@@ -208,15 +212,17 @@ def get_load(
     session_id: str,
     end_ts_ms: int | None = None,
     use_ml: bool = True,
+    include_features: bool = False,
     db: DBSession = Depends(get_db),
     user: models.User = Depends(require_user),
 ):
     sess = get_owned_session(db, session_id, user)
     # Stored events are in server time, so the window defaults to server "now".
-    est = predictions.serve(db, session_id, sess.user_id, end_ts_ms if end_ts_ms is not None else now_ms(),
-                            "load", use_ml=use_ml)
+    est, feat = predictions.serve_with_features(
+        db, session_id, sess.user_id, end_ts_ms if end_ts_ms is not None else now_ms(), "load", use_ml=use_ml)
     db.commit()
     return {
+        "features": feat if include_features else None,
         "load_score": est.score,
         "label": est.label,
         "confidence": est.confidence,

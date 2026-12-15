@@ -101,4 +101,6 @@ export interface LoadEstimate {
   recommended_action?: string;
   /** The model that made the estimate ("heuristic" if none is in use). */
   model_version?: string;
+  /** Computed in this browser (on-device privacy mode), not by the server. */
+  on_device?: boolean;
 }

@@ -442,6 +442,15 @@ balanced across arms.
 Registration always creates a student. Create the first admin with
 `python -m app.cli set-role <email> admin`.
 
+### On-device privacy mode
+
+Learners can keep the webcam on their device: face tracking and the load estimate then
+run in the browser (the model is fetched as JSON from `/on-device/model`), and the server
+refuses any webcam upload for the session. Effort ratings personalize the estimate on
+the device. Learners can opt in to share two clipped, noised calibration numbers, which
+the server averages into a shared starting point once 5 learners have contributed. See
+[docs/PRIVACY_MODE.md](docs/PRIVACY_MODE.md).
+
 ### Inside an LMS (LTI 1.3)
 
 The tutor can be added to Canvas, Moodle or any LTI 1.3 platform. Learners launch it from

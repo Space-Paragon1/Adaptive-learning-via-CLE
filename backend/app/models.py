@@ -50,6 +50,10 @@ class Session(Base):
 
     consent_telemetry: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     consent_webcam: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # On-device privacy mode: the camera may run, but its features never reach the server
+    # (app/on_device.py). Such a session never has consent_webcam.
+    webcam_on_device: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False,
+                                                   server_default=false())
 
     user = relationship("User", back_populates="sessions")
     events = relationship("Event", back_populates="session", cascade="all, delete-orphan")
@@ -425,3 +429,20 @@ class LtiLaunch(Base):
     platform_id: Mapped[int] = mapped_column(Integer, ForeignKey("lti_platforms.id"), nullable=False)
     expires_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
     used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+
+
+class CalibrationUpdate(Base):
+    """One learner's opt-in contribution to the federated calibration (app/on_device.py).
+
+    Two clipped, noised numbers: how far their on-device calibration moved from the
+    global one. The latest per learner and model version counts.
+    """
+    __tablename__ = "calibration_updates"
+    __table_args__ = (UniqueConstraint("user_id", "model_version", name="uq_calibration_user_model"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+    model_version: Mapped[str] = mapped_column(String, nullable=False)
+    d_slope: Mapped[float] = mapped_column(Float, nullable=False)
+    d_intercept: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)

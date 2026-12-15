@@ -16,17 +16,22 @@ _efforts = union_all(
 ).subquery()
 
 def upsert_session(
-    db: Session, session_id: str, consent_telemetry: bool, consent_webcam: bool, user_id: str | None = None
+    db: Session, session_id: str, consent_telemetry: bool, consent_webcam: bool, user_id: str | None = None,
+    webcam_on_device: bool = False,
 ):
+    # On-device mode never uploads webcam features, whatever else was asked for.
+    consent_webcam = consent_webcam and not webcam_on_device
     s = db.get(models.Session, session_id)
     if s:
         s.consent_telemetry = consent_telemetry
         s.consent_webcam = consent_webcam
+        s.webcam_on_device = webcam_on_device
         if user_id:
             s.user_id = user_id
         return s
     s = models.Session(
-        id=session_id, consent_telemetry=consent_telemetry, consent_webcam=consent_webcam, user_id=user_id
+        id=session_id, consent_telemetry=consent_telemetry, consent_webcam=consent_webcam, user_id=user_id,
+        webcam_on_device=webcam_on_device,
     )
     db.add(s)
     return s
@@ -348,6 +353,10 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
             delete(models.LtiIdentity).where(models.LtiIdentity.user_id == user_id)
             .execution_options(synchronize_session=False)
         ).rowcount
+        counts["calibration_updates"] = db.execute(
+            delete(models.CalibrationUpdate).where(models.CalibrationUpdate.user_id == user_id)
+            .execution_options(synchronize_session=False)
+        ).rowcount
         counts["consent_records"] = db.execute(
             delete(models.ConsentRecord).where(models.ConsentRecord.user_id == user_id)
             .execution_options(synchronize_session=False)
@@ -400,6 +409,9 @@ def export_user_data(db: Session, user: models.User) -> dict:
     SM = models.SkillMastery
     mastery_rows = db.execute(select(SM).where(SM.user_id == user.id).order_by(SM.id)).scalars().all()
 
+    CU = models.CalibrationUpdate
+    calibration = db.execute(select(CU).where(CU.user_id == user.id).order_by(CU.id)).scalars().all()
+
     consents = db.execute(
         select(models.ConsentRecord).where(models.ConsentRecord.user_id == user.id).order_by(models.ConsentRecord.id)
     ).scalars().all()
@@ -412,5 +424,6 @@ def export_user_data(db: Session, user: models.User) -> dict:
         "study_steps": [row(t) for t in steps],
         "anchor_trials": [row(t) for t in anchor_rows],
         "skill_mastery": [row(m) for m in mastery_rows],
+        "calibration_updates": [row(c) for c in calibration],
         "sessions": list(by_session.values()),
     }

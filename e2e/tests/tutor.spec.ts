@@ -149,8 +149,9 @@ test("auth survives a reload via the httpOnly cookie", async ({ page, context })
 
 test("privacy page: webcam needs consent, data can be exported and deleted", async ({ page }) => {
   await register(page, `student4-${Date.now()}@example.com`);
-  // Webcam was not consented to, so the toggle is locked.
-  await expect(page.getByLabel("Enable")).toBeDisabled();
+  // Webcam was not consented to: the camera can run on this device only, sharing is locked.
+  await expect(page.getByLabel("Enable")).toBeEnabled();
+  await expect(page.getByRole("radio", { name: /Share with the study/ })).toBeDisabled();
 
   await page.getByRole("link", { name: "Privacy & data" }).click();
   await page.getByLabel(/Allow webcam features/).check();
@@ -168,7 +169,7 @@ test("privacy page: webcam needs consent, data can be exported and deleted", asy
   await expect(page.getByText("Your study data has been deleted.")).toBeVisible();
 
   await page.getByRole("link", { name: "Adaptive Load Tutor" }).click();
-  await expect(page.getByLabel("Enable")).toBeEnabled();
+  await expect(page.getByRole("radio", { name: /Share with the study/ })).toBeEnabled();
 });
 
 test.describe("webcam", () => {
@@ -210,6 +211,31 @@ test.describe("webcam", () => {
     // Turning it off stops the camera.
     await page.getByLabel("Enable").uncheck();
     await expect(page.getByText("Webcam: Off")).toBeVisible();
+  });
+
+  test("on-device mode: the load estimate is made in the browser and nothing from the camera is sent", async ({ page }) => {
+    const sent: { url: string; body: string }[] = [];
+    page.on("request", (r) => sent.push({ url: r.url(), body: r.postData() ?? "" }));
+    // No webcam consent for the study: on-device is the only mode offered.
+    await register(page, `device-${Date.now()}@example.com`);
+    await expect(page.getByRole("radio", { name: /Keep on this device/ })).toBeChecked();
+
+    const session = page.waitForRequest((r) => r.url().endsWith("/sessions") && r.postDataJSON().webcam_on_device);
+    await page.getByLabel("Enable").check();
+    expect((await session).postDataJSON()).toMatchObject({ consent_webcam: false, webcam_on_device: true });
+    await expect(page.getByText("Webcam: Active")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("on-device-status")).toContainText("Learning your usual look");
+    await expect(page.getByTestId("load-on-device")).toBeVisible({ timeout: 15_000 });
+    await page.getByLabel("Code editor").fill("function add(a, b) {\n  return a - b;\n}\n");
+    await page.waitForTimeout(4000);
+
+    expect(sent.filter((r) => r.url.includes("/webcam/batch"))).toEqual([]);
+    expect(sent.some((r) => r.url.includes("/on-device/model"))).toBe(true);
+    expect(sent.some((r) => r.url.includes("include_features=true"))).toBe(true);
+    // No request carries any webcam measurement.
+    for (const name of ["gaze_on_screen", "blink_rate", "head_motion", "gaze_dispersion", "face_present"]) {
+      expect(sent.filter((r) => r.body.includes(name)).map((r) => r.url)).toEqual([]);
+    }
   });
 });
 

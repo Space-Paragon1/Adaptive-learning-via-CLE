@@ -88,15 +88,21 @@ fly ips list -a adaptive-tutor-runner                       # must show no publi
 
 ```sh
 fly apps create adaptive-tutor-api
-fly volumes create ml_artifacts --size 1 -a adaptive-tutor-api
-fly postgres create --name adaptive-tutor-db                # or Fly Managed Postgres
-fly postgres attach adaptive-tutor-db -a adaptive-tutor-api # sets DATABASE_URL
+fly volumes create ml_artifacts --size 1 --region iad -a adaptive-tutor-api
+fly mpg create --name adaptive-tutor-db --region iad --plan dev-256   # Fly Managed Postgres
+fly mpg list                                                         # note the cluster ID
+fly mpg attach <CLUSTER_ID> -a adaptive-tutor-api                    # sets DATABASE_URL
 fly secrets set -a adaptive-tutor-api \
-  SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+  SECRET_KEY="$(openssl rand -hex 32)" \
   RUNNER_TOKEN="$RUNNER_TOKEN" \
   ALLOWED_ORIGINS="https://<your production domain>"
-fly deploy . --config deploy/fly/api.toml --dockerfile backend/Dockerfile
+fly deploy . --config deploy/fly/api.toml --dockerfile backend/Dockerfile --ha=false
 ```
+
+Managed Postgres is operated and backed up by Fly. `dev-256` is the smallest plan, enough
+for a pilot; move to `basic` for a full study (`fly mpg plans`). The older unmanaged
+`fly postgres create` also works, but then backups and upgrades are yours. `--ha=false`
+keeps the API to one machine, since the model volume can be mounted by only one.
 
 `postgres://` URLs from the platform are fine: the API switches them to its psycopg 3
 driver. Production refuses to start without a strong `SECRET_KEY`, the sandboxed runner

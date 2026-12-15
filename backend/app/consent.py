@@ -6,7 +6,7 @@ The frontend renders exactly this document, so the text a participant sees is
 the text their consent record points to.
 """
 
-CONSENT_VERSION = "2026-12-v2"  # v2: optional open-data sharing
+CONSENT_VERSION = "2026-12-v3"  # v2: optional open-data sharing; v3: the AI tutor arm
 
 CONSENT_DOCUMENT: dict = {
     "version": CONSENT_VERSION,
@@ -44,6 +44,18 @@ CONSENT_DOCUMENT: dict = {
                 "whether a face is visible, blink rate, gaze direction and head movement. Video never "
                 "leaves your computer and is never stored. Only those numbers are sent. You can turn the "
                 "webcam off at any time."
+            ),
+        },
+        {
+            "heading": "AI tutor (some versions of the tutor)",
+            "body": (
+                "In some versions of the tutor an AI tutor panel offers hints and explanations written by "
+                "an AI model (Claude, made by Anthropic). It is told never to give the full answer, and its "
+                "replies are checked before you see them, but it can still be wrong. If you use it, your "
+                "current code, the error you got and any question you type are sent to Anthropic to "
+                "produce the reply. Your name and email are never sent. Each request and reply is stored "
+                "with your session so researchers can check what it said. You never have to use it: the "
+                "written hints are always there. Don't type personal information into your questions."
             ),
         },
         {

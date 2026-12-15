@@ -16,11 +16,13 @@ Scale → retention test. During tutoring they write small JavaScript functions;
 minutes they may be asked "How much mental effort did you invest?" (1–9; skippable).
 
 There is no deception. Participants are assigned at random to one of two versions of the
-tutor; both teach the same problems. They are not told which version they have.
+tutor; both teach the same problems. They are not told which version they have. If a study
+includes the AI tutor arm (`docs/LLM_TUTOR.md`), the consent form says that some versions
+offer AI-written hints and what is sent to the model provider.
 
 ## 2. Consent
 
-The consent screen (`backend/app/consent.py`, version `2026-12-v2`) is shown before
+The consent screen (`backend/app/consent.py`, version `2026-12-v3`) is shown before
 anything is recorded and must be accepted (18+ confirmation and agreement). Telemetry and
 webcam processing are **separate, optional** choices, off by default; the tutor and the
 study work with both off. Consent is versioned: if the text changes, participants are asked
@@ -40,6 +42,7 @@ The webcam can be switched off at any moment in the tutor.
 | Test answers and scores, TLX, SUS | Study steps | `study_steps` | |
 | Load estimates, instructional decisions, items shown, per-skill mastery | Tutoring | `load_predictions`, `policy_decisions`, `item_presentations`, `skill_mastery` | Derived by the system |
 | Arm assignment and exposures | Tutoring | `experiment_assignments`, `experiment_exposures` | |
+| AI tutor turns: the code, error output and optional question sent, the model's reply, what was shown, the guardrail outcome, the helpful rating | Tutoring, **only in the AI tutor arm and only when the participant asks** | `tutor_responses` | Code, error and question are sent to the model provider (Anthropic) to generate the reply; no name, email or account id is sent. Not part of open-data releases |
 
 Nothing is collected from participants who decline both optional choices beyond what the
 tutor and the tests need (account, submissions, test answers, questionnaires).
@@ -52,6 +55,10 @@ tutor and the tests need (account, submissions, test answers, questionnaires).
 - **Transport and authentication.** HTTPS in deployment; an httpOnly, SameSite session
   cookie with an Origin check; rate limiting on ingestion; production refuses default
   secrets (`backend/app/settings.py`).
+- **Third-party processing (AI tutor arm only).** When a participant asks the AI tutor,
+  their current code, error output and question go to Anthropic's API under the
+  deployment's API agreement; [data retention terms of that agreement]. Replies are checked
+  before display and every turn is kept for audit (`GET /tutor/log`, researchers only).
 - **Code execution.** Submitted code runs in an isolated container with no network,
   a read-only file system and resource limits (`runner/`), never in the API server.
 - **De-identified analysis data.** The outcome file used for analysis

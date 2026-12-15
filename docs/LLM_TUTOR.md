@@ -131,5 +131,7 @@ set `ANTHROPIC_API_KEY`. The SDK picks up either.
   `input_tokens`/`output_tokens` are logged per turn.
 - Declare the arm, and the decision to show authored hints on fallback, in the
   preregistration.
-- Tell participants in the consent text that hints in this arm come from an AI model and
-  that their code and questions are sent to the model provider.
+- The consent form (`backend/app/consent.py`, version `2026-12-v3`) tells participants that
+  some versions offer AI-written hints and that their code, error and question are sent to
+  Anthropic when they ask. Check that this matches your API agreement's data terms, and add
+  those terms to the IRB protocol (`docs/study/irb_protocol.md`, section 4).

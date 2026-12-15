@@ -147,7 +147,8 @@ def test_cli_release(cohort, test_db, tmp_path, monkeypatch, capsys):
 
 def test_release_feeds_the_reproduction_notebook(cohort, test_db, tmp_path):
     """The released windows.csv runs through ml/reproduce.py unchanged."""
-    pytest.importorskip("sklearn")
+    for mod in ("sklearn", "pandas", "yaml", "joblib"):
+        pytest.importorskip(mod)  # the ML stack (ml/requirements.txt) is not a backend dependency
     import sys
     from pathlib import Path
 

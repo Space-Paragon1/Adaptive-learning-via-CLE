@@ -10,6 +10,12 @@
         --auth-login-url https://sso.canvaslms.com/api/lti/authorize_redirect \
         --jwks-url https://sso.canvaslms.com/api/lti/security/jwks
     python -m app.cli lti-platforms                        # list registered platforms
+    python -m app.cli staff                                # who has the researcher/admin role
+    python -m app.cli experiment-create --name pilot-2027-01 --config docs/study/configs/two_arm.json
+    python -m app.cli experiments                          # id, name, active, participants
+    python -m app.cli experiment-active <id> off           # stop (or start: on) an experiment
+    python -m app.cli export-participants <id> --out participants.csv
+  (--config - reads stdin and --out - writes stdout, for use through `docker compose exec -T`)
 
 ``set-role`` creates the first admin; after that, admins can grant roles with
 PUT /admin/users/{id}/role. ``purge`` enforces the data-retention period promised
@@ -19,14 +25,17 @@ as if the learner had deleted it. Researcher and admin accounts are never purged
 """
 
 import argparse
+import csv
+import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from . import crud, models
+from . import crud, experiments, models, study
 from .auth import ROLES
 from .db import SessionLocal
 
@@ -136,6 +145,93 @@ def lti_keygen(out: str) -> int:
     return 0
 
 
+def staff() -> int:
+    """Every researcher and admin account: the list the IRB application asks for."""
+    with SessionLocal() as db:
+        rows = db.execute(select(models.User).where(models.User.role.in_(("researcher", "admin")))
+                          .order_by(models.User.role, models.User.email)).scalars().all()
+        for u in rows:
+            print(f"{u.role}\t{u.email}")
+        if not rows:
+            print("no researcher or admin accounts")
+    return 0
+
+
+def experiment_create(name: str, config_path: str) -> int:
+    """Create an active experiment from a JSON config (the same check as POST /experiments)."""
+    try:
+        text = sys.stdin.read() if config_path == "-" else Path(config_path).read_text()
+        raw = json.loads(text)
+        config = experiments.ExperimentConfig.model_validate(raw)
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"cannot read {config_path}: {e}", file=sys.stderr)
+        return 1
+    except ValidationError as e:
+        err = e.errors()[0]
+        print(f"invalid config at {'.'.join(map(str, err['loc'])) or '(top)'}: {err['msg']}", file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        exp = crud.create_experiment(db, name, config.model_dump())
+        db.commit()
+        print(f"created {exp.id}\t{name}\tactive")
+        others = db.execute(select(models.Experiment.name).where(
+            models.Experiment.active.is_(True), models.Experiment.id != exp.id)).scalars().all()
+    if others:
+        # active_experiment() uses the newest one; the others stay active but unused.
+        print(f"note: also active, but not used while this one is: {', '.join(others)}")
+    return 0
+
+
+def list_experiments() -> int:
+    with SessionLocal() as db:
+        A = models.ExperimentAssignment
+        counts: dict[str, int] = {e: n for e, n in db.execute(
+            select(A.experiment_id, func.count(A.id)).where(A.user_id.is_not(None)).group_by(A.experiment_id)
+        ).all()}
+        rows = db.execute(select(models.Experiment).order_by(models.Experiment.created_at.desc())).scalars().all()
+        for e in rows:
+            kind = "study" if (e.config or {}).get("study") else "a/b"
+            state = "active" if e.active else "stopped"
+            print(f"{e.id}\t{e.name}\t{state}\t{kind}\t{counts.get(e.id, 0)} participants")
+        if not rows:
+            print("no experiments")
+    return 0
+
+
+def experiment_active(experiment_id: str, on: bool) -> int:
+    with SessionLocal() as db:
+        exp = db.get(models.Experiment, experiment_id)
+        if exp is None:
+            print(f"no experiment {experiment_id}", file=sys.stderr)
+            return 1
+        exp.active = on
+        db.commit()
+        print(f"{exp.name} is now {'active' if on else 'stopped'}")
+    return 0
+
+
+def export_participants(experiment_id: str, out: str) -> int:
+    """The de-identified per-participant file (GET /experiments/{id}/participants.csv)."""
+    with SessionLocal() as db:
+        if db.get(models.Experiment, experiment_id) is None:
+            print(f"no experiment {experiment_id}", file=sys.stderr)
+            return 1
+        rows = study.participant_rows(db, experiment_id)
+
+    def write(f) -> None:
+        w = csv.DictWriter(f, fieldnames=study.PARTICIPANT_COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+
+    if out == "-":  # stdout, e.g. through `docker compose exec -T ... > participants.csv`
+        write(sys.stdout)
+    else:
+        with open(out, "w", newline="") as f:
+            write(f)
+    print(f"wrote {len(rows)} participant(s) to {'stdout' if out == '-' else out}", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -158,6 +254,17 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--auth-login-url", required=True)
     a.add_argument("--jwks-url", required=True)
     sub.add_parser("lti-platforms", help="list registered LTI platforms")
+    sub.add_parser("staff", help="list researcher and admin accounts")
+    ec = sub.add_parser("experiment-create", help="create an active experiment from a JSON config")
+    ec.add_argument("--name", required=True)
+    ec.add_argument("--config", required=True, help="JSON file, or - for stdin")
+    sub.add_parser("experiments", help="list experiments")
+    ea = sub.add_parser("experiment-active", help="start (on) or stop (off) an experiment")
+    ea.add_argument("experiment_id")
+    ea.add_argument("state", choices=("on", "off"))
+    ex = sub.add_parser("export-participants", help="write the de-identified participants CSV")
+    ex.add_argument("experiment_id")
+    ex.add_argument("--out", required=True, help="CSV file, or - for stdout")
     args = parser.parse_args(argv)
     if args.cmd == "set-role":
         return set_role(args.email, args.role)
@@ -171,6 +278,16 @@ def main(argv: list[str] | None = None) -> int:
         return lti_add_platform(args)
     if args.cmd == "lti-platforms":
         return lti_platforms()
+    if args.cmd == "staff":
+        return staff()
+    if args.cmd == "experiment-create":
+        return experiment_create(args.name, args.config)
+    if args.cmd == "experiments":
+        return list_experiments()
+    if args.cmd == "experiment-active":
+        return experiment_active(args.experiment_id, args.state == "on")
+    if args.cmd == "export-participants":
+        return export_participants(args.experiment_id, args.out)
     return 1
 
 

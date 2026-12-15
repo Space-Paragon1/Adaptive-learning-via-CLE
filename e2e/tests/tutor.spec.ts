@@ -96,6 +96,7 @@ test("register, run tests locally, submit, and rate effort", async ({ page }) =>
 
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText(/Correct! \(\d+\/\d+ tests passed\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("submit-result")).toHaveAttribute("role", "status");
   await expect(page.getByRole("button", { name: "Next Problem" })).toBeVisible();
 
   // Rate effort on the Paas scale: the label must be accepted by the API.

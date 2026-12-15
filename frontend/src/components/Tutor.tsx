@@ -763,18 +763,29 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                   {submitting ? "Running..." : "Submit"}
                 </button>
 
-                {lastResult && (
-                  <div className={`text-sm font-medium ${lastResult.correct ? "text-green-400" : "text-red-400"}`}>
-                    {lastResult.correct
-                      ? `Correct! (${lastResult.tests_passed}/${lastResult.tests_total} tests passed)`
-                      : `Wrong (${lastResult.tests_passed}/${lastResult.tests_total} passed)`}
-                    {lastResult.hidden_total ? (
-                      <span className="ml-1 font-normal text-gray-400">
-                        incl. hidden {lastResult.hidden_passed ?? 0}/{lastResult.hidden_total}
-                      </span>
-                    ) : null}
-                  </div>
-                )}
+                {/* Always rendered, so screen readers announce the result when it appears. */}
+                <div
+                  role="status"
+                  data-testid="submit-result"
+                  className={
+                    lastResult
+                      ? `text-sm font-medium ${lastResult.correct ? "text-green-400" : "text-red-400"}`
+                      : "sr-only"
+                  }
+                >
+                  {lastResult && (
+                    <>
+                      {lastResult.correct
+                        ? `Correct! (${lastResult.tests_passed}/${lastResult.tests_total} tests passed)`
+                        : `Wrong (${lastResult.tests_passed}/${lastResult.tests_total} passed)`}
+                      {lastResult.hidden_total ? (
+                        <span className="ml-1 font-normal text-gray-400">
+                          incl. hidden {lastResult.hidden_passed ?? 0}/{lastResult.hidden_total}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                </div>
 
                 {moveOnIn !== null && !lastResult?.correct && (
                   moveOnIn > 0 ? (

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "control": {"sequencing": "fixed", "policy": "off", "show_load": false},
+    "adaptive": {"sequencing": "ml", "policy": "rules", "show_load": true}
+  },
+  "study": {"learning_minutes": 30, "retention_days": 7, "anchor_pairs": 2}
+}

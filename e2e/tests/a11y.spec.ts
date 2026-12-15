@@ -194,7 +194,9 @@ test("a Parsons problem can be solved with the keyboard alone, and each move is 
   const submit = page.getByRole("button", { name: "Submit" });
   await submit.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/Correct!/)).toBeVisible();
+  // The result is in a live region, so a screen reader announces it.
+  await expect(page.getByTestId("submit-result")).toHaveAttribute("role", "status");
+  await expect(page.getByTestId("submit-result")).toContainText(/Correct!/);
 });
 
 test("the effort prompt's timeout stops once the learner starts using it (WCAG 2.2.1)", async ({ page }) => {
@@ -220,4 +222,24 @@ test("the effort prompt's timeout stops once the learner starts using it (WCAG 2
   await expect(probe).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(probe).toHaveCount(0);
+});
+
+test("the sign-in form has real labels, input purposes and an announced error", async ({ page }) => {
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Adaptive Load Tutor" });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole("button", { name: "Login" })).toHaveAttribute("aria-pressed", "true");
+  // Labels stay visible while typing, unlike placeholders (WCAG 3.3.2), and name the fields.
+  await expect(page.getByLabel("Email")).toHaveAttribute("autocomplete", "email");
+  await expect(page.getByLabel("Password")).toHaveAttribute("autocomplete", "current-password");
+  await page.getByRole("button", { name: "Register" }).click();
+  await expect(page.getByRole("button", { name: "Register" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Display name")).toHaveAttribute("autocomplete", "nickname");
+  await expect(page.getByLabel("Password")).toHaveAttribute("autocomplete", "new-password");
+
+  await page.getByRole("button", { name: "Login" }).click();
+  await page.getByLabel("Email").fill(`nobody-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
 });

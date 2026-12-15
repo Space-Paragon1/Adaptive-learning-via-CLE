@@ -442,6 +442,14 @@ balanced across arms.
 Registration always creates a student. Create the first admin with
 `python -m app.cli set-role <email> admin`.
 
+### Inside an LMS (LTI 1.3)
+
+The tutor can be added to Canvas, Moodle or any LTI 1.3 platform. Learners launch it from
+the course and arrive signed in, then see the usual consent screen. LMS instructors get
+the `instructor` role. Endpoints: `/lti/login`, `/lti/launch`, `/lti/jwks` and
+`/lti/config`. Register a platform with `python -m app.cli lti-add-platform`. See
+[docs/LTI.md](docs/LTI.md) for setup and the security checks a launch goes through.
+
 Production (`ENV=production`) refuses to start unless `SECRET_KEY` is a random
 value of 32+ characters and grading uses the sandboxed runner
 (`GRADER_BACKEND=runner` with a `RUNNER_TOKEN`). See `.env.example`.

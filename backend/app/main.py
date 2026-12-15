@@ -16,6 +16,7 @@ from .routers.analytics_router import router as analytics_router
 from .routers.auth_router import router as auth_router
 from .routers.experiments_router import router as experiments_router
 from .routers.instructor_router import router as instructor_router
+from .routers.lti_router import router as lti_router
 from .routers.policy_router import router as policy_router
 from .routers.privacy_router import router as privacy_router
 from .routers.problems_router import router as problems_router
@@ -60,6 +61,7 @@ app.include_router(privacy_router)
 app.include_router(study_router)
 app.include_router(policy_router)
 app.include_router(instructor_router)
+app.include_router(lti_router)
 
 
 @app.get("/health")

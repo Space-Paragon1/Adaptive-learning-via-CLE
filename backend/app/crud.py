@@ -344,6 +344,10 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
         delete(models.Session).where(models.Session.user_id == user_id).execution_options(synchronize_session=False)
     ).rowcount
     if include_account:
+        counts["lti_identities"] = db.execute(
+            delete(models.LtiIdentity).where(models.LtiIdentity.user_id == user_id)
+            .execution_options(synchronize_session=False)
+        ).rowcount
         counts["consent_records"] = db.execute(
             delete(models.ConsentRecord).where(models.ConsentRecord.user_id == user_id)
             .execution_options(synchronize_session=False)

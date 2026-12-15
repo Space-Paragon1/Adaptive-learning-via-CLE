@@ -45,6 +45,15 @@ class Settings(BaseSettings):
     SANDBOX_PATH: Path | None = None  # default: HARNESS_PATH's folder / sandbox.py
 
     # Observability
+    # LTI 1.3 (app/lti.py). LTI_TOOL_URL is this API's public base URL, as the LMS reaches
+    # it (default: the request's own); LTI_FRONTEND_URL is where learners land after a launch
+    # (default: the first ALLOWED_ORIGINS entry). LTI_PRIVATE_KEY_PATH is the tool's RSA key
+    # (python -m app.cli lti-keygen), published at /lti/jwks.
+    LTI_TOOL_URL: str = ""
+    LTI_FRONTEND_URL: str = ""
+    LTI_PRIVATE_KEY_PATH: Path | None = None
+    LTI_STATE_COOKIE: bool = True  # bind each login to the browser that started it
+
     LOG_FORMAT: str = "json"  # "json" or "text"
     LOG_LEVEL: str = "INFO"
     METRICS_TOKEN: str = ""  # if set, /metrics requires "Authorization: Bearer <token>"

@@ -386,3 +386,42 @@ class TrainingJob(Base):
     n_samples: Mapped[int | None] = mapped_column(Integer, nullable=True)
     model_version: Mapped[str | None] = mapped_column(String, nullable=True)
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class LtiPlatform(Base):
+    """An LMS registered as an LTI 1.3 platform (app/lti.py). One row per (issuer, client_id)."""
+    __tablename__ = "lti_platforms"
+    __table_args__ = (UniqueConstraint("issuer", "client_id", name="uq_lti_platform"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    issuer: Mapped[str] = mapped_column(String, nullable=False)
+    client_id: Mapped[str] = mapped_column(String, nullable=False)
+    # Deployments of the tool on this platform that may launch it.
+    deployment_ids: Mapped[list] = mapped_column(JSON, nullable=False)
+    auth_login_url: Mapped[str] = mapped_column(String, nullable=False)  # the platform's OIDC auth endpoint
+    jwks_url: Mapped[str] = mapped_column(String, nullable=False)  # the platform's public keys
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
+class LtiIdentity(Base):
+    """Links a platform user (issuer + sub) to a local account. Platform emails are never trusted for this."""
+    __tablename__ = "lti_identities"
+    __table_args__ = (UniqueConstraint("platform_id", "sub", name="uq_lti_identity"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    platform_id: Mapped[int] = mapped_column(Integer, ForeignKey("lti_platforms.id"), nullable=False)
+    sub: Mapped[str] = mapped_column(String, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
+class LtiLaunch(Base):
+    """One OIDC login: its state and nonce, each usable once, until ``expires_ms``."""
+    __tablename__ = "lti_launches"
+
+    state: Mapped[str] = mapped_column(String, primary_key=True)
+    nonce: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    platform_id: Mapped[int] = mapped_column(Integer, ForeignKey("lti_platforms.id"), nullable=False)
+    expires_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())

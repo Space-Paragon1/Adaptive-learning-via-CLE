@@ -4,6 +4,12 @@
     python -m app.cli purge --inactive-days 365          # list what would be deleted
     python -m app.cli purge --inactive-days 365 --yes    # delete it
     python -m app.cli release --out release/              # open dataset (app/open_data.py)
+    python -m app.cli lti-keygen --out keys/lti.pem        # the tool's key (LTI_PRIVATE_KEY_PATH)
+    python -m app.cli lti-add-platform --name Canvas --issuer https://canvas.instructure.com \
+        --client-id 1000000000001 --deployment-id 1:abc \
+        --auth-login-url https://sso.canvaslms.com/api/lti/authorize_redirect \
+        --jwks-url https://sso.canvaslms.com/api/lti/security/jwks
+    python -m app.cli lti-platforms                        # list registered platforms
 
 ``set-role`` creates the first admin; after that, admins can grant roles with
 PUT /admin/users/{id}/role. ``purge`` enforces the data-retention period promised
@@ -15,8 +21,10 @@ as if the learner had deleted it. Researcher and admin accounts are never purged
 import argparse
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from . import crud, models
 from .auth import ROLES
@@ -90,6 +98,44 @@ def release(out: str, min_participants: int) -> int:
     return 0
 
 
+def lti_add_platform(args) -> int:
+    from . import lti
+
+    with SessionLocal() as db:
+        try:
+            p = lti.add_platform(db, name=args.name, issuer=args.issuer, client_id=args.client_id,
+                                 deployment_ids=args.deployment_id, auth_login_url=args.auth_login_url,
+                                 jwks_url=args.jwks_url)
+            db.commit()
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 2
+        except IntegrityError:
+            print(f"{args.issuer} with client id {args.client_id} is already registered", file=sys.stderr)
+            return 1
+        print(f"registered platform {p.id}: {p.name}")
+    return 0
+
+
+def lti_platforms() -> int:
+    with SessionLocal() as db:
+        for p in db.execute(select(models.LtiPlatform).order_by(models.LtiPlatform.id)).scalars():
+            print(f"{p.id}\t{p.name}\t{p.issuer}\tclient {p.client_id}\tdeployments {', '.join(p.deployment_ids)}")
+    return 0
+
+
+def lti_keygen(out: str) -> int:
+    from . import lti
+
+    try:
+        lti.generate_key(Path(out))
+    except FileExistsError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    print(f"wrote {out}; set LTI_PRIVATE_KEY_PATH={out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -102,6 +148,16 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("release", help="write the de-identified open dataset (opted-in learners only)")
     r.add_argument("--out", required=True, help="empty output directory")
     r.add_argument("--min-participants", type=int, default=5)
+    k = sub.add_parser("lti-keygen", help="create the tool's RSA key for LTI 1.3")
+    k.add_argument("--out", required=True)
+    a = sub.add_parser("lti-add-platform", help="register an LMS as an LTI 1.3 platform")
+    a.add_argument("--name", required=True)
+    a.add_argument("--issuer", required=True)
+    a.add_argument("--client-id", required=True)
+    a.add_argument("--deployment-id", required=True, action="append", help="repeat for several")
+    a.add_argument("--auth-login-url", required=True)
+    a.add_argument("--jwks-url", required=True)
+    sub.add_parser("lti-platforms", help="list registered LTI platforms")
     args = parser.parse_args(argv)
     if args.cmd == "set-role":
         return set_role(args.email, args.role)
@@ -109,6 +165,12 @@ def main(argv: list[str] | None = None) -> int:
         return purge(args.inactive_days, args.yes)
     if args.cmd == "release":
         return release(args.out, args.min_participants)
+    if args.cmd == "lti-keygen":
+        return lti_keygen(args.out)
+    if args.cmd == "lti-add-platform":
+        return lti_add_platform(args)
+    if args.cmd == "lti-platforms":
+        return lti_platforms()
     return 1
 
 

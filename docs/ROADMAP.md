@@ -406,7 +406,20 @@ Goal: everything the README claims actually works.
   > rate, median submissions, hint use, median time and the most common error, each with a
   > plain-language reason and a suggested fix. Only class totals are returned, and items with
   > fewer than 5 learners are withheld (k-anonymity). Instructors cannot reach `/analytics/*`.
-- [ ] **Integration.** Support LTI 1.3 so the tutor can live inside Canvas or Moodle.
+- [x] ~~**Integration.** Support LTI 1.3 so the tutor can live inside Canvas or Moodle.~~
+
+  > **Status:** done for launches (docs/LTI.md). `/lti/login` starts the OIDC login with a
+  > one-time state and nonce (10 minutes, spent on first use, bound to the browser by a cookie).
+  > `/lti/launch` verifies the platform's RS256 `id_token` against its JWKS (cached, with
+  > rate-limited refetch on key rotation), along with issuer, audience/azp, expiry, nonce and
+  > the LTI claims (1.3.0, resource-link launch, registered deployment). Platform users are
+  > linked by issuer + `sub` and never by email. LMS instructor roles map to `instructor`,
+  > and LTI never grants researcher or admin. Learners still see the consent screen.
+  > Platforms are registered with `python -m app.cli lti-add-platform`, and the tool's key is
+  > published at `/lti/jwks`. Tested against a fake platform in `tests/test_lti.py` (27 tests)
+  > and end to end in a browser (`e2e/tests/lti.spec.ts`). Not yet: Deep Linking and grade
+  > passback (AGS).
+
 - [ ] **Privacy frontier.** Offer an on-device-only mode (webcam features never leave the browser) and optional federated personalization of the load model.
 - [x] ~~**More languages.** Add Python via Pyodide in the browser sandbox.~~
 

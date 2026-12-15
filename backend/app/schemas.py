@@ -35,6 +35,7 @@ class ConsentIn(BaseModel):
     participate: bool
     telemetry: bool = False
     webcam: bool = False
+    share_data: bool = False
 
 class ConsentOut(ConsentIn):
     created_at: datetime

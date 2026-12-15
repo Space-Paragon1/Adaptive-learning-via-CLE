@@ -126,3 +126,33 @@ def test_synthetic_data_is_never_reportable(tmp_path):
     mixed = _rows("synthetic")[:30] + _rows()[30:]
     out = _train(tmp_path, mixed)
     assert out.returncode == 2 and "mixes synthetic and real" in out.stdout
+
+
+# --- open-science reproduction (ml/reproduce.py) ---------------------------
+
+def test_reproduce_demo_is_deterministic_and_flags_synthetic(tmp_path):
+    import reproduce
+
+    a = reproduce.main(["--demo", "--n-boot", "20"])
+    b = reproduce.main(["--demo", "--n-boot", "20", "--out", str(tmp_path / "r.json")])
+    assert a["summary"]["source"] == "synthetic" and a["summary"]["participants"] == 12
+    assert a["scheme"] == "leave_one_participant_out"
+    assert [r["mae"] for r in a["models"]] == [r["mae"] for r in b["models"]]
+    assert {r["model"].split(" / ")[1] for r in a["ablation"]} >= {"all", "telemetry_only"}
+    assert json.loads((tmp_path / "r.json").read_text())["best"] == a["best"]
+
+
+def test_reproduce_refuses_a_modified_release(tmp_path):
+    import reproduce
+
+    rel = reproduce.demo_release(tmp_path / "rel")
+    with open(rel / "windows.csv", "a") as f:
+        f.write("tampered\n")
+    with pytest.raises(ValueError, match="checksum"):
+        reproduce.load_release(rel)
+
+
+def test_notebook_matches_script():
+    r = subprocess.run([sys.executable, os.path.join(ML_DIR, "make_notebook.py"), "--check"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

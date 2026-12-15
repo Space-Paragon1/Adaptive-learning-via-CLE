@@ -6,7 +6,7 @@ The frontend renders exactly this document, so the text a participant sees is
 the text their consent record points to.
 """
 
-CONSENT_VERSION = "2026-12-v1"
+CONSENT_VERSION = "2026-12-v2"  # v2: optional open-data sharing
 
 CONSENT_DOCUMENT: dict = {
     "version": CONSENT_VERSION,
@@ -47,6 +47,17 @@ CONSENT_DOCUMENT: dict = {
             ),
         },
         {
+            "heading": "Open research data (optional)",
+            "body": (
+                "With your permission, a de-identified copy of your data may be published in an open "
+                "research dataset so other researchers can check and build on the results. It would hold "
+                "telemetry counts and timings, webcam numbers (if you allowed them), effort ratings, test "
+                "scores and which items you solved, under a random code that is different in every "
+                "release. It never holds your name, email, the code you wrote, or dates. Once published, "
+                "a copy cannot be recalled, but you can withdraw before the next release."
+            ),
+        },
+        {
             "heading": "Your rights",
             "body": (
                 "Taking part is voluntary and you can stop at any time. On the Privacy & data page you can "
@@ -64,6 +75,8 @@ CONSENT_DOCUMENT: dict = {
         {"key": "participate", "label": "I agree to take part in this study.", "required": True},
         {"key": "telemetry", "label": "Collect interaction telemetry.", "required": False},
         {"key": "webcam", "label": "Allow webcam features (you can still switch the camera on or off later).",
+         "required": False},
+        {"key": "share_data", "label": "Include my de-identified data in an open research dataset.",
          "required": False},
     ],
 }

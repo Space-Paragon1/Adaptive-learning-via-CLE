@@ -21,7 +21,21 @@ def _session(c, sid, telemetry=True, webcam=True):
 def test_consent_document_is_public(anon_client):
     doc = anon_client.get("/consent/document").json()
     assert doc["version"] == CONSENT_VERSION
-    assert {c["key"] for c in doc["choices"]} == {"age_confirmed", "participate", "telemetry", "webcam"}
+    keys = {c["key"] for c in doc["choices"]}
+    assert keys == {"age_confirmed", "participate", "telemetry", "webcam", "share_data"}
+    # Every choice is stored on the consent record.
+    from app import schemas
+    assert keys <= set(schemas.ConsentIn.model_fields)
+    share = next(c for c in doc["choices"] if c["key"] == "share_data")
+    assert share["required"] is False
+
+
+def test_open_data_sharing_is_opt_in(make_client, test_db):
+    from app import models
+    c = make_client("student")  # consents without choosing share_data
+    rec = test_db.query(models.ConsentRecord).filter_by(user_id=c.user.id).one()
+    assert rec.share_data is False
+    assert c.get("/me/consent").json()["consent"]["share_data"] is False
 
 
 def test_new_user_needs_consent(make_client):

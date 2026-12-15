@@ -38,6 +38,7 @@ jobs:
           cache-dependency-path: ml/requirements.txt
       - run: pip install -r ml/requirements.txt pytest ruff
       - run: ruff check ml
+      - run: python ml/make_notebook.py --check
       - run: cd ml && python -m pytest -v tests
 
   analysis:

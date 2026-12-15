@@ -20,7 +20,7 @@ tutor; both teach the same problems. They are not told which version they have.
 
 ## 2. Consent
 
-The consent screen (`backend/app/consent.py`, version `2026-12-v1`) is shown before
+The consent screen (`backend/app/consent.py`, version `2026-12-v2`) is shown before
 anything is recorded and must be accepted (18+ confirmation and agreement). Telemetry and
 webcam processing are **separate, optional** choices, off by default; the tutor and the
 study work with both off. Consent is versioned: if the text changes, participants are asked

@@ -433,6 +433,13 @@ Production (`ENV=production`) refuses to start unless `SECRET_KEY` is a random
 value of 32+ characters and grading uses the sandboxed runner
 (`GRADER_BACKEND=runner` with a `RUNNER_TOKEN`). See `.env.example`.
 
+## Open science
+
+Learners who opt in (a separate, optional consent item) can be included in a de-identified open
+dataset: `python -m app.cli release --out DIR`. `ml/reproduce.ipynb` re-runs the load-model
+evaluation from a release. See [docs/open_science/](docs/open_science/README.md) for the datasheet,
+the model card and the release checklist.
+
 ## Accessibility
 
 Every page passes an axe-core WCAG 2.1 AA audit in the e2e suite. In the editor, Tab indents;

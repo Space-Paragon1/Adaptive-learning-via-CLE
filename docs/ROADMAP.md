@@ -387,7 +387,17 @@ Goal: everything the README claims actually works.
 ### Phase 6: World-class differentiation (ongoing)
 
 - [ ] **Paper.** Write up the load-model validity, the webcam ablation and the RCT outcome. Submit to L@S, AIED, EDM or SIGCSE.
-- [ ] **Open science.** Release an anonymized dataset with a datasheet, a model card, and a reproducible training notebook.
+- [x] ~~**Open science.** Release an anonymized dataset with a datasheet, a model card, and a reproducible training notebook.~~
+
+  > **Status:** the tooling is done; the first release waits for real participants.
+  > - A new optional consent item lets each learner opt in to open data (consent `2026-12-v2`).
+  > - `python -m app.cli release --out DIR` writes sessions, events, webcam, submissions, windows and
+  >   participants CSVs for opted-in learners only. Codes come from a per-release salt that is then
+  >   thrown away. There are no ids, emails, code or dates, event payloads are allow-listed, releases
+  >   under 5 people are refused, and `MANIFEST.json` carries checksums.
+  > - The datasheet and model card are in `docs/open_science/`.
+  > - `ml/reproduce.ipynb` (generated from `ml/reproduce.py`) verifies the checksums and re-runs the
+  >   leave-one-participant-out evaluation and the webcam ablation, deterministically.
 - [x] ~~**Instructor view.** Show class-level load hotspots ("problem 14 overloads 60% of students") so instructors can fix the content itself.~~
 
   > **Status:** done. A new `instructor` role (between student and researcher) opens `/instructor`.

@@ -8,7 +8,7 @@ export interface ConsentDocument {
   choices: { key: ConsentKey; label: string; required: boolean }[];
 }
 
-export type ConsentKey = "age_confirmed" | "participate" | "telemetry" | "webcam";
+export type ConsentKey = "age_confirmed" | "participate" | "telemetry" | "webcam" | "share_data";
 export type ConsentChoices = Record<ConsentKey, boolean>;
 
 export interface ConsentRecord extends ConsentChoices {
@@ -22,7 +22,7 @@ export interface ConsentState {
   consent: ConsentRecord | null;
 }
 
-export const NO_CHOICES: ConsentChoices = { age_confirmed: false, participate: false, telemetry: false, webcam: false };
+export const NO_CHOICES: ConsentChoices = { age_confirmed: false, participate: false, telemetry: false, webcam: false, share_data: false };
 
 export function fetchConsentDocument(): Promise<ConsentDocument> {
   return getJSON("/consent/document");

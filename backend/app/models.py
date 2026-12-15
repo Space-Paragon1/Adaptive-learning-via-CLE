@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -235,6 +236,8 @@ class ConsentRecord(Base):
     participate: Mapped[bool] = mapped_column(Boolean, nullable=False)
     telemetry: Mapped[bool] = mapped_column(Boolean, nullable=False)
     webcam: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    # Open data release (app/open_data.py): opt-in, off unless chosen.
+    share_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
 
     user = relationship("User", back_populates="consents")

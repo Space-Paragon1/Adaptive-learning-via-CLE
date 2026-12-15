@@ -3,6 +3,7 @@
     python -m app.cli set-role you@example.com admin
     python -m app.cli purge --inactive-days 365          # list what would be deleted
     python -m app.cli purge --inactive-days 365 --yes    # delete it
+    python -m app.cli release --out release/              # open dataset (app/open_data.py)
 
 ``set-role`` creates the first admin; after that, admins can grant roles with
 PUT /admin/users/{id}/role. ``purge`` enforces the data-retention period promised
@@ -73,6 +74,22 @@ def purge(inactive_days: int, yes: bool, now_ms: int | None = None) -> int:
     return 0
 
 
+def release(out: str, min_participants: int) -> int:
+    """Write the open research dataset (app/open_data.py) to ``out``."""
+    from . import open_data
+
+    with SessionLocal() as db:
+        try:
+            m = open_data.release(db, out, min_participants=min_participants)
+        except open_data.ReleaseRefused as e:
+            print(f"release refused: {e}", file=sys.stderr)
+            return 2
+    print(f"wrote {m['participants']} participants, {m['sessions']} sessions to {out}")
+    for name, f in m["files"].items():
+        print(f"  {name}: {f['rows']} rows")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -82,11 +99,16 @@ def main(argv: list[str] | None = None) -> int:
     q = sub.add_parser("purge", help="delete learner accounts inactive for longer than the retention period")
     q.add_argument("--inactive-days", type=int, required=True)
     q.add_argument("--yes", action="store_true", help="really delete (default: dry run)")
+    r = sub.add_parser("release", help="write the de-identified open dataset (opted-in learners only)")
+    r.add_argument("--out", required=True, help="empty output directory")
+    r.add_argument("--min-participants", type=int, default=5)
     args = parser.parse_args(argv)
     if args.cmd == "set-role":
         return set_role(args.email, args.role)
     if args.cmd == "purge":
         return purge(args.inactive_days, args.yes)
+    if args.cmd == "release":
+        return release(args.out, args.min_participants)
     return 1
 
 

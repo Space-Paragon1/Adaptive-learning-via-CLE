@@ -18,3 +18,4 @@ scipy>=1.11,<2.0
 prometheus-client>=0.20,<1
 sentry-sdk>=2,<3
 PyYAML>=6.0,<7
+anthropic>=2.21,<3

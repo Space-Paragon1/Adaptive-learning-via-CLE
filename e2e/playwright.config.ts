@@ -35,6 +35,9 @@ export default defineConfig({
         GRADER_BACKEND: "local",
         LOG_FORMAT: "text",
         BCRYPT_ROUNDS: "4",
+        // The LLM tutor runs against a deterministic offline stand-in: no API key, no network.
+        LLM_TUTOR_ENABLED: "true",
+        LLM_TUTOR_BACKEND: "fake",
       },
       reuseExistingServer: false,
       timeout: 60_000,

@@ -320,6 +320,9 @@ Full interactive docs at **http://localhost:8000/docs**
 | POST | `/policy/decide` | Next instructional move (worked example, Parsons, subgoals, hint, harder, continue) from load × mastery; logged with its propensity |
 | POST | `/policy/decisions/{id}/response` | Whether the learner took the suggested move |
 | GET | `/me/mastery` | The learner's mastery per skill (Elo) |
+| POST | `/tutor/ask` | LLM tutor: a hint or explanation at the load × mastery scaffolding level (LLM arm only; 20/min; logged) |
+| POST | `/tutor/responses/{id}/rating` | Whether the learner found a tutor reply helpful |
+| GET | `/tutor/log` | Researchers: every tutor turn with its guardrail outcome |
 
 ### Consent & privacy
 | Method | Endpoint | Purpose |
@@ -450,6 +453,17 @@ refuses any webcam upload for the session. Effort ratings personalize the estima
 the device. Learners can opt in to share two clipped, noised calibration numbers, which
 the server averages into a shared starting point once 5 learners have contributed. See
 [docs/PRIVACY_MODE.md](docs/PRIVACY_MODE.md).
+
+### LLM tutor
+
+An optional "AI tutor" panel gives hints and explains errors with Claude. How much it
+says depends on the learner's load and mastery (a nudge, a hint, or the next step), and it
+never gives the full solution: the model never sees the reference solution, and every reply
+is checked (no entry-function definition, a code budget per level, no large overlap with the
+reference) before it is shown, falling back to the item's authored hint. Every turn is logged
+in `tutor_responses`; researchers can audit it at `GET /tutor/log`. It is an experiment arm:
+set `"tutor": "llm"` on a variant and `LLM_TUTOR_ENABLED=true` with `ANTHROPIC_API_KEY` on the
+server. See [docs/LLM_TUTOR.md](docs/LLM_TUTOR.md).
 
 ### Inside an LMS (LTI 1.3)
 

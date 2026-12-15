@@ -263,10 +263,23 @@ Goal: everything the README claims actually works.
 
   Start with explicit rules. Then move to a **contextual bandit** (Thompson sampling) that logs action propensities so you can evaluate policies offline.
 - [x] ~~**Act on `recommended_action`.** Make the UI actually show the decomposition, worked example or faded version.~~
-- [ ] **LLM tutor (optional, high impact).** Add a Claude-powered hint and explanation assistant whose scaffolding level depends on load and mastery. Add guardrails so it never outputs a full solution, log every response, and include it as its own experiment arm.
+- [x] ~~**LLM tutor (optional, high impact).** Add a Claude-powered hint and explanation assistant whose scaffolding level depends on load and mastery. Add guardrails so it never outputs a full solution, log every response, and include it as its own experiment arm.~~
+  > **Status:** done. An "AI tutor" panel answers "Ask for a hint", "Explain my error" and "More help",
+  > with an optional question. The scaffolding level (1 nudge, no code; 2 hint, one line; 3 next step,
+  > three lines) comes from load × mastery of the item's main skill; "More help" goes one level up.
+  > The model (Claude, via the Anthropic SDK, structured JSON output, server-side refusal fallbacks)
+  > never sees the reference solution. Every reply is checked before it is shown: it must not define
+  > the entry function, carry more code than its level allows, or repeat more than 40% of the
+  > reference solution's 4-token sequences. Blocked replies, refusals, API errors and a server without
+  > credentials all fall back to the item's authored level-1 hint. Every turn (request, raw reply,
+  > what was shown, guardrail outcome, model, tokens, latency, the learner's helpful rating) is stored
+  > in `tutor_responses`, exported and deleted with the learner's data, and auditable at `/tutor/log`.
+  > It is an arm: a variant sets `"tutor": "llm"` (default `"off"`), each reply logs a `tutor`
+  > exposure, and `LLM_TUTOR_ENABLED` is the server switch. Tests and e2e use an offline fake model.
+  > See [LLM_TUTOR.md](LLM_TUTOR.md).
 - [x] ~~**Editor.** Switch to Monaco or CodeMirror 6 with inline error markers.~~
 
-> **Phase 4 status (2026-12-14):** everything but the optional LLM tutor done.
+> **Phase 4 status (2026-12-15):** done, including the optional LLM tutor.
 > - **Content as data:** the bank lives in `backend/content/`: `skills.yaml` (12 skills with a
 >   prerequisite graph) and `problems/<unit>.yaml` (105 items, difficulty 1–5, every skill
 >   covered). Each item has an integer `version`, `skills[]`, optional `prerequisites[]`
@@ -318,7 +331,7 @@ Goal: everything the README claims actually works.
 >   autocompletion are left out on purpose: they change the keystroke signal and are help the
 >   study doesn't control. Keystroke telemetry now counts the characters each user transaction
 >   inserts and deletes; text the app sets is not counted as typing.
-> - **Still open:** the LLM tutor (needs an API key and its own experiment arm).
+> - **LLM tutor:** done (2026-12-15); see its status note above.
 
 ### Phase 5: Prove it (8–12 weeks, in parallel with Phase 4 polish)
 

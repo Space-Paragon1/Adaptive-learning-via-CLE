@@ -6,7 +6,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.orm import Session as DBSession
 
-from . import crud, event_schema, experiments, models, observability, predictions, schemas, study
+from . import crud, event_schema, experiments, llm_tutor, models, observability, predictions, schemas, study
 from .auth import get_owned_session, require_user
 from .db import Base, engine, get_db
 from .observability import EVENTS_REJECTED
@@ -22,6 +22,7 @@ from .routers.policy_router import router as policy_router
 from .routers.privacy_router import router as privacy_router
 from .routers.problems_router import router as problems_router
 from .routers.study_router import router as study_router
+from .routers.tutor_router import router as tutor_router
 from .settings import settings
 from .timestamps import ClockCorrection, now_ms
 
@@ -64,6 +65,7 @@ app.include_router(policy_router)
 app.include_router(instructor_router)
 app.include_router(lti_router)
 app.include_router(on_device_router)
+app.include_router(tutor_router)
 
 
 @app.get("/health")
@@ -112,6 +114,7 @@ def create_session(
         "webcam_on_device": payload.webcam_on_device,
         # The learner sees only the UI settings, never the experiment or arm name.
         "show_load": variant.show_load,
+        "ai_tutor": llm_tutor.enabled_for(variant.tutor),
     }
 
 

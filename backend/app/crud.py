@@ -324,7 +324,7 @@ def delete_user_data(db: Session, user_id: str, include_account: bool = False) -
     sids = _user_session_ids(user_id)
     counts = {}
     for model in (models.Event, models.WebcamFeature, models.EffortLabel, models.EffortProbe, models.Submission,
-                  models.LoadPrediction, models.ItemPresentation, models.PolicyDecision):
+                  models.LoadPrediction, models.ItemPresentation, models.PolicyDecision, models.TutorResponse):
         counts[model.__tablename__] = db.execute(
             delete(model).where(model.session_id.in_(sids)).execution_options(synchronize_session=False)
         ).rowcount
@@ -383,6 +383,7 @@ def export_user_data(db: Session, user: models.User) -> dict:
     by_session: dict[str, dict] = {s.id: {**row(s), "events": [], "webcam_features": [], "effort_labels": [],
                                           "effort_probes": [], "submissions": [], "load_predictions": [],
                                           "item_presentations": [], "policy_decisions": [],
+                                          "tutor_responses": [],
                                           "experiment_assignment": None}
                                   for s in sessions}
     sids = _user_session_ids(user.id)
@@ -391,6 +392,7 @@ def export_user_data(db: Session, user: models.User) -> dict:
         (models.EffortLabel, "effort_labels"), (models.EffortProbe, "effort_probes"),
         (models.Submission, "submissions"), (models.LoadPrediction, "load_predictions"),
         (models.ItemPresentation, "item_presentations"), (models.PolicyDecision, "policy_decisions"),
+        (models.TutorResponse, "tutor_responses"),
     ]
     for model, key in per_session:
         for obj in db.execute(select(model).where(model.session_id.in_(sids)).order_by(model.id)).scalars():

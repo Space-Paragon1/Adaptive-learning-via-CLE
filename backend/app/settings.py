@@ -54,6 +54,15 @@ class Settings(BaseSettings):
     LTI_PRIVATE_KEY_PATH: Path | None = None
     LTI_STATE_COOKIE: bool = True  # bind each login to the browser that started it
 
+    # LLM tutor (app/llm_tutor.py). Off unless enabled here AND a variant sets "tutor": "llm".
+    # The Anthropic SDK reads ANTHROPIC_API_KEY; LLM_TUTOR_BACKEND=fake is an offline stand-in for tests.
+    LLM_TUTOR_ENABLED: bool = False
+    LLM_TUTOR_BACKEND: str = "anthropic"  # "anthropic" or "fake"
+    LLM_TUTOR_MODEL: str = "claude-opus-5-5"
+    LLM_TUTOR_EFFORT: str = "low"  # low | medium | high
+    LLM_TUTOR_TIMEOUT_S: float = 30.0
+    LLM_TUTOR_MAX_PER_SESSION: int = 40
+
     LOG_FORMAT: str = "json"  # "json" or "text"
     LOG_LEVEL: str = "INFO"
     METRICS_TOKEN: str = ""  # if set, /metrics requires "Authorization: Bearer <token>"
@@ -87,6 +96,10 @@ class Settings(BaseSettings):
             problems.append("RUNNER_URL must be an http(s) URL")
         if self.GRADER_BACKEND.lower() == "runner" and len(self.RUNNER_TOKEN) < 16:
             problems.append("RUNNER_TOKEN must be set (16+ characters) when GRADER_BACKEND=runner")
+        if self.LLM_TUTOR_BACKEND not in ("anthropic", "fake"):
+            problems.append("LLM_TUTOR_BACKEND must be 'anthropic' or 'fake'")
+        elif self.LLM_TUTOR_ENABLED and self.LLM_TUTOR_BACKEND == "fake":
+            problems.append("LLM_TUTOR_BACKEND=fake is for tests; use 'anthropic' in production")
         if problems:
             raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
 

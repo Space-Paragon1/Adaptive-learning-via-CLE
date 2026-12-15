@@ -59,6 +59,7 @@ class SessionOut(BaseModel):
     consent_webcam: bool = False
     webcam_on_device: bool = False
     show_load: bool = True
+    ai_tutor: bool = False
 
 # --- Events ---
 

@@ -13,6 +13,8 @@ An experiment's ``config`` names its variants and what each one changes::
 * ``policy``: how instructional moves (worked example, Parsons, hint, harder...)
   are chosen (app/policy.py): ``rules`` (default), ``bandit`` (Thompson sampling
   within the rules' moves, propensities logged) or ``off`` (always continue).
+* ``tutor``: ``llm`` turns on the Claude hint assistant (app/llm_tutor.py), when
+  the server also has ``LLM_TUTOR_ENABLED``; ``off`` (default) does not.
 * ``show_load``: whether the learner sees the load gauge and its suggestions.
 * ``weight``: relative allocation (default 1).
 
@@ -32,7 +34,7 @@ prior knowledge is balanced across arms; otherwise everyone is in the
 Every time a variant actually changes what a learner gets, an exposure row is
 written (``session`` when a session starts with the variant's UI settings,
 ``sequencing`` for each next-problem decision, ``policy`` for each instructional
-move), so analyses can use
+move, ``tutor`` for each LLM tutor reply), so analyses can use
 exposure rather than assignment alone.
 """
 from __future__ import annotations
@@ -53,6 +55,7 @@ logger = logging.getLogger(__name__)
 
 Sequencing = Literal["fixed", "heuristic", "ml"]
 Policy = Literal["rules", "bandit", "off"]
+Tutor = Literal["off", "llm"]
 VariantName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 NO_PRETEST = "no_pretest"
 
@@ -64,6 +67,8 @@ class VariantConfig(BaseModel):
     # bounded by the rules, or none ("continue" always).
     policy: Policy = "rules"
     show_load: bool = True
+    # The LLM hint assistant (app/llm_tutor.py).
+    tutor: Tutor = "off"
     weight: Annotated[int, Field(ge=1, le=10)] = 1
 
 

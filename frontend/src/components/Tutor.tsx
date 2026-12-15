@@ -13,6 +13,7 @@ import { OnDeviceEngine, emptyStore, forgetStore, loadStore, saveStore, type Fea
 import CodeEditor from "./CodeEditor";
 import LoadGauge from "./LoadGauge";
 import HintPanel from "./HintPanel";
+import AiTutorPanel from "./AiTutorPanel";
 import ProblemDescription from "./ProblemDescription";
 import ProblemSidebar from "./ProblemSidebar";
 import Navbar from "./Navbar";
@@ -133,6 +134,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   // session-scoped call waits for this: the API rejects unknown sessions.
   const [sessionReady, setSessionReady] = useState(false);
   const [showLoad, setShowLoad] = useState(false);
+  const [aiTutor, setAiTutor] = useState(false);
   useEffect(() => {
     if (!sessionId) return;
     postJSON("/sessions", {
@@ -142,9 +144,11 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       // The server then refuses any webcam upload for this session.
       webcam_on_device: onDevice,
     })
-      .then((s: { show_load?: boolean }) => {
-        // The study arm decides whether the learner sees their load estimate.
+      .then((s: { show_load?: boolean; ai_tutor?: boolean }) => {
+        // The study arm decides whether the learner sees their load estimate,
+        // and whether they get the LLM tutor.
         setShowLoad(s.show_load !== false);
+        setAiTutor(s.ai_tutor === true);
         setSessionReady(true);
       })
       .catch(() => {});
@@ -850,6 +854,18 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
               </div>
             )}
 
+            {aiTutor && sessionId && currentProblem && (
+              <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
+                <AiTutorPanel
+                  key={currentProblem.id}
+                  sessionId={sessionId}
+                  problemId={currentProblem.id}
+                  code={code}
+                  errors={tutorErrors(lastResult)}
+                />
+              </div>
+            )}
+
             <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
               <HintPanel
                 key={currentProblem?.id ?? "none"}
@@ -893,4 +909,10 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       {probe && <EffortProbe key={probe.promptedAt} trigger={probe.trigger} onAnswer={answerProbe} />}
     </div>
   );
+}
+
+/** What the LLM tutor is told went wrong in the last run (nothing after a correct one). */
+function tutorErrors(r: SubmissionResult | null): string[] {
+  if (!r || r.correct) return [];
+  return r.errors.length > 0 ? r.errors : [`${r.tests_passed} of ${r.tests_total} tests passed`];
 }

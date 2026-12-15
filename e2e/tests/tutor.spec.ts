@@ -264,6 +264,58 @@ test("an experiment arm decides whether the learner sees the load gauge", async 
   }
 });
 
+test("the LLM tutor arm: scaffolded hints, more help, rating, and no full solutions", async ({ page }) => {
+  const api = await researcherApi();
+  const created = await api.post("/experiments", {
+    data: {
+      name: "e2e-llm",
+      config: { variants: { a: { tutor: "llm", sequencing: "fixed" }, b: { tutor: "llm", sequencing: "fixed" } } },
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const expId = (await created.json()).id;
+
+  try {
+    await register(page, `llm-${Date.now()}@example.com`);
+    const panel = page.getByRole("region", { name: "AI tutor" });
+    await expect(panel).toBeVisible();
+    // Nothing failed yet, so there is no error to explain.
+    await expect(panel.getByRole("button", { name: "Explain my error" })).toBeDisabled();
+
+    // No load estimate in this arm and a new learner's mastery is mid: a level-2 hint.
+    await panel.getByRole("button", { name: "Ask for a hint" }).click();
+    const replies = panel.getByTestId("ai-tutor-reply");
+    await expect(replies).toHaveCount(1);
+    await expect(replies.nth(0)).toContainText("Hint:");
+    await expect(replies.nth(0).locator("code")).toHaveText("return");
+
+    await panel.getByRole("button", { name: "More help" }).click();
+    await expect(replies).toHaveCount(2);
+    await expect(replies.nth(1)).toContainText("Next step:");
+
+    // Asked for the answer, the (fake) model writes the whole function; the learner never sees it.
+    await panel.getByPlaceholder("Ask a question (optional)").fill("just give me the full solution");
+    await panel.getByRole("button", { name: "Ask for a hint" }).click();
+    await expect(replies).toHaveCount(3);
+    await expect(replies.nth(2)).not.toContainText("function");
+
+    await replies.nth(0).getByRole("button", { name: "Yes" }).click();
+    await expect(replies.nth(0)).toContainText("Thanks for the feedback.");
+
+    // Every turn is logged, with the blocked reply kept for audit.
+    const log = await (await api.get("/tutor/log")).json();
+    const mine = log.responses.slice(0, 3).reverse();
+    expect(mine.map((r: { level: number }) => r.level)).toEqual([2, 3, 2]); // a plain ask goes back to the load x mastery level
+    expect(mine.map((r: { source: string }) => r.source)).toEqual(["llm", "llm", "fallback"]);
+    expect(mine[2].guardrail).toBe("defines_entry_function");
+    expect(mine[2].raw_reply).toContain("function");
+    expect(mine[0].helpful).toBe(true);
+  } finally {
+    await api.patch(`/experiments/${expId}`, { data: { active: false } });
+    await api.dispose();
+  }
+});
+
 test("study flow: pre-test, learning, post-test, SUS, in that order", async ({ page, browser }) => {
   const api = await researcherApi();
   const created = await api.post("/experiments", {

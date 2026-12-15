@@ -302,7 +302,7 @@ class LoadPrediction(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
     ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)  # end of the feature window
-    context: Mapped[str] = mapped_column(String, nullable=False)  # "load" | "sequencing" | "policy"
+    context: Mapped[str] = mapped_column(String, nullable=False)  # "load" | "sequencing" | "policy" | "tutor"
     model_version: Mapped[str] = mapped_column(String, nullable=False)  # "heuristic" if no model
     load_score: Mapped[float] = mapped_column(Float, nullable=False)
     label: Mapped[str] = mapped_column(String, nullable=False)
@@ -446,3 +446,41 @@ class CalibrationUpdate(Base):
     d_slope: Mapped[float] = mapped_column(Float, nullable=False)
     d_intercept: Mapped[float] = mapped_column(Float, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
+
+
+class TutorResponse(Base):
+    """One LLM tutor turn (app/llm_tutor.py): the request, the model's reply, and what was shown.
+
+    ``guardrail`` is "ok" or why the reply was replaced by the authored hint
+    (``source`` "fallback"); ``raw_reply`` keeps the model's text either way.
+    """
+    __tablename__ = "tutor_responses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String, ForeignKey("sessions.id"), nullable=False)
+    user_id: Mapped[str | None] = mapped_column(String, ForeignKey("users.id"), nullable=True)
+    problem_id: Mapped[str] = mapped_column(String, nullable=False)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # "hint" | "explain"
+    level: Mapped[int] = mapped_column(Integer, nullable=False)  # scaffolding level 1-3
+    load_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    mastery: Mapped[float] = mapped_column(Float, nullable=False)
+    mastery_band: Mapped[str] = mapped_column(String, nullable=False)
+    question: Mapped[str | None] = mapped_column(Text, nullable=True)
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    error_output: Mapped[str | None] = mapped_column(Text, nullable=True)
+    model: Mapped[str | None] = mapped_column(String, nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    stop_reason: Mapped[str | None] = mapped_column(String, nullable=True)
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    raw_reply: Mapped[str | None] = mapped_column(Text, nullable=True)
+    concept: Mapped[str | None] = mapped_column(String, nullable=True)
+    guardrail: Mapped[str] = mapped_column(String, nullable=False)
+    source: Mapped[str] = mapped_column(String, nullable=False)  # "llm" | "fallback"
+    shown: Mapped[str] = mapped_column(Text, nullable=False)
+    helpful: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # the learner's rating
+
+
+Index("ix_tutor_session_problem", TutorResponse.session_id, TutorResponse.problem_id)

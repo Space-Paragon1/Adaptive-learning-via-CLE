@@ -347,6 +347,8 @@ test("practise one problem as a walkthrough, a completion problem and a Parsons 
   await page.getByRole("button", { name: "Parsons" }).click();
   const board = page.getByTestId("parsons-board");
   const want = ["function sum(a, b) {", "return a + b;", "}"];
+  // The board renders once the server's view arrives; reading it earlier sees no lines.
+  await expect(board.locator("li")).toHaveCount(want.length);
   for (let target = 0; target < want.length; target++) {
     const texts = (await board.locator("li > span:nth-child(2)").allInnerTexts()).map((t) => t.trim());
     let at = texts.indexOf(want[target], target);

@@ -135,6 +135,9 @@ Goal: everything the README claims actually works.
   >   same smoke test against a local build in proxy mode. The workflow skips until
   >   `FLY_API_TOKEN` is set.
   > - **To do (people):** create the accounts and apps, then follow `docs/DEPLOYMENT.md`.
+  > - **Paused (2026-12-15) for budget, resume January 2027:** the Fly apps exist and the
+  >   runner was deployed once, then scaled to zero. Database, API and Vercel are not set
+  >   up yet. "Progress so far" in `docs/DEPLOYMENT.md` lists where to pick up.
 - [x] ~~**Quality gates.** Add ruff, mypy, pre-commit, Playwright E2E for register → solve → rate, and fix the N+1 queries.~~
 
 ⛔ **Gate:** a public demo URL. A security review of the sandbox (try escaping it yourself). No unauthenticated data access.

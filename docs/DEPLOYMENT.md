@@ -67,6 +67,32 @@ Residual risk: someone who calls the `fly.dev` URL directly, bypassing Vercel, c
 the entry that is used as their key, so they can dodge per-IP limits. They still need a
 valid login for anything that writes data.
 
+## Progress so far (paused 2026-12-15, resume January 2027)
+
+The first deploy was started and paused for budget. Where it stopped:
+
+- **Done:** flyctl installed and logged in; apps `adaptive-tutor-api` and
+  `adaptive-tutor-runner` created in region `iad` (the names and region in `deploy/fly/`);
+  the runner got its private address and `RUNNER_TOKEN`, was deployed, and then scaled to
+  zero machines so it costs nothing while paused.
+- **Not done:** the volume, the database, the API's secrets and deploy (step 2 below,
+  apart from `fly apps create`), Vercel (step 3), continuous deployment (step 4).
+
+To resume:
+
+1. Set a fresh runner token, since the old one was only kept in a terminal window, then
+   bring the runner back (the deploy recreates its machines):
+   ```sh
+   RUNNER_TOKEN=$(openssl rand -hex 32)
+   fly secrets set -a adaptive-tutor-runner RUNNER_TOKEN="$RUNNER_TOKEN"
+   fly deploy runner --config ../deploy/fly/runner.toml
+   ```
+2. In the same terminal, carry on with step 2 from `fly volumes create`.
+
+Rough running cost on Fly, always on: the API (shared-cpu-1x, 1 GB) about $6 a month, the
+runner (512 MB) about $3 per machine, Managed Postgres `dev-256` $4, the volume a few
+cents. Check Fly's pricing page before resuming; it changes.
+
 ## One-time setup
 
 You need a Fly.io account (with `flyctl`) and a Vercel account. App names below are the

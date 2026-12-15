@@ -185,6 +185,23 @@ walkthrough**, a **Parsons problem**, a **completion problem** or a **faded exam
 solution. `GET /problems/{id}/as/{type}?session_id=...` returns the view and logs
 that the learner saw it.
 
+## Running a study
+
+The study materials are in `docs/study/` (power analysis, draft preregistration, draft IRB
+sections, pilot plan). The analyses are scripts in `analysis/`, run on the de-identified
+export `GET /experiments/{id}/participants.csv` (researcher role):
+
+```bash
+pip install -r analysis/requirements.txt
+python analysis/power.py                                  # sample-size tables
+python analysis/simulate.py --n 40 --out sim.csv          # synthetic participants for a dry run
+python analysis/pilot.py participants.csv --out pilot.md  # instrument check
+python analysis/primary.py participants.csv --control control --out report.md  # preregistered analysis
+```
+
+Data retention: `python -m app.cli purge --inactive-days 365` lists learner accounts
+inactive for a year; add `--yes` to delete them with all their data.
+
 ## Project Structure
 
 ```
@@ -305,6 +322,7 @@ Full interactive docs at **http://localhost:8000/docs**
 | GET | `/analytics/aggregate` | Global stats (sessions, events, mean load) |
 | GET | `/analytics/sessions` | Session summaries with mean load |
 | GET | `/analytics/sessions/{id}/timeline` | Load over time for a session |
+| GET | `/experiments/{id}/participants.csv` | One de-identified row per participant (scores, item correctness, gain, TLX, SUS) for `analysis/` |
 | GET | `/analytics/policy` | Logged policy decisions and rewards, with IPS / SNIPS off-policy value estimates |
 | GET | `/analytics/feature_correlations` | Pearson r per feature vs effort |
 | GET | `/analytics/ab_results` | Variant comparison across all experiments |

@@ -1,6 +1,9 @@
+import csv
+import io
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -62,6 +65,20 @@ def set_experiment_active(experiment_id: str, payload: schemas.ExperimentUpdate,
     exp.active = payload.active
     db.commit()
     return {"id": exp.id, "name": exp.name, "config": exp.config, "active": exp.active}
+
+
+@router.get("/{experiment_id}/participants.csv")
+def participants_csv(experiment_id: str, db: Session = Depends(get_db)):
+    """One de-identified row per participant: the input of analysis/primary.py and analysis/pilot.py."""
+    if not db.get(models.Experiment, experiment_id):
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=study.PARTICIPANT_COLUMNS)
+    w.writeheader()
+    w.writerows(study.participant_rows(db, experiment_id))
+    disposition = f'attachment; filename="participants-{experiment_id}.csv"'
+    return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
+                             headers={"Content-Disposition": disposition})
 
 
 @router.get("/{experiment_id}/results", response_model=schemas.ExperimentResultsOut)

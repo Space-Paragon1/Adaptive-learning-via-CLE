@@ -1,0 +1,13 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "EXE"]
+ignore = [
+  "E402",  # the tests put analysis/ on sys.path before importing its modules
+  "S101",  # assert is fine in tests
+  "S603",  # tests run the CLIs with an argument list
+]
+
+[lint.isort]
+known-first-party = ["power", "primary", "pilot", "simulate"]

@@ -324,13 +324,38 @@ Goal: everything the README claims actually works.
 
 - [x] ~~**A/B wiring.** Assign variants at the **user** level, stratified by pre-test score, persisted in `ExperimentAssignment`, and actually used to switch behavior. Add an exposure log.~~
 - [x] ~~**Study flow.** Build consent → pre-test (fixed, isomorphic items) → learning phase → post-test → SUS survey, with a delayed retention test if possible.~~
-- [ ] **Power analysis.** Three arms with 30 people each only reliably detect large effects (around d ≈ 0.6). Either cut to two arms (adaptive vs control) or recruit more people.
+- [x] ~~**Power analysis.** Three arms with 30 people each only reliably detect large effects (around d ≈ 0.6). Either cut to two arms (adaptive vs control) or recruit more people.~~
 - [ ] **Preregistration.** Preregister on OSF: hypotheses, primary outcome (normalized learning gain), and the analysis plan (mixed-effects with random intercepts per participant).
 - [ ] **IRB.** Get IRB approval before collecting real data. Phase 1's auth and data-protection work is required for that.
 - [ ] **Pilot.** Run a pilot with 8–12 people first to fix UX issues and check the instruments. Then run the main study.
 - [x] ~~**Researcher dashboard.** Replace `completion_rate` with learning gain, show assignment balance checks, and show per-problem load heatmaps.~~
 
-> **Phase 5 status (2026-12-14):** A/B wiring, the study flow and the researcher dashboard done.
+> **Phase 5 status (2026-12-15):** A/B wiring, the study flow, the researcher dashboard and the
+> power analysis done. Preregistration, IRB and pilot need people to act; everything they
+> need from the software side is ready (below).
+> - **Power analysis:** `analysis/power.py` (checked against Cohen's tables and a Monte Carlo
+>   ANCOVA), written up in `docs/study/power_analysis.md`. Three arms of 30 detect only
+>   d ≈ .71–.74; recommended: two arms (control vs adaptive), about 58 randomized per arm
+>   for d = .5 with ANCOVA (pre/post r = .5, 15% attrition), and longer tests: six items
+>   give a simulated KR-20 of about .55.
+> - **Preregistration (draft):** `docs/study/preregistration.md` follows the OSF template;
+>   `analysis/primary.py` runs exactly that plan (ANCOVA for H1, normalized gain, TLX,
+>   mixed model with random intercepts, multiple-imputation sensitivity analysis,
+>   attrition by arm) on `GET /experiments/{id}/participants.csv`, a de-identified
+>   per-participant export with item-level scores. Tests check it recovers simulated
+>   effects, keeps about 5% false positives under the null, and Bonferroni-corrects three arms.
+>   **To do (people):** settle the open decisions, then submit on OSF before data collection.
+> - **IRB (draft sections):** `docs/study/irb_protocol.md`: data inventory table by table,
+>   protection, participants' rights and risks, each tied to the code. Retention is now
+>   enforceable: `python -m app.cli purge --inactive-days 365 [--yes]`.
+>   **To do (people):** the IRB application itself.
+> - **Pilot:** `docs/study/pilot_plan.md` and `analysis/pilot.py` (funnel, floor/ceiling,
+>   KR-20, item difficulty and discrimination with flags, form equivalence, SUS, time).
+>   **To do (people):** run it with 8–12 people after IRB approval.
+> - `docs/RESEARCH_PROTOCOL.md` rewritten: it still described three arms, hash-based
+>   assignment and a 1–7 effort scale.
+
+> **Earlier Phase 5 status (2026-12-14):** A/B wiring, the study flow and the researcher dashboard done.
 > - **A/B wiring:** each user gets one arm per experiment (`ExperimentAssignment.user_id`,
 >   unique per experiment), made on their first session while the experiment runs. Arms are
 >   balanced within strata by weighted minimisation with random tie-breaks. The arm decides

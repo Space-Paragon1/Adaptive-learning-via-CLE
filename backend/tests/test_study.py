@@ -233,3 +233,31 @@ def test_tlx_scoring_and_validation(client, student_client):
         assert c.post("/study/tlx", json={"answers": bad}).status_code == 422
     assert c.get("/study/tlx").json()["items"][3]["low"] == "Perfect"
     assert c.post("/study/tlx", json={"answers": TLX}).json()["stage"] == "posttest"
+
+
+def test_participants_csv_is_de_identified_with_item_scores(client, student_client, clock, test_db):
+    import csv
+    import io
+    exp_id = _experiment(client)
+    c = student_client
+    _take_test(c, correct=2)
+    assert c.post("/sessions", json={"session_id": "csv-learn"}).status_code == 200  # assigned here
+    clock.ms += 10 * MIN
+    c.post("/study/learning/finish")
+    c.post("/study/tlx", json={"answers": TLX})
+    _take_test(c, correct=5)
+    c.post("/study/sus", json={"answers": [4, 2] * 5})
+
+    r = client.get(f"/experiments/{exp_id}/participants.csv")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert c.user.id not in r.text and "@" not in r.text
+    rows = list(csv.DictReader(io.StringIO(r.text)))
+    assert len(rows) == 1 and list(rows[0]) == study.PARTICIPANT_COLUMNS
+    row = rows[0]
+    assert row["participant"] == study.pseudonym(exp_id, c.user.id)
+    assert float(row["pretest_score"]) == round(2 / 6, 4) and float(row["posttest_score"]) == round(5 / 6, 4)
+    assert float(row["normalized_gain"]) == 0.75 and float(row["sus"]) == 75.0
+    assert [row[f"pretest_q{i}"] for i in range(1, 7)] == ["1", "1", "0", "0", "0", "0"]
+    assert row["retention_q1"] == "" and float(row["learning_minutes"]) == 10.0
+    assert student_client.get(f"/experiments/{exp_id}/participants.csv").status_code == 403
+    assert client.get("/experiments/nope/participants.csv").status_code == 404

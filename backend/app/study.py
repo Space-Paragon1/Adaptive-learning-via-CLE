@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from . import models
 from .experiments import ExperimentConfig, StudyConfig, active_experiment, parse_config
-from .study_instruments import ASSESSMENT_MAX, normalized_change
+from .study_instruments import ASSESSMENT_FORMS, ASSESSMENT_MAX, normalized_change
 from .timestamps import now_ms
 
 STEPS = ("pretest", "learning", "tlx", "posttest", "sus", "retention")
@@ -166,3 +166,68 @@ def outcomes(db: Session, experiment_id: str) -> dict[str, dict[str, Any]]:
         }
         for v, c in collected.items()
     }
+
+
+def pseudonym(experiment_id: str, user_id: str) -> str:
+    """A participant code that is stable within an experiment and unlinkable across them."""
+    return hashlib.sha256(f"{experiment_id}:{user_id}".encode()).hexdigest()[:12]
+
+
+PARTICIPANT_COLUMNS = (
+    ["participant", "variant", "stratum"]
+    + [f"{t}_{f}" for t in TESTS for f in ("form", "score")]
+    + ["normalized_gain", "sus", "tlx", "learning_minutes", "submissions", "correct_submissions"]
+    + [f"{t}_q{i}" for t in TESTS for i in range(1, ASSESSMENT_MAX + 1)]
+)
+
+
+def participant_rows(db: Session, experiment_id: str) -> list[dict[str, Any]]:
+    """One de-identified row per assigned participant, for the preregistered analysis
+    (analysis/primary.py) and the pilot's instrument check (analysis/pilot.py).
+
+    No user id, email or code: ``participant`` is a per-experiment pseudonym. Scores are
+    fractions of the test maximum; ``<test>_q<i>`` is 1/0 for item i (items are
+    isomorphic by position across forms), empty when the test wasn't taken.
+    """
+    A, T = models.ExperimentAssignment, models.StudyStep
+    assigned = db.execute(
+        select(A.user_id, A.variant, A.stratum).where(A.experiment_id == experiment_id, A.user_id.is_not(None))
+        .order_by(A.id)
+    ).all()
+    steps: dict[str, dict[str, models.StudyStep]] = {}
+    for row in db.execute(select(T).where(T.experiment_id == experiment_id)).scalars():
+        steps.setdefault(row.user_id, {})[row.step] = row
+    S, Sub = models.Session, models.Submission
+    subs: dict[str, list[bool]] = {}
+    users = [u for u, _, _ in assigned]
+    for uid, correct in db.execute(
+        select(S.user_id, Sub.correct).join(Sub, Sub.session_id == S.id).where(S.user_id.in_(users))
+    ).all():
+        subs.setdefault(uid, []).append(bool(correct))
+
+    rows = []
+    for uid, variant, stratum in assigned:
+        st = steps.get(uid, {})
+        r: dict[str, Any] = {c: None for c in PARTICIPANT_COLUMNS}
+        r.update(participant=pseudonym(experiment_id, uid), variant=variant, stratum=stratum)
+        for test in TESTS:
+            s = st.get(test)
+            if s is None or s.score is None:
+                continue
+            r[f"{test}_form"] = s.form
+            r[f"{test}_score"] = round(s.score / (s.max_score or ASSESSMENT_MAX), 4)
+            answers = s.answers if isinstance(s.answers, dict) else {}
+            for i, item in enumerate(ASSESSMENT_FORMS.get(s.form or "", []), start=1):
+                r[f"{test}_q{i}"] = int(answers.get(item["id"]) == item["answer"])
+        pre, post = st.get("pretest"), st.get("posttest")
+        if pre and post and pre.score is not None and post.score is not None:
+            r["normalized_gain"] = normalized_change(pre.score, post.score, pre.max_score or ASSESSMENT_MAX)
+        for survey in ("sus", "tlx"):
+            if st.get(survey) is not None:
+                r[survey] = st[survey].score
+        if pre and st.get("learning"):
+            r["learning_minutes"] = round((st["learning"].ts_ms - pre.ts_ms) / 60000, 2)
+        mine = subs.get(uid, [])
+        r["submissions"], r["correct_submissions"] = len(mine), sum(mine)
+        rows.append(r)
+    return rows

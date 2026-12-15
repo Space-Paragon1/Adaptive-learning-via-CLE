@@ -191,7 +191,8 @@ def test_production_rejects_short_secret():
 
 
 def test_production_accepts_strong_secret():
-    s = Settings(ENV="production", SECRET_KEY="x" * 40, GRADER_BACKEND="runner", RUNNER_TOKEN="r" * 32)
+    s = Settings(ENV="production", SECRET_KEY="x" * 40, GRADER_BACKEND="runner", RUNNER_TOKEN="r" * 32,
+                 ALLOWED_ORIGINS="https://tutor.example.edu")
     s.validate_for_startup()
     assert s.cookie_secure is True
 

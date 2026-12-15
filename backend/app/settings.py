@@ -1,5 +1,7 @@
+import re
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repo layout: <root>/backend/app/settings.py -> <root>/ml
@@ -19,6 +21,13 @@ class Settings(BaseSettings):
     APP_NAME: str = "Adaptive Load Tutor API"
     SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALLOWED_ORIGINS: str = "http://localhost:3000"
+    # Also allow origins matching this regex (full match), e.g. per-PR preview deploys:
+    # ^https://adaptive-tutor-[a-z0-9-]+-myteam\.vercel\.app$ . Empty: none.
+    ALLOWED_ORIGIN_REGEX: str = ""
+    # Proxies in front of the API that append to X-Forwarded-For (Vercel's rewrite and
+    # Fly's edge: 2). 0 uses the TCP peer. The client IP is the entry this many places
+    # from the right; it keys the rate limits.
+    TRUSTED_PROXY_HOPS: int = 0
 
     # Auth cookie. Use COOKIE_SAMESITE=none (with COOKIE_SECURE=true) when the
     # frontend and API live on different sites, e.g. vercel.app + fly.dev.
@@ -73,6 +82,15 @@ class Settings(BaseSettings):
     # Only meant for quick local experiments; tests build their own schema.
     AUTO_CREATE_TABLES: bool = False
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Hosting platforms hand out postgres:// URLs; this app's driver is psycopg 3."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
+
     @property
     def is_production(self) -> bool:
         return self.ENV.lower() in ("production", "prod")
@@ -96,6 +114,12 @@ class Settings(BaseSettings):
             problems.append("RUNNER_URL must be an http(s) URL")
         if self.GRADER_BACKEND.lower() == "runner" and len(self.RUNNER_TOKEN) < 16:
             problems.append("RUNNER_TOKEN must be set (16+ characters) when GRADER_BACKEND=runner")
+        if self.ALLOWED_ORIGIN_REGEX and not (
+            self.ALLOWED_ORIGIN_REGEX.startswith("^https://") and self.ALLOWED_ORIGIN_REGEX.endswith("$")
+        ):
+            problems.append("ALLOWED_ORIGIN_REGEX must start with ^https:// and end with $")
+        if any(not o.startswith("https://") for o in self.allowed_origins_list):
+            problems.append("ALLOWED_ORIGINS must all be https:// origins")
         if self.LLM_TUTOR_BACKEND not in ("anthropic", "fake"):
             problems.append("LLM_TUTOR_BACKEND must be 'anthropic' or 'fake'")
         elif self.LLM_TUTOR_ENABLED and self.LLM_TUTOR_BACKEND == "fake":
@@ -105,7 +129,12 @@ class Settings(BaseSettings):
 
     @property
     def allowed_origins_list(self) -> list[str]:
-        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",")]
+        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+
+    def origin_allowed(self, origin: str) -> bool:
+        if origin in self.allowed_origins_list:
+            return True
+        return bool(self.ALLOWED_ORIGIN_REGEX) and re.fullmatch(self.ALLOWED_ORIGIN_REGEX, origin) is not None
 
     @property
     def ml_artifacts_dir(self) -> Path:

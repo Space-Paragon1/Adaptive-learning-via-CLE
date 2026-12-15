@@ -17,7 +17,9 @@ services:
 
   # Sandboxed code runner. Learner code runs here, never in the API.
   runner:
-    build: ./runner
+    build:
+      context: ./runner
+      target: default
     environment:
       RUNNER_TOKEN: dev-runner-token-change-me
       MAX_CONCURRENCY: "2"

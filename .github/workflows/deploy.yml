@@ -1,0 +1,61 @@
+# Deploys the API and the sandboxed runner to Fly.io after CI passes on master, then runs
+# the smoke test against the public URL. The frontend deploys through Vercel's Git
+# integration (production from master, a preview for every pull request).
+# Does nothing until FLY_API_TOKEN is set. See docs/DEPLOYMENT.md.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fly:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "FLY_API_TOKEN is not set, so nothing was deployed (docs/DEPLOYMENT.md)." >> "$GITHUB_STEP_SUMMARY"
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.on == 'true'
+        with:
+          # The commit CI passed on, not whatever master is now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: steps.cfg.outputs.on == 'true'
+      # The runner first: the new API may send it jobs it needs.
+      - name: Deploy the runner
+        if: steps.cfg.outputs.on == 'true'
+        run: flyctl deploy runner --config deploy/fly/runner.toml --remote-only
+      - name: Deploy the API (migrations run once, as the release command)
+        if: steps.cfg.outputs.on == 'true'
+        run: flyctl deploy . --config deploy/fly/api.toml --dockerfile backend/Dockerfile --remote-only
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.on == 'true' && env.PUBLIC_URL != ''
+        with:
+          node-version: 20
+      - name: Smoke test
+        if: steps.cfg.outputs.on == 'true' && env.PUBLIC_URL != ''
+        run: node deploy/smoke.mjs "$PUBLIC_URL"

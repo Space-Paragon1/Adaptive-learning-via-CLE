@@ -301,7 +301,8 @@ def test_anthropic_client_maps_api_errors(monkeypatch):
 def test_production_refuses_the_fake_model():
     from app.settings import Settings
 
-    ok = {"ENV": "production", "SECRET_KEY": "x" * 40, "GRADER_BACKEND": "runner", "RUNNER_TOKEN": "r" * 32}
+    ok = {"ENV": "production", "SECRET_KEY": "x" * 40, "GRADER_BACKEND": "runner", "RUNNER_TOKEN": "r" * 32,
+          "ALLOWED_ORIGINS": "https://tutor.example.edu"}
     Settings(**ok, LLM_TUTOR_ENABLED=True).validate_for_startup()
     with pytest.raises(RuntimeError, match="LLM_TUTOR_BACKEND=fake"):
         Settings(**ok, LLM_TUTOR_ENABLED=True, LLM_TUTOR_BACKEND="fake").validate_for_startup()

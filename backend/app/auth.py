@@ -83,7 +83,7 @@ def _check_csrf_origin(request: Request) -> None:
     if request.method in _SAFE_METHODS:
         return
     origin = request.headers.get("origin")
-    if origin and origin not in settings.allowed_origins_list:
+    if origin and not settings.origin_allowed(origin):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cross-site request rejected")
 
 

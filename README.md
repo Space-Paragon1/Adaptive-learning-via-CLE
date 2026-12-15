@@ -473,9 +473,18 @@ the `instructor` role. Endpoints: `/lti/login`, `/lti/launch`, `/lti/jwks` and
 `/lti/config`. Register a platform with `python -m app.cli lti-add-platform`. See
 [docs/LTI.md](docs/LTI.md) for setup and the security checks a launch goes through.
 
+### Deploying
+
+The frontend goes on Vercel (production from `master`, a preview per pull request). The
+API, the sandboxed runner and Postgres go on Fly.io, and a GitHub workflow deploys them
+after CI passes. The frontend proxies the API at `/api`, so the login cookie is
+first-party. The hosted runner firewalls its own outgoing traffic and drops privileges.
+`node deploy/smoke.mjs <url>` checks a live site. See
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 Production (`ENV=production`) refuses to start unless `SECRET_KEY` is a random
-value of 32+ characters and grading uses the sandboxed runner
-(`GRADER_BACKEND=runner` with a `RUNNER_TOKEN`). See `.env.example`.
+value of 32+ characters, grading uses the sandboxed runner
+(`GRADER_BACKEND=runner` with a `RUNNER_TOKEN`) and every allowed origin is https. See `.env.example`.
 
 ## Open science
 

@@ -113,6 +113,28 @@ Goal: everything the README claims actually works.
 - [x] ~~**Server-side timestamps.** Store a `received_at` value and correct for client clock skew per batch.~~
 - [x] ~~**Observability.** Add structured JSON logs, request IDs, Sentry on frontend and backend, and a `/metrics` endpoint.~~
 - [ ] **Deployment.** Host the frontend on Vercel and the backend plus Postgres on Fly.io, Render or Railway. Add preview deploys per PR and manage secrets on the platform.
+  > **Status (2026-12-15):** everything is built; it is not ticked until a real deploy exists
+  > (it needs Fly.io and Vercel accounts and their tokens).
+  > - Fly configs for the API (release-time migrations, health check, model volume) and the
+  >   runner (`deploy/fly/`). Vercel builds the frontend from `frontend/`, with production
+  >   from master and a preview per pull request.
+  > - The frontend proxies the API at `/api` (`API_PROXY_TARGET`), so the login cookie is
+  >   first-party where third-party cookies are blocked.
+  > - Fly VMs always have internet access, so the runner's `hosted` image firewalls all
+  >   outgoing traffic, checks that it's blocked (otherwise it won't start), then runs as an
+  >   unprivileged user with no capabilities. It has no public IP. CI checks all of this,
+  >   and grades every reference solution through it.
+  > - Hosting fixes: rate limits keyed on the real client behind proxies
+  >   (`TRUSTED_PROXY_HOPS`, forged entries ignored); preview origins via an anchored
+  >   `ALLOWED_ORIGIN_REGEX`; `postgres://` URLs switched to the psycopg 3 driver;
+  >   production refuses http origins; `RUN_MIGRATIONS=false` so several machines don't
+  >   migrate at once.
+  > - `.github/workflows/deploy.yml` deploys the runner, then the API, after CI passes on
+  >   master. It then runs `deploy/smoke.mjs` against the live site, which checks the page,
+  >   the API, a host-only Secure cookie, the CSRF check and account deletion. CI runs the
+  >   same smoke test against a local build in proxy mode. The workflow skips until
+  >   `FLY_API_TOKEN` is set.
+  > - **To do (people):** create the accounts and apps, then follow `docs/DEPLOYMENT.md`.
 - [x] ~~**Quality gates.** Add ruff, mypy, pre-commit, Playwright E2E for register → solve → rate, and fix the N+1 queries.~~
 
 ⛔ **Gate:** a public demo URL. A security review of the sandbox (try escaping it yourself). No unauthenticated data access.

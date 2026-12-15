@@ -1,0 +1,36 @@
+# The sandboxed code runner on Fly.io (docs/DEPLOYMENT.md). Deploy from the repository root:
+#   fly deploy runner --config deploy/fly/runner.toml
+# It must have no public IP: allocate only a private one (fly ips allocate-v6 --private).
+# The API reaches it at http://<app>.flycast:8080. Secret: RUNNER_TOKEN (same as the API's).
+app = "adaptive-tutor-runner"
+primary_region = "iad"
+
+[build]
+  # Firewalls outgoing traffic, then drops to an unprivileged user (runner/hosted-entrypoint.sh).
+  build-target = "hosted"
+
+[env]
+  NODE_ENV = "production"
+  MAX_CONCURRENCY = "2"
+
+[[services]]
+  internal_port = 8080
+  protocol = "tcp"
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 8080
+    handlers = ["http"]
+
+  [[services.http_checks]]
+    grace_period = "10s"
+    interval = "15s"
+    timeout = "3s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

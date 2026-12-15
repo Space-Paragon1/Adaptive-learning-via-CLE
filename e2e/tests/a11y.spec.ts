@@ -129,3 +129,95 @@ test("reduced motion turns off animation and transitions", async ({ page }) => {
     .evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(parseFloat(normal)).toBeGreaterThan(0);
 });
+
+/** Elements wider than the viewport, which force horizontal scrolling (WCAG 1.4.10). */
+async function overflowing(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth > vw + 1) out.push(`page scrollWidth ${document.documentElement.scrollWidth} > ${vw}`);
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
+      // Code may scroll inside its own box (two-dimensional content); the page may not.
+      if (el.closest(".cm-editor, pre, [data-scroll-x]")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.right > vw + 1 && getComputedStyle(el).position !== "fixed") {
+        out.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}.${String(el.className).split(" ").slice(0, 3).join(".")} right=${Math.round(r.right)}`);
+      }
+    }
+    return out.slice(0, 15);
+  });
+}
+
+test("pages reflow at 320 CSS pixels (400% zoom) without horizontal scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Register" })).toBeVisible();
+  expect(await overflowing(page), "login").toEqual([]);
+  await registerToConsent(page, `reflow-${Date.now()}@example.com`);
+  expect(await overflowing(page), "consent").toEqual([]);
+  await consent(page);
+  expect(await overflowing(page), "tutor").toEqual([]);
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await overflowing(page), "privacy").toEqual([]);
+});
+
+test("a Parsons problem can be solved with the keyboard alone, and each move is announced", async ({ page }) => {
+  await registerToConsent(page, `parsons-kbd-${Date.now()}@example.com`);
+  await consent(page);
+  await page.getByRole("button", { name: "Sum of Two Numbers" }).click();
+  await expect(page.getByRole("heading", { name: "Sum of Two Numbers" })).toBeVisible();
+  await page.getByRole("button", { name: "Parsons" }).click();
+  const board = page.getByTestId("parsons-board");
+  const want = ["function sum(a, b) {", "return a + b;", "}"];
+  await expect(board.locator("li")).toHaveCount(want.length);
+  const announcement = page.getByTestId("parsons-announcement");
+  await expect(announcement).toHaveAttribute("aria-live", "polite");
+
+  let moves = 0;
+  for (let target = 0; target < want.length; target++) {
+    const texts = (await board.locator("li > span:nth-child(2)").allInnerTexts()).map((t) => t.trim());
+    let at = texts.indexOf(want[target], target);
+    if (at === target) continue;
+    await board.locator("li").nth(at).focus();
+    while (at > target) {
+      await page.keyboard.press("Alt+ArrowUp");
+      at--;
+      moves++;
+      // Focus stays on the moved line, and its new place is said out loud.
+      await expect(board.locator("li").nth(at)).toBeFocused();
+      await expect(announcement).toHaveText(`Moved "${want[target]}" to line ${at + 1} of ${want.length}.`);
+      await expect(board.locator("li").nth(at)).toHaveAttribute("aria-label", `Line ${at + 1}: ${want[target]}`);
+    }
+  }
+  test.skip(moves === 0, "the server served the lines already in order");
+  const submit = page.getByRole("button", { name: "Submit" });
+  await submit.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/Correct!/)).toBeVisible();
+});
+
+test("the effort prompt's timeout stops once the learner starts using it (WCAG 2.2.1)", async ({ page }) => {
+  await page.clock.install();
+  await registerToConsent(page, `probe-${Date.now()}@example.com`);
+  await consent(page);
+  const rate = page.getByRole("button", { name: "Rate my effort" });
+  const probe = page.getByRole("region", { name: "Effort check" });
+
+  // Left alone, it closes itself after a minute (counted as a skip).
+  await rate.click();
+  await expect(probe).toBeVisible();
+  await expect(probe).toContainText("Closes in a minute");
+  await page.clock.fastForward(61_000);
+  await expect(probe).toHaveCount(0);
+
+  // Once focus is inside it, it stays until answered.
+  await rate.click();
+  await expect(probe).toBeVisible();
+  await probe.getByRole("button", { name: /^5:/ }).focus();
+  await expect(probe).not.toContainText("Closes in a minute");
+  await page.clock.fastForward(5 * 60_000);
+  await expect(probe).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(probe).toHaveCount(0);
+});

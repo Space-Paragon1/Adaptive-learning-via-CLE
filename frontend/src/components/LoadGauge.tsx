@@ -8,6 +8,9 @@ function scoreToColor(score: number): string {
   return "#ef4444";
 }
 
+// The label in words, so its meaning never rests on the arc's colour.
+const LABEL_WORDS: Record<string, string> = { LOW: "low", MED: "medium", HIGH: "high" };
+
 export default function LoadGauge({ load }: { load: LoadEstimate | null }) {
   if (!load) {
     return (
@@ -40,7 +43,12 @@ export default function LoadGauge({ load }: { load: LoadEstimate | null }) {
 
   return (
     <div className="flex flex-col items-center">
-      <svg viewBox="0 0 200 120" className="w-48 h-auto">
+      <svg
+        viewBox="0 0 200 120"
+        className="w-48 h-auto"
+        role="img"
+        aria-label={`Cognitive load ${(load_score * 100).toFixed(0)} out of 100: ${LABEL_WORDS[label] ?? label}`}
+      >
         {/* Background arc */}
         <path
           d={`M ${x1} ${y1} A ${r} ${r} 0 1 1 ${bgX2} ${bgY2}`}

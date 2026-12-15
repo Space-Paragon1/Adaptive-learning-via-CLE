@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { moveLine } from "../lib/itemTypes";
 import type { ParsonsLine } from "../lib/types";
 
@@ -14,8 +15,14 @@ export default function ParsonsBoard({
   lines: ParsonsLine[];
   onChange: (lines: ParsonsLine[]) => void;
 }) {
+  // Announced to screen readers after each move (focus stays on the same line, so its
+  // new position would otherwise go unsaid).
+  const [announcement, setAnnouncement] = useState("");
+
   function move(i: number, to: number) {
+    if (to < 0 || to >= lines.length) return;
     onChange(moveLine(lines, i, to));
+    setAnnouncement(`Moved "${lines[i].text.trim()}" to line ${to + 1} of ${lines.length}.`);
     // Keep focus on the moved line so it can be moved again by keyboard.
     requestAnimationFrame(() => document.getElementById(`parsons-${lines[i].id}`)?.focus());
   }
@@ -49,6 +56,9 @@ export default function ParsonsBoard({
           </li>
         ))}
       </ol>
+      <div className="sr-only" role="status" aria-live="polite" data-testid="parsons-announcement">
+        {announcement}
+      </div>
     </div>
   );
 }

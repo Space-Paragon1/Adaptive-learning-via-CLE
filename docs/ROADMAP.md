@@ -489,8 +489,15 @@ Goal: everything the README claims actually works.
   > WCAG 2.1 AA audit in CI (`e2e/tests/a11y.spec.ts`), after fixing low-contrast text, editor syntax
   > colours and heatmap cells. The editor is usable from the keyboard: there is a skip link,
   > Esc then Tab leaves the editor, and Ctrl+M toggles Tab focus, with an announced hint. Reduced
-  > motion turns off transitions. Automated rules can't prove AA, so the manual screen-reader,
-  > zoom and timing checks are listed in `docs/ACCESSIBILITY.md`. Tick this once they pass.
+  > motion turns off transitions. Automated rules can't prove AA. Of the manual checks in
+  > `docs/ACCESSIBILITY.md`, everything but the screen-reader pass is now covered by tests (2026-12-15):
+  > - reflow at 320 px;
+  > - Parsons by keyboard, with announced moves;
+  > - the gauge's meaning without colour (a text label, and an image name);
+  > - no disappearing content: the effort prompt's timeout stops once it is used (WCAG 2.2.1);
+  > - the AI tutor panel, audited with axe.
+  >
+  > Tick this after a person does the NVDA and VoiceOver pass.
 
 ---
 

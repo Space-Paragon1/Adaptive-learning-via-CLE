@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, request, test, type Page } from "@playwright/test";
 import { API_PORT, WEB_PORT, dbFile } from "../playwright.config";
 
@@ -298,6 +299,11 @@ test("the LLM tutor arm: scaffolded hints, more help, rating, and no full soluti
     await panel.getByRole("button", { name: "Ask for a hint" }).click();
     await expect(replies).toHaveCount(3);
     await expect(replies.nth(2)).not.toContainText("function");
+
+    // The panel, with replies in it, passes the same WCAG 2.1 AA audit as every page.
+    const axe = await new AxeBuilder({ page }).include("section[aria-labelledby='ai-tutor-title']")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 
     await replies.nth(0).getByRole("button", { name: "Yes" }).click();
     await expect(replies.nth(0)).toContainText("Thanks for the feedback.");

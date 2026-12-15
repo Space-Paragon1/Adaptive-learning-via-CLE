@@ -14,6 +14,18 @@ Target: WCAG 2.1 AA.
   - Tab indents inside the code editor. **Esc then Tab** leaves the editor, and **Ctrl+M**
     (Shift+Alt+M on macOS) toggles Tab between indenting and moving focus. Both are CodeMirror
     built-ins. A hint under the editor says so, and the editor's `aria-describedby` points to it.
+- **Reflow.** At 320 CSS pixels wide (the same as 400% zoom on a 1280 px screen), no page element
+  extends past the viewport on the login, consent, tutor and privacy pages (WCAG 1.4.10). Code may
+  scroll inside the editor, which counts as two-dimensional content.
+- **Parsons by keyboard.** A Parsons problem is solved with Alt+↑/↓ alone. Focus stays on the
+  moved line, its label gives its new position, and a polite live region says
+  "Moved "…" to line n of m."
+- **No disappearing content (WCAG 2.2.1).** The effort prompt closes itself after a minute only if
+  it is left alone. Once focus or the pointer is inside it, the timeout is off. It also says
+  "Closes in a minute unless you start answering". The "move on" timer only sets a minimum wait
+  before skipping is offered; nothing is ever taken away. The study's learning phase is a
+  minimum, not a limit.
+- **AI tutor panel.** It is audited with axe, with replies in it.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, transitions and animations are cut
   to ~0 ms and smooth scrolling is off (`frontend/src/app/globals.css`).
 
@@ -34,13 +46,21 @@ Unit tests also check contrast:
 
 ## What automation cannot show
 
-Automated rules find only part of the WCAG failures. Before claiming AA, run a manual check:
+Automated rules find only part of the WCAG failures. Each item below is either covered by a
+test (and ticked) or needs a person.
 
 - [ ] Screen reader pass (NVDA + Firefox, VoiceOver + Safari): register, consent, solve a problem,
-      open a hint, rate effort, finish the post-test.
-- [ ] Parsons board: reorder lines with the keyboard alone and hear the new order announced.
-- [ ] 200% zoom and 320 px width (reflow) on the tutor page.
-- [ ] Load gauge and effort probes: is the meaning available without colour and without sight?
-- [ ] Time limits: the "move on" timer and anchor trials — can a learner who needs more time get it
-      (WCAG 2.2.1)?
-- [ ] Webcam features: the tutor works fully with the webcam off (it does by design; confirm).
+      open a hint, ask the AI tutor, rate effort, finish the post-test. **Needs a person.**
+- [x] Parsons board: reorder lines with the keyboard alone, with each move announced. The e2e test
+      checks focus, the line's label and the live region's text. The screen-reader pass above
+      confirms what is actually heard.
+- [x] 200% zoom and 320 px width (reflow) on the tutor page: the reflow test.
+- [x] Load gauge and effort probes: is the meaning available without colour and without sight?
+      The gauge shows its score and label as text, and is an image named "Cognitive load 42 out of
+      100: medium". Probe buttons are named "1: Very, very low mental effort" and so on.
+- [x] Time limits: the effort prompt's timeout stops once it is used, and the timer and the
+      learning phase are minimums (see above). Anchor trials have no time limit.
+- [x] Webcam features: the tutor works fully with the webcam off. The main e2e flows never turn
+      it on.
+
+Once the screen-reader pass is done and its findings are fixed, tick the roadmap item.

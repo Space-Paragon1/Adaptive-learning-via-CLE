@@ -4,11 +4,13 @@
 > repository does, and every statement can be checked against the code it names. Your IRB's
 > own form, the PI's details, recruitment wording and any course-specific rules (extra
 > credit, instructor access) must be added by the research team. **No real participant data
-> may be collected until the IRB has approved the study.**
+> may be collected until the IRB has approved the study.** The rest of the submission
+> (recruitment texts, debriefing sheet, printable instruments, a guide to the form) is in
+> `docs/study/irb/`.
 
 ## 1. Procedures involving participants
 
-Participants use a web-based programming tutor for one session of about [45–60] minutes,
+Participants use a web-based programming tutor for one session of about [60–75] minutes,
 plus an optional [10]-minute retention test [7] days later. In order, enforced by the server
 (`backend/app/study.py`): informed consent → 12-item code-tracing pre-test → tutoring
 ([30] minutes minimum) → NASA-TLX workload questionnaire → post-test → System Usability
@@ -65,8 +67,10 @@ tutor and the tests need (account, submissions, test answers, questionnaires).
   (`GET /experiments/{id}/participants.csv`) contains a per-study pseudonym (a hash of the
   study id and user id), no email, name or code. Error reports (optional Sentry) drop user
   identity, cookies, request bodies and code.
-- **Storage.** [Hosting provider, region, encryption at rest, backups: to be filled in for
-  the deployment.]
+- **Storage.** Pilot, and any in-person sessions: on the researcher's laptop with full-disk
+  encryption, the database reachable only from that laptop, backups in a private folder on
+  the same disk (`docs/study/PILOT_ON_A_LAPTOP.md`). Hosted sessions: [hosting provider,
+  region, encryption at rest, backups: to be filled in for the deployment].
 
 ## 5. Participants' rights
 
@@ -100,5 +104,5 @@ effort prompts and stop at any time.
 - [ ] Consent text reviewed by the IRB (`backend/app/consent.py`); bump `CONSENT_VERSION`
       for any change.
 - [ ] Retention job scheduled.
-- [ ] Who has the researcher role, listed in the application.
+- [ ] Who has the researcher role, listed in the application (`python -m app.cli staff`).
 - [ ] Pilot (`docs/study/pilot_plan.md`) covered by this approval or a separate one.

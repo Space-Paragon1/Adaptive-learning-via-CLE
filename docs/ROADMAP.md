@@ -392,6 +392,22 @@ Goal: everything the README claims actually works.
 >   **To do (people):** run it with 8–12 people after IRB approval.
 > - `docs/RESEARCH_PROTOCOL.md` rewritten: it still described three arms, hash-based
 >   assignment and a 1–7 effort scale.
+> - **Ready to hand in (2026-12-15):** everything the people-steps need from the software
+>   side is now written.
+>   - *Preregistration:* `docs/study/OSF_SUBMISSION.md`: settling the open decisions,
+>     tagging the analysis code, and a field-by-field map from the draft to OSF's form.
+>   - *IRB:* `docs/study/irb/`: a guide to the form (which document answers which
+>     section), recruitment texts, a debriefing sheet and `instruments.md`, a printable
+>     copy of every test and questionnaire generated from the code (a test keeps it current).
+>   - *Pilot:* runs free on one laptop (`docs/study/PILOT_ON_A_LAPTOP.md`):
+>     `deploy/pilot/pilot.sh` starts a locked-down setup (`docker-compose.pilot.yml`:
+>     generated passwords, nothing reachable from the network), creates the study, exports
+>     the de-identified file and backs up the database. CI runs it end to end. Session
+>     checklist and observation sheet included.
+>   - *Instruments:* the knowledge tests now have 12 isomorphic items per form, as the
+>     power analysis recommended (simulated KR-20 about .70 instead of .55); new
+>     `app.cli` commands manage experiments and list staff without the raw API.
+>   **Still to do (people):** IRB submission, pilot sessions, OSF registration.
 
 > **Earlier Phase 5 status (2026-12-14):** A/B wiring, the study flow and the researcher dashboard done.
 > - **A/B wiring:** each user gets one arm per experiment (`ExperimentAssignment.user_id`,
@@ -436,6 +452,8 @@ Goal: everything the README claims actually works.
   >   `ml/reproduce.py` and `/analytics/anchor` wrote, in APA format. Synthetic inputs are
   >   refused, missing numbers are marked rather than guessed, and a test keeps the
   >   manuscript's slots and the script in step.
+  > - The instruments appendix (`docs/study/irb/instruments.md`) and the code tag to cite
+  >   (`prereg-v1`, `docs/study/OSF_SUBMISSION.md`) are linked from the Open science section.
   > - **To do (people):** collect the data, write the bracketed sections, choose the venue.
 - [x] ~~**Open science.** Release an anonymized dataset with a datasheet, a model card, and a reproducible training notebook.~~
 
@@ -511,6 +529,13 @@ Goal: everything the README claims actually works.
   > - the gauge's meaning without colour (a text label, and an image name);
   > - no disappearing content: the effort prompt's timeout stops once it is used (WCAG 2.2.1);
   > - the AI tutor panel, audited with axe.
+  >
+  > Before the screen-reader pass (2026-12-15), fixes for what a screen reader would trip on:
+  > the sign-in dialog has real labels, autofill purposes (WCAG 1.3.5), a selected state on
+  > Login/Register and an announced error; revealed hints and the Submit result are read out.
+  > e2e tests cover each. `docs/SCREEN_READER_TEST.md` is a step-by-step VoiceOver script
+  > (NVDA notes included) saying what each step should announce, run locally with the
+  > offline AI tutor.
   >
   > Tick this after a person does the NVDA and VoiceOver pass.
 

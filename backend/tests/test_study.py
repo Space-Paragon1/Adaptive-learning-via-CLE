@@ -265,3 +265,41 @@ def test_participants_csv_is_de_identified_with_item_scores(client, student_clie
     assert row["retention_q1"] == "" and float(row["learning_minutes"]) == 10.0
     assert student_client.get(f"/experiments/{exp_id}/participants.csv").status_code == 403
     assert client.get("/experiments/nope/participants.csv").status_code == 404
+
+
+def test_paas_labels_match_the_frontend():
+    import re
+    from pathlib import Path
+
+    from app.study_instruments import PAAS_LABELS
+    ts = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "experienceSampling.ts").read_text()
+    block = ts[ts.index("PAAS_LABELS = ["):ts.index("] as const")]
+    assert re.findall(r'"([^"]+)"', block) == PAAS_LABELS
+
+
+def test_printable_instruments_hide_the_key_unless_asked():
+    from app.study_instruments import printable
+
+    plain, keyed = printable(), printable(answers=True)
+    assert "*Answer:" not in plain and keyed.count("*Answer:") == 3 * ASSESSMENT_MAX
+    for item in (i for form in ASSESSMENT_FORMS.values() for i in form):
+        assert item["code"] in plain
+    assert "Strongly disagree" in plain and "Mental demand" in plain and "Very, very high mental effort" in plain
+
+
+def test_paas_questions_match_the_frontend():
+    from pathlib import Path
+
+    from app.study_instruments import PAAS_QUESTIONS
+    tsx = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "components" / "EffortProbe.tsx").read_text()
+    for question in PAAS_QUESTIONS.values():
+        assert f'"{question}"' in tsx
+
+
+def test_the_committed_instruments_file_is_up_to_date():
+    from pathlib import Path
+
+    from app.study_instruments import printable
+    committed = (Path(__file__).resolve().parents[2] / "docs" / "study" / "irb" / "instruments.md").read_text()
+    # Regenerate with: cd backend && python -m app.cli instruments --out ../docs/study/irb/instruments.md
+    assert committed == printable()

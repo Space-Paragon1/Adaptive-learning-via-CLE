@@ -260,10 +260,12 @@ a model card (Mitchell et al., 2019).
 
 ## 9 Open science
 
-- Code: [repository URL, commit].
+- Code: [repository URL], tag `prereg-v1` for the preregistered analysis (see `docs/study/OSF_SUBMISSION.md`).
 - Preregistration: [OSF link].
 - Dataset and datasheet: [DOI].
 - Model card: `docs/open_science/MODEL_CARD.md`.
+- Instruments (supplementary material): `docs/study/irb/instruments.md`, every test item
+  and questionnaire as participants saw them, generated from the code.
 - Reproduction: `ml/reproduce.py` (Study 1), `analysis/primary.py` (Study 2), and
   `analysis/paper.py` (this manuscript's numbers).
 

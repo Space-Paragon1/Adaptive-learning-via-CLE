@@ -200,9 +200,19 @@ The runner image installs `python3`; set `PYTHON` to use another interpreter.
 
 ## Running a study
 
-The study materials are in `docs/study/` (power analysis, draft preregistration, draft IRB
-sections, pilot plan). The analyses are scripts in `analysis/`, run on the de-identified
-export `GET /experiments/{id}/participants.csv` (researcher role):
+The study materials are in `docs/study/`:
+
+- `power_analysis.md`, `preregistration.md` and `OSF_SUBMISSION.md` (how to register it);
+- `irb_protocol.md` and `irb/` (form guide, recruitment, debriefing, printable instruments);
+- `pilot_plan.md` and `PILOT_ON_A_LAPTOP.md`: a pilot needs no hosting.
+  `deploy/pilot/pilot.sh setup` then `up` runs a locked-down copy on one laptop;
+- `configs/two_arm.json`, the recommended experiment.
+
+Experiments can be managed from the command line (`python -m app.cli experiment-create
+--name … --config docs/study/configs/two_arm.json`, `experiments`, `experiment-active`,
+`export-participants`, `staff`, `instruments`). The analyses are scripts in `analysis/`,
+run on the de-identified export (`export-participants`, or
+`GET /experiments/{id}/participants.csv` with the researcher role):
 
 ```bash
 pip install -r analysis/requirements.txt
@@ -498,7 +508,8 @@ the model card and the release checklist.
 Every page passes an axe-core WCAG 2.1 AA audit in the e2e suite. In the editor, Tab indents;
 press **Esc then Tab** to leave it, or **Ctrl+M** to make Tab move focus. `prefers-reduced-motion`
 is respected. See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) for what is checked and what
-still needs a manual audit.
+still needs a manual audit. The screen-reader pass has a step-by-step script:
+[docs/SCREEN_READER_TEST.md](docs/SCREEN_READER_TEST.md).
 
 ## Running Tests
 

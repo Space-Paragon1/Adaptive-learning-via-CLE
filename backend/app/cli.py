@@ -15,6 +15,7 @@
     python -m app.cli experiments                          # id, name, active, participants
     python -m app.cli experiment-active <id> off           # stop (or start: on) an experiment
     python -m app.cli export-participants <id> --out participants.csv
+    python -m app.cli instruments --out instruments.md [--answers]   # printable tests and questionnaires
   (--config - reads stdin and --out - writes stdout, for use through `docker compose exec -T`)
 
 ``set-role`` creates the first admin; after that, admins can grant roles with
@@ -265,6 +266,9 @@ def main(argv: list[str] | None = None) -> int:
     ex = sub.add_parser("export-participants", help="write the de-identified participants CSV")
     ex.add_argument("experiment_id")
     ex.add_argument("--out", required=True, help="CSV file, or - for stdout")
+    ins = sub.add_parser("instruments", help="write every test and questionnaire as Markdown")
+    ins.add_argument("--out", default="-", help="Markdown file, or - for stdout (default)")
+    ins.add_argument("--answers", action="store_true", help="include the answer key")
     args = parser.parse_args(argv)
     if args.cmd == "set-role":
         return set_role(args.email, args.role)
@@ -288,6 +292,16 @@ def main(argv: list[str] | None = None) -> int:
         return experiment_active(args.experiment_id, args.state == "on")
     if args.cmd == "export-participants":
         return export_participants(args.experiment_id, args.out)
+    if args.cmd == "instruments":
+        from .study_instruments import printable
+
+        text = printable(answers=args.answers)
+        if args.out == "-":
+            sys.stdout.write(text)
+        else:
+            Path(args.out).write_text(text)
+            print(f"wrote {args.out}", file=sys.stderr)
+        return 0
     return 1
 
 

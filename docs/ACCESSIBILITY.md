@@ -43,6 +43,11 @@ Unit tests also check contrast:
 - Difficulty stars have a text alternative ("Difficulty 2 of 5") instead of colour alone.
 - Heatmap cells darkened, and the faded "n=" label made opaque.
 - Every page has a focusable `<main id="main">` landmark for the skip link.
+- Sign-in dialog: visible labels instead of placeholder-only fields, input purposes for
+  autofill (WCAG 1.3.5), the Login/Register switch exposes which is selected, errors are
+  announced, and the box is a labelled modal dialog.
+- Revealed hints and the result of Submit are live regions, so a screen reader reads them
+  without the learner having to find them.
 
 ## What automation cannot show
 
@@ -51,6 +56,7 @@ test (and ticked) or needs a person.
 
 - [ ] Screen reader pass (NVDA + Firefox, VoiceOver + Safari): register, consent, solve a problem,
       open a hint, ask the AI tutor, rate effort, finish the post-test. **Needs a person.**
+      Step-by-step script with what each step should announce: `docs/SCREEN_READER_TEST.md`.
 - [x] Parsons board: reorder lines with the keyboard alone, with each move announced. The e2e test
       checks focus, the line's label and the live region's text. The screen-reader pass above
       confirms what is actually heard.

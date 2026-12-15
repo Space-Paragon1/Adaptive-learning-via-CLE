@@ -4,6 +4,7 @@
 > and submit it on OSF (template: "OSF Preregistration") **before any main-study data
 > is collected**. Pilot data must not be analysed for H1 and is not part of the main sample.
 > The analysis code it refers to is `analysis/primary.py` at the commit you name below.
+> Step-by-step submission guide: `docs/study/OSF_SUBMISSION.md`.
 
 ## 1. Study information
 
@@ -33,7 +34,7 @@ randomized controlled trial.
 **Type.** Experiment; between-subjects RCT with two arms; participants are blind to arm;
 the researchers running sessions are not told arms (the app never shows them).
 
-**Arms** (the experiment config in `docs/study/power_analysis.md`):
+**Arms** (the experiment config `docs/study/configs/two_arm.json`):
 - *Control:* problems in a fixed order of increasing difficulty; no load gauge; the
   instructional policy is off (no worked examples, Parsons problems, walkthroughs or
   hints are offered by the tutor; learners can still open hints and choose a

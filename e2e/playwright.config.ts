@@ -44,9 +44,6 @@ export default defineConfig({
       },
       reuseExistingServer: false,
       timeout: 60_000,
-  // One test at a time: several tests start an experiment or a study, and the newest active
-  // one applies to every learner, so a test running alongside would land in it.
-  workers: 1,
     },
     {
       command: `npm run build && npx next start -p ${WEB_PORT}`,

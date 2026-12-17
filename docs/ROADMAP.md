@@ -557,9 +557,12 @@ Goal: everything the README claims actually works.
   > - Tests: unit tests for the new heatmap and correlation colours (contrast still checked),
   >   CSV export and the gauge; an e2e test for dragging a Parsons line. The axe audits and the
   >   320 px reflow test still run on every page.
-  > - **To do (people):** show the new consent page layout to the ethics board before using it.
-  >   The consent text does not yet mention "Keep on this device"; adding it needs a new consent
-  >   version.
+  > - Consent `2026-12-v4` (2026-12-17): the webcam section now describes both choices, "Keep on
+  >   this device" (the default; only the fact that the mode was used is recorded) and "Share with
+  >   the study", plus the opt-in blurred calibration numbers. Everyone is asked to consent again.
+  >   A test keeps the consent text and the two on-screen options in step.
+  > - **To do (people):** show the new consent page layout and the `2026-12-v4` text to the ethics
+  >   board before using them.
 
 ---
 

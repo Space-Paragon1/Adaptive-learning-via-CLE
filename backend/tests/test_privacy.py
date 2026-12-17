@@ -18,6 +18,19 @@ def _session(c, sid, telemetry=True, webcam=True):
     return c.post("/sessions", json={"session_id": sid, "consent_telemetry": telemetry, "consent_webcam": webcam})
 
 
+def test_consent_text_names_both_webcam_choices():
+    """The consent and privacy pages offer the webcam as two options; the text must describe both."""
+    from pathlib import Path
+
+    from app.consent import CONSENT_DOCUMENT
+    body = next(s["body"] for s in CONSENT_DOCUMENT["sections"] if s["heading"].startswith("Webcam"))
+    form = (Path(__file__).resolve().parents[2] / "frontend/src/components/ConsentForm.tsx").read_text()
+    for option in ("Keep on this device", "Share with the study"):
+        assert option in body
+        assert option in form
+    assert "default" in body
+
+
 def test_consent_document_is_public(anon_client):
     doc = anon_client.get("/consent/document").json()
     assert doc["version"] == CONSENT_VERSION

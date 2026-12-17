@@ -6,7 +6,7 @@ The frontend renders exactly this document, so the text a participant sees is
 the text their consent record points to.
 """
 
-CONSENT_VERSION = "2026-12-v3"  # v2: optional open-data sharing; v3: the AI tutor arm
+CONSENT_VERSION = "2026-12-v4"  # v2: open-data sharing; v3: the AI tutor arm; v4: keep webcam data on device
 
 CONSENT_DOCUMENT: dict = {
     "version": CONSENT_VERSION,
@@ -40,10 +40,16 @@ CONSENT_DOCUMENT: dict = {
         {
             "heading": "Webcam features (optional)",
             "body": (
-                "If you turn the webcam on, your browser computes a few numbers from the video, such as "
-                "whether a face is visible, blink rate, gaze direction and head movement. Video never "
-                "leaves your computer and is never stored. Only those numbers are sent. You can turn the "
-                "webcam off at any time."
+                "You can switch the webcam on or off at any time. When it is on, your browser computes a "
+                "few numbers from the video, such as whether a face is visible, blink rate, gaze direction "
+                "and head movement. Video never leaves your computer and is never stored. You choose where "
+                "those numbers go. Keep on this device (the default): they stay in your browser, which uses "
+                "them to show you your own load estimate. Nothing computed from the camera is sent to us; we "
+                "only record that this mode was used. Share with the study: the numbers are sent to us and "
+                "used in the research. You can change this choice on the Privacy & data page. If you keep "
+                "the numbers on your device, you can also choose to send two blurred numbers about how your "
+                "effort ratings differ from the estimate, to make it better for everyone. This is off unless "
+                "you turn it on."
             ),
         },
         {

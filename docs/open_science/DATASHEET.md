@@ -17,7 +17,7 @@ Items marked **[at release]** depend on the data collected and must be filled in
 ## Composition
 
 Each release holds only participants who chose the optional consent item *"Include my
-de-identified data in an open research dataset"* (consent version `2026-12-v2` or later; `2026-12-v3` adds the AI tutor disclosure). They
+de-identified data in an open research dataset"* (consent version `2026-12-v2` or later; `2026-12-v3` adds the AI tutor disclosure, `2026-12-v4` the choice to keep webcam data on the device). They
 must also be students who agreed to take part.
 
 | File | One row per | Contents |

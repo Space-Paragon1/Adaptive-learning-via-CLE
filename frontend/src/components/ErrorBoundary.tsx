@@ -28,19 +28,19 @@ export default class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         this.props.fallback ?? (
-          <div className="flex flex-col items-center justify-center min-h-screen gap-4">
-            <div className="bg-red-950/60 border border-red-700 rounded-xl p-8 max-w-md text-center">
-              <h2 className="text-red-400 text-lg font-semibold mb-2">Something went wrong</h2>
-              <p className="text-gray-400 text-sm mb-4">{this.state.message || "An unexpected error occurred."}</p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-red-700 hover:bg-red-600 text-white rounded-lg text-sm transition"
-              >
+          <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col justify-center px-6 py-16">
+            <div role="alert" className="panel border-error p-8">
+              <h2 className="heading mb-3 text-error">Something went wrong</h2>
+              <p className="mb-2 text-dust">
+                The tutor could not reach the server. Your submitted work is saved. Reload the page to try again.
+              </p>
+              {this.state.message && <p className="mb-6 font-mono text-small text-dust">{this.state.message}</p>}
+              {!this.state.message && <div className="mb-4" />}
+              <button type="button" onClick={() => window.location.reload()} className="btn btn-primary">
                 Reload
               </button>
             </div>
-          </div>
+          </main>
         )
       );
     }

@@ -46,10 +46,10 @@ export default function EffortProbe({
       data-engaged={engaged || undefined}
       onFocus={() => setEngaged(true)}
       onPointerEnter={() => setEngaged(true)}
-      className="fixed bottom-4 right-4 z-40 w-[22rem] max-w-[calc(100vw-2rem)] bg-slate-800 border border-indigo-500/60 rounded-xl shadow-2xl p-4 space-y-3"
+      className="fixed bottom-4 right-4 z-40 w-[27rem] max-w-[calc(100vw-2rem)] space-y-3 rounded-panel border border-butter bg-surface p-5 shadow-float"
     >
-      <p className="text-sm text-white font-medium">{QUESTION[trigger]}</p>
-      <div className="grid grid-cols-9 gap-1" role="group" aria-label="Mental effort, 1 to 9">
+      <p className="font-head text-heading font-bold text-chalk">{QUESTION[trigger]}</p>
+      <div className="grid grid-cols-9 gap-1.5" role="group" aria-label="Mental effort, 1 to 9">
         {PAAS_LABELS.map((label, i) => (
           <button
             key={i}
@@ -57,22 +57,22 @@ export default function EffortProbe({
             onClick={() => answer(i + 1)}
             title={label}
             aria-label={`${i + 1}: ${label}`}
-            className="py-2 rounded-md bg-slate-700 hover:bg-indigo-600 text-sm font-semibold text-white"
+            className="flex min-h-[44px] items-center justify-center rounded-control border border-edge bg-ledge text-ui font-semibold text-chalk transition-colors duration-150 hover:bg-butter hover:text-butter-ink"
           >
             {i + 1}
           </button>
         ))}
       </div>
-      <div className="flex justify-between text-[11px] text-gray-400" aria-hidden>
+      <div className="flex justify-between text-caption text-dust" aria-hidden>
         <span>Very, very low</span>
         <span>Very, very high</span>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => answer(null)} className="text-xs text-gray-400 hover:text-gray-200 underline">
+        <button type="button" onClick={() => answer(null)} className="btn-text">
           Skip
         </button>
         {!engaged && (
-          <span className="text-[11px] text-gray-400">Closes in a minute unless you start answering.</span>
+          <span className="text-caption text-dust">Closes in a minute unless you start answering.</span>
         )}
       </div>
     </section>

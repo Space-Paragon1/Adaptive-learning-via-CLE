@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1 Sign-in, with an error</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Zilla+Slab:wght@600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#F3D67C}a:hover{color:#F3F1E7}
+:focus-visible{outline:3px solid #F3D67C;outline-offset:2px}
+select,input{font:inherit}
+input::placeholder{color:#B3C2B7;opacity:1}
+button,input,summary{font:inherit}
+button:not(:disabled),summary{cursor:pointer}
+summary::-webkit-details-marker{display:none}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</helmet>
+<div style="color-scheme: dark; position: relative; min-height: 900px; box-sizing: border-box; background: #14221D; color: #F3F1E7; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column; "><div style="flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 48px 80px; padding: 48px"><div style="flex: 1 1 420px; max-width: 560px; display: flex; flex-direction: column; gap: 12px"><svg aria-hidden="true" viewBox="0 0 600 320" style="width: 100%; height: auto" fill="none" stroke-linecap="round"><path d="M64.0 300.0L24.0 300.0M65.3 275.3L25.5 271.2M69.2 250.9L30.0 242.6M75.6 227.1L37.5 214.7M84.4 204.0L47.9 187.7M95.6 182.0L61.0 162.0M109.1 161.3L76.7 137.8M124.6 142.1L94.9 115.3M142.1 124.6L115.3 94.9M161.3 109.1L137.8 76.7M182.0 95.6L162.0 61.0M204.0 84.4L187.7 47.9M227.1 75.6L214.7 37.5M250.9 69.2L242.6 30.0M275.3 65.3L271.2 25.5M300.0 64.0L300.0 24.0M324.7 65.3L328.8 25.5M349.1 69.2L357.4 30.0M372.9 75.6L385.3 37.5M396.0 84.4L412.3 47.9M418.0 95.6L438.0 61.0M438.7 109.1L462.2 76.7M457.9 124.6L484.7 94.9M475.4 142.1L505.1 115.3M490.9 161.3L523.3 137.8M504.4 182.0L539.0 162.0M515.6 204.0L552.1 187.7M524.4 227.1L562.5 214.7M530.8 250.9L570.0 242.6M534.7 275.3L574.5 271.2M536.0 300.0L576.0 300.0" stroke="#345045" stroke-width="9"></path><path d="M64.0 300.0L24.0 300.0M65.3 275.3L25.5 271.2M69.2 250.9L30.0 242.6M75.6 227.1L37.5 214.7M84.4 204.0L47.9 187.7M95.6 182.0L61.0 162.0M109.1 161.3L76.7 137.8M124.6 142.1L94.9 115.3M142.1 124.6L115.3 94.9M161.3 109.1L137.8 76.7M182.0 95.6L162.0 61.0M204.0 84.4L187.7 47.9M227.1 75.6L214.7 37.5M250.9 69.2L242.6 30.0M275.3 65.3L271.2 25.5M300.0 64.0L300.0 24.0M324.7 65.3L328.8 25.5M349.1 69.2L357.4 30.0M372.9 75.6L385.3 37.5" stroke="#F3D67C" stroke-width="10"></path></svg><p style="margin: 0; font-family: 'Zilla Slab', Rockwell, Georgia, serif; font-size: 30px; line-height: 1.25; font-weight: 600; text-align: center; text-wrap: balance">Coding practice that adapts to how hard you are thinking.</p></div><div role="dialog" aria-modal="true" aria-labelledby="auth-title" style="box-sizing: border-box; width: 100%; max-width: 440px; padding: 32px; border: 1px solid #345045; border-radius: 10px; background: #1B2D26; box-shadow: 0 16px 40px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 20px"><h1 id="auth-title" style="margin: 0; font-family: 'Zilla Slab', Rockwell, Georgia, serif; font-size: 30px; line-height: 1.2; font-weight: 700; color: #F3F1E7; text-align: center">Adaptive Load Tutor</h1><div role="group" aria-label="Account" style="display: flex; gap: 4px; padding: 4px; border-radius: 8px; background: #14221D"><button type="button" aria-pressed="true" style="flex: 1; min-height: 44px; border: 0; border-radius: 6px; background: #2C4439; color: #F3F1E7; font-size: 15px; font-weight: 600; box-shadow: inset 0 -3px 0 #F3D67C">Login</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 44px; border: 0; border-radius: 6px; background: transparent; color: #B3C2B7; font-size: 15px; font-weight: 600; box-shadow: none">Register</button></div><form style="display: flex; flex-direction: column; gap: 16px"><div style="display: flex; flex-direction: column; gap: 6px"><label for="em" style="font-size: 15px; font-weight: 500">Email</label><input id="em" type="email" value="sam@example.com" placeholder="Email"  style="min-height: 46px; width: 100%; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #7C9788; border-radius: 6px; background: #0F1A16; color: #F3F1E7; font-size: 16px"></div><div style="display: flex; flex-direction: column; gap: 6px"><label for="pw" style="font-size: 15px; font-weight: 500">Password</label><input id="pw" type="password" value="password" placeholder="Password"  style="min-height: 46px; width: 100%; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #7C9788; border-radius: 6px; background: #0F1A16; color: #F3F1E7; font-size: 16px"></div><div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; border-radius: 8px; background: #42261F"><div style="flex: 1 1 260px; display: flex; gap: 10px"><span style="color: #FFB3A8; padding-top: 2px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 2.500l7 12.500H2z"></path><path d="M9 7v3.500M9 12.800v.1"></path></svg></span><div style="display: flex; flex-direction: column; gap: 4px"><div role="alert" style="font-size: 15px; line-height: 1.45; color: #FFB3A8">Invalid credentials</div></div></div></div><button type="button"  style="min-height: 44px; padding: 0 20px; border: 1.5px solid #F3D67C; border-radius: 6px; background: #F3D67C; color: #1A241C; font-size: 15px; font-weight: 600; white-space: nowrap; width: 100%; min-height: 48px; font-size: 16px">Sign In</button></form></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -18,7 +18,7 @@ import { linter, lintGutter } from "@codemirror/lint";
 import type { KeystrokeSummary } from "../lib/eventSchema";
 import { summarizeKeystrokes } from "../lib/telemetrySignals";
 import { editStats, syntaxDiagnostics } from "../lib/editorDiagnostics";
-import { accessibleOneDark } from "../lib/editorTheme";
+import { chalkboardEditor } from "../lib/editorTheme";
 
 interface CodeEditorProps {
   value: string;
@@ -82,15 +82,15 @@ export default function CodeEditor({ value, onChange, onKeystrokeMetrics, langua
           languageConf.current.of(languageSupport(initialLanguage.current)),
           linter((v) => syntaxDiagnostics(v.state), { delay: 600 }),
           lintGutter(),
-          accessibleOneDark,
+          chalkboardEditor,
           EditorView.contentAttributes.of({
             "aria-label": "Code editor",
             "aria-describedby": EDITOR_HINT_ID,
             spellcheck: "false",
           }),
           EditorView.theme({
-            "&": { minHeight: "300px", fontSize: "14px", borderRadius: "0.5rem" },
-            ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", minHeight: "300px" },
+            "&": { minHeight: "320px" },
+            ".cm-scroller": { minHeight: "320px" },
           }),
           EditorView.updateListener.of((u) => {
             if (!u.docChanged) return;
@@ -152,8 +152,8 @@ export default function CodeEditor({ value, onChange, onKeystrokeMetrics, langua
 
   return (
     <div>
-      <div ref={hostRef} className="border border-slate-700 rounded-lg overflow-hidden" data-testid="code-editor" />
-      <p id={EDITOR_HINT_ID} className="mt-1 text-xs text-gray-400">
+      <div ref={hostRef} className="overflow-hidden rounded-inset border border-edge" data-testid="code-editor" />
+      <p id={EDITOR_HINT_ID} className="mt-2 text-caption text-dust">
         Tab indents. To leave the editor with the keyboard, press <kbd>Esc</kbd> then <kbd>Tab</kbd>, or{" "}
         <kbd>Ctrl</kbd>+<kbd>M</kbd> to make Tab move focus.
       </p>

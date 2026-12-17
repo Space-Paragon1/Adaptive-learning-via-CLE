@@ -11,7 +11,8 @@ import { ActivityTracker, RereadTracker, editDistance, errorTypeOf } from "../li
 import WebcamPanel, { loadWebcamMode, saveWebcamMode, type DeviceInfo, type WebcamMode } from "./WebcamPanel";
 import { OnDeviceEngine, emptyStore, forgetStore, loadStore, saveStore, type Features } from "../lib/onDevice";
 import CodeEditor from "./CodeEditor";
-import LoadGauge from "./LoadGauge";
+import LoadGauge, { addTrendPoint, type LoadPoint } from "./LoadGauge";
+import { Banner, BulbIcon, ClockIcon, PageMessage } from "./ui";
 import HintPanel from "./HintPanel";
 import AiTutorPanel from "./AiTutorPanel";
 import ProblemDescription from "./ProblemDescription";
@@ -37,6 +38,9 @@ import type {
   WebcamFeature,
 } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
+
+/** The device clock (a plain function, so event handlers can call it). */
+const nowMs = () => Date.now();
 
 export interface TutorConsent {
   telemetry: boolean;
@@ -66,6 +70,8 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo>(() => deviceInfoOf(engine));
   const lastActivityRef = useRef(0);
   const [load, setLoad] = useState<LoadEstimate | null>(null);
+  // The last 10 minutes of load readings, for the gauge's trend line (one point a minute).
+  const [loadHistory, setLoadHistory] = useState<LoadPoint[]>([]);
 
   // Problem state
   const [problems, setProblems] = useState<ProblemListItem[]>([]);
@@ -82,6 +88,8 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   const [solvedIds, setSolvedIds] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [lastResult, setLastResult] = useState<SubmissionResult | null>(null);
+  // Submit could not reach the grader (network or server): not the learner's mistake.
+  const [submitFailed, setSubmitFailed] = useState(false);
   const [localRun, setLocalRun] = useState<RunResult | null>(null);
   const [runningLocal, setRunningLocal] = useState(false);
 
@@ -221,7 +229,12 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
         // Window ends at server time. On-device mode asks for the features too and adds the camera here.
         const local = onDeviceRef.current;
         const data = await getJSON(`/load/${sessionId}${local ? "?include_features=true" : ""}`);
-        setLoad(local && data?.features ? engine.toLoad(engine.estimate(data.features as Features, Date.now())) : data);
+        const next: LoadEstimate | null =
+          local && data?.features ? engine.toLoad(engine.estimate(data.features as Features, Date.now())) : data;
+        setLoad(next);
+        if (next && typeof next.load_score === "number") {
+          setLoadHistory((h) => addTrendPoint(h, next.load_score, Date.now()));
+        }
         // Policy moves use the server's estimate, so nothing derived from the camera is sent.
         if (data?.label === "HIGH") requestMoveRef.current("high_load");
       } catch {}
@@ -243,6 +256,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
         setCurrentProblem(p);
         setCode(p.starter_code);
         setLastResult(null);
+        setSubmitFailed(false);
         setLocalRun(null);
       })
       .catch(() => {});
@@ -330,6 +344,18 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       const update = engine.shareable();
       if (update) postJSON("/on-device/calibration", update).catch(() => {});
     }
+  }
+
+  function setDeviceShare(share: boolean) {
+    engine.setShare(share);
+    saveStore(userId, engine.store);
+    setDeviceInfo(deviceInfoOf(engine));
+  }
+
+  function forgetDevice() {
+    forgetStore(userId);
+    engine.reset(emptyStore());
+    setDeviceInfo(deviceInfoOf(engine));
   }
 
   function handleCodeChange(next: string) {
@@ -465,6 +491,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       setItemView(v);
       setItemType(t);
       setLastResult(null);
+      setSubmitFailed(false);
       setLocalRun(null);
       let starter: string | null = null;
       if (t === "parsons") {
@@ -494,6 +521,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
+      setSubmitFailed(false);
       setLocalRun(null);
     } catch {}
   }
@@ -539,6 +567,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   async function handleSubmit() {
     if (!currentProblem || !sessionId) return;
     setSubmitting(true);
+    setSubmitFailed(false);
     setLocalRun(null);
     tlog("run_code", {
       code_len: code.length,
@@ -570,7 +599,9 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
         requestMove("wrong_answer");
       }
     } catch (err) {
-      setLastResult({ correct: false, tests_passed: 0, tests_total: 0, errors: [errorMessage(err)], next_problem_id: null });
+      console.warn("Submit failed:", errorMessage(err));
+      setLastResult(null);
+      setSubmitFailed(true);
     } finally {
       setSubmitting(false);
     }
@@ -588,11 +619,12 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
           ? `/problems/${nextId}`
           : `/problems/next/${sessionId}?language=${currentProblem?.language ?? language}${harder ? "&harder=true" : ""}`,
       );
-      setProblemFetchedAt(Date.now());
+      setProblemFetchedAt(nowMs());
       resetItem();
       setCurrentProblem(p);
       setCode(p.starter_code);
       setLastResult(null);
+      setSubmitFailed(false);
       setLocalRun(null);
     } catch {}
   }
@@ -615,21 +647,21 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   const ready = Boolean(sessionId);
 
   if (!ready) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-gray-400 text-lg">Initializing session...</div>
-      </div>
-    );
+    return <PageMessage>Initializing session…</PageMessage>;
   }
 
+  const suggestionCopy = suggestion ? suggestionFor(suggestion) : null;
+  const nextReady = Boolean(lastResult?.correct && lastResult.next_problem_id);
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="flex min-h-screen flex-col">
       <Navbar />
       {banner}
 
-      <div className="flex-1 flex">
-        {/* Left sidebar — problem list */}
-        <aside className="w-56 bg-slate-800/50 border-r border-slate-700 p-4 overflow-y-auto hidden lg:block">
+      {/* From 1280 px: three columns. Below: gauge strip, problems row, work, then help. */}
+      <div className="flex-1 xl:grid xl:grid-cols-[280px_minmax(0,1fr)_320px]">
+        <aside aria-label="Load and problems" className="border-b border-line xl:border-b-0 xl:border-r">
+          {showLoad && <LoadGauge load={load} history={loadHistory} />}
           <ProblemSidebar
             problems={problems}
             solvedIds={solvedIds}
@@ -638,58 +670,32 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
           />
         </aside>
 
-        {/* Main area — two columns */}
-        <main id="main" tabIndex={-1} className="outline-none flex-1 flex flex-col lg:flex-row gap-4 p-4 overflow-y-auto">
-          {/* Left column: problem + editor */}
-          <div className="flex-[3] space-y-4 min-w-0">
+        <main id="main" tabIndex={-1} className="min-w-0 bg-surface px-4 py-8 outline-none md:px-8">
+          <div className="mx-auto max-w-[840px] space-y-6">
             <div
               ref={descriptionRef}
               onPointerEnter={() => rereadRef.current?.pointerEnter(Date.now())}
               onPointerLeave={() => rereadRef.current?.pointerLeave(Date.now())}
-              className="bg-slate-800 rounded-xl p-5 border border-slate-700"
             >
-              <LanguagePicker
-                value={language}
-                onChange={(l) => {
-                  if (currentProblem?.move_on_at_ms != null) return; // not during an anchor trial
-                  saveLanguage(l);
-                  setLanguage(l);
-                }}
+              <ProblemDescription
+                problem={currentProblem}
+                aside={
+                  <LanguagePicker
+                    value={language}
+                    onChange={(l) => {
+                      if (currentProblem?.move_on_at_ms != null) return; // not during an anchor trial
+                      saveLanguage(l);
+                      setLanguage(l);
+                    }}
+                  />
+                }
               />
-              <ProblemDescription problem={currentProblem} />
             </div>
 
-            {suggestion && suggestionFor(suggestion) && (
-              <div
-                role="status"
-                data-testid="policy-suggestion"
-                className="bg-indigo-950/60 rounded-xl p-4 border border-indigo-700/60 flex items-start gap-4"
-              >
-                <div className="flex-1">
-                  <div className="text-sm font-semibold text-indigo-200">{suggestionFor(suggestion)!.title}</div>
-                  <div className="text-xs text-indigo-300/80 mt-1">{suggestionFor(suggestion)!.body}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => answerSuggestion(true)}
-                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium"
-                >
-                  {suggestionFor(suggestion)!.accept}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => answerSuggestion(false)}
-                  className="px-3 py-1.5 text-indigo-300 hover:text-white text-sm"
-                >
-                  No thanks
-                </button>
-              </div>
-            )}
-
-            <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-              {currentProblem && currentProblem.move_on_at_ms == null && (
-                <div className="flex items-center gap-1 mb-3 flex-wrap" role="group" aria-label="Practice as">
-                  <span className="text-xs text-gray-400 mr-1">Practice as:</span>
+            {currentProblem && currentProblem.move_on_at_ms == null && (
+              <div role="group" aria-label="Practice as" className="flex flex-wrap items-center gap-2">
+                <span className="w-full text-small text-dust sm:mr-1 sm:w-auto">Practice as</span>
+                <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
                   {(Object.keys(ITEM_TYPE_LABELS) as ItemType[]).map((t) => (
                     <button
                       key={t}
@@ -697,27 +703,39 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                       aria-pressed={itemType === t}
                       onClick={() => presentAs(t)}
                       disabled={!sessionReady}
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium ${
-                        itemType === t ? "bg-blue-600 text-white" : "bg-slate-700 text-gray-300 hover:bg-slate-600"
-                      }`}
+                      className={`chip justify-center ${itemType === t ? "chip-on" : ""}`}
                     >
                       {ITEM_TYPE_LABELS[t]}
                     </button>
                   ))}
-                  {itemType === "faded" && itemView?.level != null && (
-                    <span className="ml-2 flex items-center gap-1 text-xs text-gray-400">
-                      Blanked steps: {itemView.level} of {itemView.max_level}
-                      <button type="button" aria-label="Fewer blanks" disabled={itemView.level <= 1}
-                        onClick={() => presentAs("faded", itemView.level! - 1)}
-                        className="px-1.5 bg-slate-700 rounded disabled:opacity-30">−</button>
-                      <button type="button" aria-label="More blanks" disabled={itemView.level >= itemView.max_level}
-                        onClick={() => presentAs("faded", itemView.level! + 1)}
-                        className="px-1.5 bg-slate-700 rounded disabled:opacity-30">+</button>
-                    </span>
-                  )}
                 </div>
-              )}
+                {itemType === "faded" && itemView?.level != null && (
+                  <span className="flex items-center gap-2 text-small text-dust">
+                    Blanked steps: {itemView.level} of {itemView.max_level}
+                    <button
+                      type="button"
+                      aria-label="Fewer blanks"
+                      disabled={itemView.level <= 1}
+                      onClick={() => presentAs("faded", itemView.level! - 1)}
+                      className="chip w-10 justify-center disabled:opacity-60"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="More blanks"
+                      disabled={itemView.level >= itemView.max_level}
+                      onClick={() => presentAs("faded", itemView.level! + 1)}
+                      className="chip w-10 justify-center disabled:opacity-60"
+                    >
+                      +
+                    </button>
+                  </span>
+                )}
+              </div>
+            )}
 
+            <div>
               {itemView && isStudyOnly(itemType) ? (
                 <WorkedExample
                   key={`${itemView.problem_id}:${itemType}`}
@@ -734,158 +752,177 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                   }}
                 />
               ) : (
-                <CodeEditor
-                  value={code}
-                  onChange={handleCodeChange}
-                  onKeystrokeMetrics={onKeystrokeMetrics}
-                  language={currentProblem?.language ?? "javascript"}
-                />
+                <>
+                  <p aria-hidden="true" className="mb-2 text-small font-semibold text-chalk">
+                    Code editor
+                  </p>
+                  <CodeEditor
+                    value={code}
+                    onChange={handleCodeChange}
+                    onKeystrokeMetrics={onKeystrokeMetrics}
+                    language={currentProblem?.language ?? "javascript"}
+                  />
+                </>
               )}
+            </div>
 
-              {!isStudyOnly(itemType) && (
-              <div className="flex items-center gap-3 mt-4 flex-wrap">
+            {!isStudyOnly(itemType) && (
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={handleRunTests}
                   disabled={runningLocal || submitting}
                   title="Runs the visible tests in your browser. Doesn't count as a submission."
-                  className="px-5 py-2 bg-slate-600 hover:bg-slate-500 disabled:opacity-50 text-white rounded-lg font-medium transition"
+                  className="btn-secondary flex-1 sm:flex-none"
                 >
                   {runningLocal ? "Running..." : "Run tests"}
                 </button>
-
                 <button
                   type="button"
                   onClick={handleSubmit}
                   disabled={submitting}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg font-medium transition"
+                  className={`${nextReady ? "btn-secondary" : "btn-primary"} flex-1 sm:flex-none`}
                 >
                   {submitting ? "Running..." : "Submit"}
                 </button>
-
-                {/* Always rendered, so screen readers announce the result when it appears. */}
-                <div
-                  role="status"
-                  data-testid="submit-result"
-                  className={
-                    lastResult
-                      ? `text-sm font-medium ${lastResult.correct ? "text-green-400" : "text-red-400"}`
-                      : "sr-only"
-                  }
-                >
-                  {lastResult && (
-                    <>
-                      {lastResult.correct
-                        ? `Correct! (${lastResult.tests_passed}/${lastResult.tests_total} tests passed)`
-                        : `Wrong (${lastResult.tests_passed}/${lastResult.tests_total} passed)`}
-                      {lastResult.hidden_total ? (
-                        <span className="ml-1 font-normal text-gray-400">
-                          incl. hidden {lastResult.hidden_passed ?? 0}/{lastResult.hidden_total}
-                        </span>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-
-                {moveOnIn !== null && !lastResult?.correct && (
-                  moveOnIn > 0 ? (
-                    <span className="text-xs text-gray-400">Stuck? You can move on in {formatRemaining(moveOnIn)}.</span>
+                {moveOnIn !== null &&
+                  !lastResult?.correct &&
+                  (moveOnIn > 0 ? (
+                    <span className="flex items-center gap-2 text-ui text-chalk">
+                      <ClockIcon className="text-dust" />
+                      Stuck? You can move on in {formatRemaining(moveOnIn)}.
+                    </span>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => loadNextProblem()}
-                      className="px-4 py-2 bg-slate-600 hover:bg-slate-500 text-white rounded-lg text-sm font-medium transition"
-                    >
+                    <button type="button" onClick={() => loadNextProblem()} className="btn-secondary">
                       Move on
                     </button>
-                  )
-                )}
-
-                {lastResult?.correct && lastResult.next_problem_id && (
-                  <button
-                    type="button"
-                    onClick={() => loadNextProblem()}
-                    className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition"
-                  >
-                    Next Problem
-                  </button>
-                )}
+                  ))}
               </div>
-              )}
+            )}
 
-              {localRun && (
-                <div className="mt-3 p-3 bg-slate-900/60 border border-slate-700 rounded-lg" aria-live="polite">
-                  <div className="text-xs font-semibold mb-1 text-gray-300">
-                    Local run: {localRun.passed}/{localRun.total} visible tests passed
-                    <span className="ml-2 font-normal text-gray-400">(not submitted)</span>
-                  </div>
-                  {localRun.fatal && <div className="text-xs text-red-300 font-mono">{localRun.fatal}</div>}
+            {localRun && (
+              <div aria-live="polite">
+                <Banner
+                  tone="info"
+                  className="px-0"
+                  title={
+                    <>
+                      <span className="font-semibold">
+                        Local run: {localRun.passed}/{localRun.total} visible tests passed
+                      </span>{" "}
+                      (not submitted)
+                    </>
+                  }
+                >
+                  {localRun.fatal && <div className="mt-1 font-mono text-small text-chalk">{localRun.fatal}</div>}
                   {localRun.outcomes.map((o, i) =>
                     o.pass ? null : (
-                      <div key={i} className="text-xs text-red-300 font-mono">
-                        Test {i + 1}: {o.error ?? `expected ${JSON.stringify(currentProblem?.test_cases[i]?.expected)}, got ${o.got}`}
+                      <div key={i} className="mt-1 font-mono text-small text-chalk">
+                        Test {i + 1}:{" "}
+                        {o.error ?? `expected ${JSON.stringify(currentProblem?.test_cases[i]?.expected)}, got ${o.got}`}
                       </div>
-                    )
+                    ),
                   )}
-                </div>
-              )}
+                </Banner>
+              </div>
+            )}
 
-              {lastResult && lastResult.errors.length > 0 && (
-                <div className="mt-3 p-3 bg-red-950/50 border border-red-800/50 rounded-lg">
-                  <div className="text-xs text-red-400 font-semibold mb-1">Errors:</div>
+            {/* Always rendered, so screen readers announce the result when it appears. */}
+            <div role="status" data-testid="submit-result" className={lastResult || submitFailed ? "" : "sr-only"}>
+              {submitFailed && (
+                <Banner tone="error" title="We couldn’t check your answer.">
+                  <p className="text-small text-chalk">Your code is still here. Try Submit again in a moment.</p>
+                </Banner>
+              )}
+              {lastResult && (
+                <Banner
+                  tone={lastResult.correct ? "correct" : "wrong"}
+                  title={
+                    <>
+                      <span className="font-semibold">
+                        {lastResult.correct
+                          ? `Correct! (${lastResult.tests_passed}/${lastResult.tests_total} tests passed)`
+                          : `Wrong (${lastResult.tests_passed}/${lastResult.tests_total} passed)`}
+                      </span>
+                      {lastResult.hidden_total ? (
+                        <> incl. hidden {lastResult.hidden_passed ?? 0}/{lastResult.hidden_total}</>
+                      ) : null}
+                    </>
+                  }
+                  action={
+                    nextReady ? (
+                      <button type="button" onClick={() => loadNextProblem()} className="btn-primary -my-1">
+                        Next Problem
+                      </button>
+                    ) : undefined
+                  }
+                >
                   {lastResult.errors.map((e, i) => (
-                    <div key={i} className="text-xs text-red-300 font-mono">{e}</div>
+                    <div key={i} className="mt-1 whitespace-pre-wrap break-words font-mono text-small text-chalk">
+                      {e}
+                    </div>
                   ))}
-                </div>
+                </Banner>
               )}
             </div>
 
+            {suggestion && suggestionCopy && (
+              <div
+                role="status"
+                data-testid="policy-suggestion"
+                className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-panel border border-butter px-5 py-4"
+              >
+                <BulbIcon className="text-butter" />
+                <div className="min-w-[200px] flex-1">
+                  <div className="font-head text-heading font-bold text-chalk">{suggestionCopy.title}</div>
+                  <div className="text-small text-dust">{suggestionCopy.body}</div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => answerSuggestion(true)} className="btn-primary">
+                    {suggestionCopy.accept}
+                  </button>
+                  <button type="button" onClick={() => answerSuggestion(false)} className="btn-text">
+                    No thanks
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Effort rating: the same Paas prompt, on demand */}
-            <div className="bg-slate-800 rounded-xl p-4 border border-slate-700 flex items-center gap-4">
-              <span className="text-sm text-gray-400 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <span className="text-small text-dust">
                 We&apos;ll ask how hard you&apos;re working every few minutes. You can also tell us any time.
               </span>
               <button
                 type="button"
                 onClick={() => openProbe("manual")}
                 disabled={!sessionReady || probe !== null}
-                className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-sm text-white rounded-lg transition"
+                className={probe !== null ? "btn-off" : "btn-secondary"}
               >
                 Rate my effort
               </button>
             </div>
           </div>
+        </main>
 
-          {/* Right column: gauge + hints + webcam */}
-          <div className="flex-[1.5] space-y-4 min-w-[280px]">
-            {showLoad && (
-              <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-                <h3 className="text-xs font-semibold text-gray-400 uppercase mb-3">Cognitive Load</h3>
-                <LoadGauge load={load} />
-              </div>
-            )}
-
-            {aiTutor && sessionId && currentProblem && (
-              <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-                <AiTutorPanel
-                  key={currentProblem.id}
-                  sessionId={sessionId}
-                  problemId={currentProblem.id}
-                  code={code}
-                  errors={tutorErrors(lastResult)}
-                />
-              </div>
-            )}
-
-            <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
-              <HintPanel
-                key={currentProblem?.id ?? "none"}
-                revealTo={hintFloor}
-                hints={currentProblem?.hints || []}
-                onHintOpen={(hintId) => tlog("hint_open", { hint_id: hintId, problem_id: currentProblem?.id })}
-              />
-            </div>
-
+        {/* Help: AI tutor first (its error message says "use the hints below"), then hints, then webcam. */}
+        <aside aria-label="Help" className="grid gap-x-8 px-4 pb-8 md:grid-cols-2 md:px-8 xl:block xl:px-6">
+          {aiTutor && sessionId && currentProblem && (
+            <AiTutorPanel
+              key={`ai:${currentProblem.id}`}
+              sessionId={sessionId}
+              problemId={currentProblem.id}
+              code={code}
+              errors={tutorErrors(lastResult)}
+            />
+          )}
+          <HintPanel
+            key={`hints:${currentProblem?.id ?? "none"}`}
+            revealTo={hintFloor}
+            hints={currentProblem?.hints || []}
+            onHintOpen={(hintId) => tlog("hint_open", { hint_id: hintId, problem_id: currentProblem?.id })}
+          />
+          <div className="md:col-span-2">
             <WebcamPanel
               enabled={consentWebcam}
               onEnabledChange={(on) => {
@@ -903,19 +940,11 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
               studyAllowed={consent.webcam}
               onFeatures={onWebcamFeatures}
               device={deviceInfo}
-              onShareChange={(share) => {
-                engine.store.share = share;
-                saveStore(userId, engine.store);
-                setDeviceInfo(deviceInfoOf(engine));
-              }}
-              onForget={() => {
-                forgetStore(userId);
-                engine.store = emptyStore();
-                setDeviceInfo(deviceInfoOf(engine));
-              }}
+              onShareChange={setDeviceShare}
+              onForget={forgetDevice}
             />
           </div>
-        </main>
+        </aside>
       </div>
       {probe && <EffortProbe key={probe.promptedAt} trigger={probe.trigger} onAnswer={answerProbe} />}
     </div>

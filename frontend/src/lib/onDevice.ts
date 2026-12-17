@@ -313,6 +313,16 @@ export class OnDeviceEngine {
 
   constructor(public store: Stored) {}
 
+  /** Whether the blurred calibration update may be shared. */
+  setShare(share: boolean): void {
+    this.store.share = share;
+  }
+
+  /** Forgets everything this device learned. */
+  reset(store: Stored): void {
+    this.store = store;
+  }
+
   add(f: WebcamFeature): void {
     this.rows.push(f);
     const cutoff = f.ts_ms - LONGEST_MS - WINDOW_MS;

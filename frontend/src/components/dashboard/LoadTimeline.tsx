@@ -8,7 +8,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ReferenceArea,
+  ReferenceLine,
   ResponsiveContainer,
 } from "recharts";
 import { getJSON, errorMessage } from "../../lib/api";
@@ -52,71 +52,55 @@ export default function LoadTimeline({ sessionId }: LoadTimelineProps) {
   const points = current?.points ?? [];
   const error = current?.error ?? null;
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12 text-gray-400">
-        Loading timeline...
-      </div>
-    );
-  }
+  if (loading) return <p className="py-6 text-dust">Loading timeline...</p>;
+  if (error) return <p className="py-6 text-error">Could not load the timeline: {error}</p>;
+  if (points.length === 0) return <p className="py-6 text-dust">No load estimates for this session yet.</p>;
 
-  if (error) {
-    return (
-      <div className="flex items-center justify-center py-12 text-red-400">
-        Error: {error}
-      </div>
-    );
-  }
-
-  if (points.length === 0) {
-    return (
-      <div className="flex items-center justify-center py-12 text-gray-400">
-        No timeline data for this session.
-      </div>
-    );
-  }
-
+  const last = points[points.length - 1];
   return (
-    <ResponsiveContainer width="100%" height={300}>
-      <LineChart data={points} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-
-        {/* Zone reference areas */}
-        <ReferenceArea y1={0} y2={0.33} fill="#22c55e" fillOpacity={0.1} label="" />
-        <ReferenceArea y1={0.33} y2={0.66} fill="#f59e0b" fillOpacity={0.1} label="" />
-        <ReferenceArea y1={0.66} y2={1.0} fill="#ef4444" fillOpacity={0.1} label="" />
-
-        <XAxis
-          dataKey="seconds"
-          stroke="#94a3b8"
-          tick={{ fill: "#94a3b8", fontSize: 12 }}
-          label={{ value: "Seconds", position: "insideBottomRight", offset: -5, fill: "#94a3b8" }}
-        />
-        <YAxis
-          domain={[0, 1]}
-          stroke="#94a3b8"
-          tick={{ fill: "#94a3b8", fontSize: 12 }}
-          label={{ value: "Load Score", angle: -90, position: "insideLeft", fill: "#94a3b8" }}
-        />
-        <Tooltip
-          contentStyle={{
-            backgroundColor: "#1e293b",
-            border: "1px solid #334155",
-            borderRadius: "0.5rem",
-            color: "#e2e8f0",
-          }}
-          formatter={(value) => [Number(value ?? 0).toFixed(3), "Load Score"]}
-          labelFormatter={(label) => `${Number(label).toFixed(1)}s`}
-        />
-        <Line
-          type="monotone"
-          dataKey="load_score"
-          stroke="#3b82f6"
-          strokeWidth={2}
-          dot={{ r: 2, fill: "#3b82f6" }}
-          activeDot={{ r: 5 }}
-        />
-      </LineChart>
-    </ResponsiveContainer>
+    <figure>
+      <ResponsiveContainer width="100%" height={260}>
+        <LineChart data={points} margin={{ top: 10, right: 16, left: 0, bottom: 4 }}>
+          <CartesianGrid stroke="#345045" vertical={false} />
+          <ReferenceLine y={0.33} stroke="#7C9788" strokeDasharray="3 4" />
+          <ReferenceLine y={0.66} stroke="#7C9788" strokeDasharray="3 4" />
+          <XAxis
+            dataKey="seconds"
+            type="number"
+            domain={["dataMin", "dataMax"]}
+            stroke="#7C9788"
+            tick={{ fill: "#B3C2B7", fontSize: 12 }}
+            tickFormatter={(s) => `${Math.round(Number(s) / 60)} min`}
+          />
+          <YAxis
+            domain={[0, 1]}
+            ticks={[0.165, 0.5, 0.83]}
+            stroke="#7C9788"
+            width={64}
+            tick={{ fill: "#B3C2B7", fontSize: 12 }}
+            tickFormatter={(v) => (Number(v) < 0.33 ? "Low" : Number(v) < 0.66 ? "Medium" : "High")}
+          />
+          <Tooltip
+            contentStyle={{ backgroundColor: "#1B2D26", border: "1px solid #7C9788", borderRadius: 8, color: "#F3F1E7" }}
+            labelStyle={{ color: "#B3C2B7" }}
+            formatter={(value) => [Number(value ?? 0).toFixed(2), "Load"]}
+            labelFormatter={(label) => `${(Number(label) / 60).toFixed(1)} min`}
+          />
+          <Line
+            type="monotone"
+            dataKey="load_score"
+            stroke="#F3D67C"
+            strokeWidth={2}
+            dot={{ r: 2.5, fill: "#F3D67C", strokeWidth: 0 }}
+            activeDot={{ r: 5 }}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+      <figcaption className="sr-only">
+        Estimated load over {Math.round(last.seconds / 60)} minutes, {points.length} estimates, last one{" "}
+        {last.load_score.toFixed(2)}.
+      </figcaption>
+    </figure>
   );
 }

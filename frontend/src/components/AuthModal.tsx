@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { errorMessage } from "../lib/api";
+import { Banner, TickArc } from "./ui";
 
 export default function AuthModal() {
   const { login, register } = useAuth();
@@ -30,34 +31,40 @@ export default function AuthModal() {
     }
   }
 
+  const tabClass = (on: boolean) =>
+    `flex-1 min-h-[44px] rounded-control text-small font-semibold transition-colors duration-150 ${
+      on ? "bg-ledge text-chalk shadow-[inset_0_-3px_0_#F3D67C]" : "text-dust hover:text-chalk"
+    }`;
+
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+    <div className="flex min-h-screen flex-wrap items-center justify-center gap-x-24 gap-y-10 bg-board px-4 py-10">
+      <div className="hidden flex-col items-center text-center lg:flex" aria-hidden="true">
+        <TickArc score100={50} color="#F3D67C" track="#2C4439" size={540} strokeWidth={5} />
+        <p className="mt-6 font-head text-[28px] font-semibold leading-[37px] text-chalk">
+          Coding practice that adapts
+          <br />
+          to how hard you are thinking.
+        </p>
+      </div>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="bg-slate-800 rounded-xl p-8 w-full max-w-md shadow-2xl border border-slate-700"
+        className="w-full max-w-[440px] rounded-panel border border-line bg-surface p-8 shadow-float"
       >
-        <h2 id="auth-title" className="text-2xl font-bold text-center mb-6 text-white">Adaptive Load Tutor</h2>
+        <h1 id="auth-title" className="mb-6 text-center font-head text-title font-bold text-chalk">
+          Adaptive Load Tutor
+        </h1>
 
-        <div className="flex mb-6 bg-slate-900 rounded-lg p-1" role="group" aria-label="Account">
-          <button
-            type="button"
-            aria-pressed={tab === "login"}
-            onClick={() => setTab("login")}
-            className={`flex-1 py-2 rounded-md text-sm font-medium transition ${
-              tab === "login" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
-            }`}
-          >
+        <div className="mb-6 flex rounded-inset bg-board p-1" role="group" aria-label="Account">
+          <button type="button" aria-pressed={tab === "login"} onClick={() => setTab("login")} className={tabClass(tab === "login")}>
             Login
           </button>
           <button
             type="button"
             aria-pressed={tab === "register"}
             onClick={() => setTab("register")}
-            className={`flex-1 py-2 rounded-md text-sm font-medium transition ${
-              tab === "register" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
-            }`}
+            className={tabClass(tab === "register")}
           >
             Register
           </button>
@@ -65,7 +72,7 @@ export default function AuthModal() {
 
         <form onSubmit={handleSubmit} className="space-y-4" aria-busy={loading}>
           {tab === "register" && (
-            <label className="block text-sm text-gray-300">
+            <label className="label">
               Display name
               <input
                 type="text"
@@ -74,11 +81,11 @@ export default function AuthModal() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 required
-                className="mt-1 w-full px-4 py-2.5 bg-slate-900 border border-slate-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+                className="field mt-2 font-normal"
               />
             </label>
           )}
-          <label className="block text-sm text-gray-300">
+          <label className="label">
             Email
             <input
               type="email"
@@ -87,10 +94,11 @@ export default function AuthModal() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="mt-1 w-full px-4 py-2.5 bg-slate-900 border border-slate-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+              aria-invalid={error ? true : undefined}
+              className={`field mt-2 font-normal ${error ? "border-error" : ""}`}
             />
           </label>
-          <label className="block text-sm text-gray-300">
+          <label className="label">
             Password
             <input
               type="password"
@@ -99,17 +107,14 @@ export default function AuthModal() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="mt-1 w-full px-4 py-2.5 bg-slate-900 border border-slate-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+              aria-invalid={error ? true : undefined}
+              className={`field mt-2 font-normal ${error ? "border-error" : ""}`}
             />
           </label>
 
-          {error && <div role="alert" className="text-red-400 text-sm">{error}</div>}
+          {error && <Banner role="alert" tone="error" title={error} />}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg font-medium transition"
-          >
+          <button type="submit" disabled={loading} className="btn-primary w-full">
             {loading ? (tab === "login" ? "Signing in…" : "Creating account…") : tab === "login" ? "Sign In" : "Create Account"}
           </button>
         </form>

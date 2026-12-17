@@ -6,14 +6,13 @@ import ConsentForm from "../components/ConsentForm";
 import Navbar from "../components/Navbar";
 import Tutor from "../components/Tutor";
 import StudyBanner from "../components/StudyBanner";
-import StudyFlow from "../components/StudyFlow";
+import StudyFlow, { StudySteps } from "../components/StudyFlow";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { PageMessage } from "../components/ui";
 import { useConsentState } from "../lib/consent";
 import { useStudyState } from "../lib/study";
 
-function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen flex items-center justify-center text-gray-400">{children}</div>;
-}
+const Centered = PageMessage;
 
 export default function Page() {
   const { isAuthenticated, loading } = useAuth();
@@ -32,11 +31,11 @@ export default function Page() {
     return (
       <>
         <Navbar />
-        <main id="main" tabIndex={-1} className="outline-none max-w-2xl mx-auto px-4 py-10">
+        <main id="main" tabIndex={-1} className="mx-auto max-w-[1240px] px-4 py-10 outline-none md:px-8">
           {declined ? (
             <div className="space-y-3">
-              <h1 className="text-2xl font-bold text-white">You chose not to take part</h1>
-              <p className="text-gray-300">
+              <h1 className="font-head text-display font-bold text-chalk">You chose not to take part</h1>
+              <p className="max-w-[68ch] text-chalk">
                 Nothing about your activity is recorded. If you change your mind, you can review the study
                 information again below. To remove your account, go to Privacy &amp; data.
               </p>
@@ -58,7 +57,8 @@ export default function Page() {
     return (
       <>
         <Navbar />
-        <main id="main" tabIndex={-1} className="outline-none max-w-3xl mx-auto px-4 py-10">
+        <StudySteps stage={study.state.stage} />
+        <main id="main" tabIndex={-1} className="mx-auto max-w-[1240px] px-4 py-10 outline-none md:px-8">
           <StudyFlow state={study.state} onChange={study.setState} />
         </main>
       </>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { errorMessage } from "../lib/api";
+import { Banner, ClockIcon } from "./ui";
 import { finishLearning, formatRemaining, msUntil, type StudyState } from "../lib/study";
 
 /** Shown above the tutor during a study's learning phase. */
@@ -32,10 +33,13 @@ export default function StudyBanner({
     <div
       role="region"
       aria-label="Study progress"
-      className="flex items-center gap-4 flex-wrap px-4 py-3 bg-indigo-950/60 border-b border-indigo-800/60 text-sm"
+      className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-surface px-4 py-3 md:px-6"
     >
-      <span className="text-indigo-200 font-medium">Learning phase</span>
-      <span className="text-gray-300">
+      <span className="flex items-center gap-2 text-ui font-semibold text-chalk">
+        <ClockIcon className="text-butter" />
+        Learning phase
+      </span>
+      <span className="text-ui text-chalk">
         {remaining > 0
           ? `Work on the problems for at least ${formatRemaining(remaining)} more.`
           : "You can carry on, or finish when you're ready."}
@@ -53,11 +57,11 @@ export default function StudyBanner({
             setSaving(false);
           }
         }}
-        className="ml-auto px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg font-medium"
+        className={`ml-auto ${remaining > 0 ? "btn-off" : "btn-primary"}`}
       >
         Finish learning phase
       </button>
-      {error && <span className="text-red-400" role="alert">{error}</span>}
+      {error && <Banner role="alert" tone="error" title={error} className="w-full" />}
     </div>
   );
 }

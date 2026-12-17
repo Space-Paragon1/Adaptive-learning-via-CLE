@@ -68,7 +68,7 @@ test("register, run tests locally, submit, and rate effort", async ({ page }) =>
   await register(page, email);
 
   // A first problem is served once the session exists.
-  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
   const title = await currentTitle(page);
   const editor = page.getByLabel("Code editor");
   // No experiment running: the default experience shows the load gauge.
@@ -126,7 +126,7 @@ test("without telemetry consent the tutor works and sends no events", async ({ p
     if (r.url().endsWith("/events/batch")) eventPosts++;
   });
   await register(page, `student5-${Date.now()}@example.com`, { telemetry: false });
-  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
   await page.getByLabel("Code editor").fill("function f() {}");
   await page.waitForTimeout(3_000);
   expect(eventPosts).toBe(0);
@@ -252,7 +252,7 @@ test("an experiment arm decides whether the learner sees the load gauge", async 
 
   try {
     await register(page, `arm-${Date.now()}@example.com`);
-    await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Cognitive Load" })).toHaveCount(0);
 
     const results = await (await api.get(`/experiments/${expId}/results`)).json();

@@ -8,6 +8,7 @@ import ConsentForm from "../../components/ConsentForm";
 import { useAuth } from "../../context/AuthContext";
 import { API_BASE, deleteJSON, errorMessage } from "../../lib/api";
 import { useConsentState } from "../../lib/consent";
+import { Banner } from "../../components/ui";
 
 export default function PrivacyPage() {
   const { isAuthenticated, loading, logout } = useAuth();
@@ -55,70 +56,84 @@ export default function PrivacyPage() {
     }
   }
 
+  const failed = message !== null && /failed/i.test(message);
+  const dataRow = (title: string, body: string, button: React.ReactNode) => (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line py-4">
+      <div>
+        <h3 className="text-ui font-semibold text-chalk">{title}</h3>
+        <p className="text-small text-dust">{body}</p>
+      </div>
+      {button}
+    </div>
+  );
+
+  const yourData = (
+    <>
+      <div role="status">
+        {message && <Banner tone={failed ? "error" : "correct"} title={message} />}
+      </div>
+      <section aria-labelledby="your-data-title">
+        <h2 id="your-data-title" className="heading mb-3">
+          Your data
+        </h2>
+        {dataRow(
+          "Get a copy",
+          "Everything we hold about you, as one JSON file.",
+          <button type="button" onClick={download} disabled={busy} className="btn-secondary">
+            Download my data
+          </button>,
+        )}
+        {dataRow(
+          "Delete study data",
+          "Removes your activity and answers. Your account stays.",
+          <button type="button" onClick={() => deleteData(false)} disabled={busy} className="btn-delete">
+            Delete my study data
+          </button>,
+        )}
+        {dataRow(
+          "Delete everything",
+          "Removes your account and all of its data. You can’t undo this.",
+          <button type="button" onClick={() => deleteData(true)} disabled={busy} className="btn-delete">
+            Delete my account
+          </button>,
+        )}
+      </section>
+    </>
+  );
+
   return (
     <>
       <Navbar />
-      <main id="main" tabIndex={-1} className="outline-none max-w-2xl mx-auto px-4 py-10 space-y-10">
-        {loading ? (
-          <p className="text-gray-400">Loading...</p>
-        ) : !isAuthenticated ? (
-          <p className="text-gray-300">
-            <Link href="/" className="text-blue-400 hover:underline">Log in</Link> to manage your choices and your data.
+      <main id="main" tabIndex={-1} className="mx-auto max-w-[1240px] space-y-8 px-4 py-10 outline-none md:px-8">
+        <div>
+          <h1 className="font-head text-display font-bold text-chalk">Privacy &amp; data</h1>
+          <p className="mt-2 text-body text-dust">
+            Change what the study may collect, get a copy of your data, or delete it.
           </p>
+        </div>
+        {loading ? (
+          <p className="text-dust">Loading...</p>
+        ) : !isAuthenticated ? (
+          <p className="text-chalk">
+            <Link href="/" className="link">
+              Log in
+            </Link>{" "}
+            to manage your choices and your data.
+          </p>
+        ) : state ? (
+          <ConsentForm
+            key={state.consent?.created_at ?? "none"}
+            layout="privacy"
+            initial={state.consent ?? undefined}
+            submitLabel="Save my choices"
+            onSaved={(s) => {
+              setState(s);
+              setMessage("Your choices have been saved.");
+            }}
+            belowChoices={yourData}
+          />
         ) : (
-          <>
-            <section>
-              {state ? (
-                <ConsentForm
-                  key={state.consent?.created_at ?? "none"}
-                  initial={state.consent ?? undefined}
-                  submitLabel="Save my choices"
-                  onSaved={(s) => {
-                    setState(s);
-                    setMessage("Your choices have been saved.");
-                  }}
-                />
-              ) : (
-                <p className="text-gray-400">Loading...</p>
-              )}
-            </section>
-
-            {message && (
-              <p className="text-sm text-blue-300" role="status">
-                {message}
-              </p>
-            )}
-
-            <section className="space-y-3">
-              <h2 className="text-xl font-semibold text-white">Your data</h2>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={download}
-                  disabled={busy}
-                  className="px-4 py-2 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white rounded-lg text-sm"
-                >
-                  Download my data
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteData(false)}
-                  disabled={busy}
-                  className="px-4 py-2 bg-red-900 hover:bg-red-800 disabled:opacity-50 text-white rounded-lg text-sm"
-                >
-                  Delete my study data
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteData(true)}
-                  disabled={busy}
-                  className="px-4 py-2 bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white rounded-lg text-sm"
-                >
-                  Delete my account
-                </button>
-              </div>
-            </section>
-          </>
+          <p className="text-dust">Loading...</p>
         )}
       </main>
     </>

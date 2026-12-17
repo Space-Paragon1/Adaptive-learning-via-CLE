@@ -199,6 +199,31 @@ test("a Parsons problem can be solved with the keyboard alone, and each move is 
   await expect(page.getByTestId("submit-result")).toContainText(/Correct!/);
 });
 
+test("a Parsons problem can be solved by dragging lines with the mouse", async ({ page }) => {
+  await registerToConsent(page, `parsons-drag-${Date.now()}@example.com`);
+  await consent(page);
+  await page.getByRole("button", { name: "Sum of Two Numbers" }).click();
+  await expect(page.getByRole("heading", { name: "Sum of Two Numbers" })).toBeVisible();
+  await page.getByRole("button", { name: "Parsons" }).click();
+  const board = page.getByTestId("parsons-board");
+  const want = ["function sum(a, b) {", "return a + b;", "}"];
+  await expect(board.locator("li")).toHaveCount(want.length);
+  const lines = async () => (await board.locator("li > span:nth-child(2)").allInnerTexts()).map((t) => t.trim());
+
+  let drags = 0;
+  for (let target = 0; target < want.length; target++) {
+    const at = (await lines()).indexOf(want[target], target);
+    if (at === target) continue;
+    await board.locator("li").nth(at).dragTo(board.locator("li").nth(target));
+    drags++;
+    await expect.poll(async () => (await lines())[target]).toBe(want[target]);
+  }
+  test.skip(drags === 0, "the server served the lines already in order");
+  expect(await lines()).toEqual(want);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByTestId("submit-result")).toContainText(/Correct!/);
+});
+
 test("the effort prompt's timeout stops once the learner starts using it (WCAG 2.2.1)", async ({ page }) => {
   await page.clock.install();
   await registerToConsent(page, `probe-${Date.now()}@example.com`);

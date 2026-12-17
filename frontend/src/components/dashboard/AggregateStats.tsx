@@ -19,21 +19,16 @@ const cards = [
 
 export default function AggregateStats({ stats }: AggregateStatsProps) {
   const format = (key: string, value: number | null) =>
-    value == null ? "–" : key === "mean_load_score" ? value.toFixed(3) : value.toLocaleString();
+    value == null ? "–" : key === "mean_load_score" ? value.toFixed(2) : value.toLocaleString();
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <dl className="grid grid-cols-2 gap-y-4 border-y border-line py-5 lg:grid-cols-4">
       {cards.map(({ key, label }) => (
-        <div
-          key={key}
-          className="bg-slate-700 border border-slate-600 rounded-xl p-6 flex flex-col items-center justify-center"
-        >
-          <span className="text-3xl font-bold text-white">
-            {format(key, stats[key])}
-          </span>
-          <span className="mt-2 text-sm text-gray-300">{label}</span>
+        <div key={key} className="flex flex-col-reverse">
+          <dt className="text-small text-dust">{label}</dt>
+          <dd className="font-sans text-[32px] font-semibold leading-10 text-chalk">{format(key, stats[key])}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }

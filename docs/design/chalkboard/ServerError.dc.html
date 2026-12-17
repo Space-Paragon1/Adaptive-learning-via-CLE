@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Server error, whole page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Zilla+Slab:wght@600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#F3D67C}a:hover{color:#F3F1E7}
+:focus-visible{outline:3px solid #F3D67C;outline-offset:2px}
+select,input{font:inherit}
+input::placeholder{color:#B3C2B7;opacity:1}
+button,input,summary{font:inherit}
+button:not(:disabled),summary{cursor:pointer}
+summary::-webkit-details-marker{display:none}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</helmet>
+<div style="color-scheme: dark; position: relative; min-height: 620px; box-sizing: border-box; background: #14221D; color: #F3F1E7; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column; "><header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 28px; min-height: 60px; padding: 0 24px; border-bottom: 1px solid #345045"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px"><a href="#home" style="display: flex; align-items: center; gap: 10px; color: #F3F1E7; text-decoration: none; font-family: 'Zilla Slab', Rockwell, Georgia, serif; font-size: 20px; font-weight: 700; white-space: nowrap; padding: 8px 12px 8px 0"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#F3D67C" stroke-width="2.5" stroke-linecap="round"><path d="M4 19l3.500-1M7 10.500l3 2.500M14 6v4M21 10.500l-3 2.500" ></path><path d="M24 19l-3.500-1" stroke="#7C9788"></path></svg>Adaptive Load Tutor</a><a href="#p"  style="color: #B3C2B7; font-size: 14px; text-decoration: none; padding: 12px 0; box-shadow: none; white-space: nowrap">Privacy &amp; data</a></div><div style="display: flex; align-items: center; gap: 16px; font-size: 14px"><span>Alex</span><button type="button" style="min-height: 44px; padding: 0 4px; border: 0; background: none; color: #B3C2B7; font-size: 14px">Logout</button></div></header><main style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px"><div role="alert" style="max-width: 520px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 32px; border-radius: 10px; background: #1B2D26"><span style="color: #FFB3A8"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 2.500l7 12.500H2z"></path><path d="M9 7v3.500M9 12.800v.1"></path></svg></span><h1 style="margin: 0; font-family: 'Zilla Slab', Rockwell, Georgia, serif; font-size: 30px; line-height: 1.2; font-weight: 700; color: #F3F1E7; ">Something went wrong</h1><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #F3F1E7; text-wrap: pretty; ">The tutor could not reach the server. Your submitted work is saved. Reload the page to try again.</p><button type="button"  style="min-height: 44px; padding: 0 20px; border: 1.5px solid #F3D67C; border-radius: 6px; background: #F3D67C; color: #1A241C; font-size: 15px; font-weight: 600; white-space: nowrap; ">Reload</button></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 900, "height": 620}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { errorMessage, getJSON } from "../../lib/api";
 import AnchorPanel from "./AnchorPanel";
+import { CheckIcon, DownloadIcon, WarningIcon } from "../ui";
 import {
   VERDICT_TEXT,
+  downloadCsv,
+  outcomesRows,
   pct,
   withCi,
   type ArmResult,
@@ -17,43 +20,43 @@ function OutcomeTable({ variants }: { variants: Record<string, ArmResult> }) {
   const study = arms.some(([, v]) => v.study);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm text-left">
+      <table className="w-full text-left text-small">
         <caption className="sr-only">Outcomes per arm</caption>
-        <thead className="text-gray-400 border-b border-slate-700">
+        <thead className="border-b border-edge text-dust">
           <tr>
-            <th className="py-2 pr-4">Arm</th>
-            <th className="py-2 pr-4">Participants</th>
+            <th scope="col" className="py-2 pr-4 font-medium">Arm</th>
+            <th scope="col" className="py-2 pr-4 font-medium">Participants</th>
             {study ? (
               <>
-                <th className="py-2 pr-4">Pre-test</th>
-                <th className="py-2 pr-4">Post-test</th>
-                <th className="py-2 pr-4" title="Mean normalized change (Marx & Cummings, 2007), with 95% CI">
+                <th scope="col" className="py-2 pr-4 font-medium">Pre-test</th>
+                <th scope="col" className="py-2 pr-4 font-medium">Post-test</th>
+                <th scope="col" className="py-2 pr-4 font-medium" title="Mean normalized change (Marx & Cummings, 2007), with 95% CI">
                   Learning gain [95% CI]
                 </th>
-                <th className="py-2 pr-4" title="Raw NASA-TLX workload, 0-100 (lower is less demanding)">TLX</th>
-                <th className="py-2 pr-4">SUS</th>
-                <th className="py-2 pr-4">Retention</th>
+                <th scope="col" className="py-2 pr-4 font-medium" title="Raw NASA-TLX workload, 0-100 (lower is less demanding)">TLX</th>
+                <th scope="col" className="py-2 pr-4 font-medium">SUS</th>
+                <th scope="col" className="py-2 pr-4 font-medium">Retention</th>
               </>
             ) : (
               <>
-                <th className="py-2 pr-4">Sessions</th>
-                <th className="py-2 pr-4">Submissions</th>
+                <th scope="col" className="py-2 pr-4 font-medium">Sessions</th>
+                <th scope="col" className="py-2 pr-4 font-medium">Submissions</th>
               </>
             )}
           </tr>
         </thead>
-        <tbody className="text-gray-200">
+        <tbody className="text-chalk">
           {arms.map(([name, v]) => (
-            <tr key={name} className="border-b border-slate-800">
-              <th scope="row" className="py-2 pr-4 font-mono font-medium">{name}</th>
+            <tr key={name} className="border-b border-line">
+              <th scope="row" className="py-3 pr-4 font-mono font-semibold">{name}</th>
               <td className="py-2 pr-4">{v.participants}</td>
               {study ? (
                 <>
-                  <td className="py-2 pr-4">{pct(v.study?.pretest_mean)} <span className="text-gray-400">n={v.study?.pretest_n ?? 0}</span></td>
-                  <td className="py-2 pr-4">{pct(v.study?.posttest_mean)} <span className="text-gray-400">n={v.study?.posttest_n ?? 0}</span></td>
+                  <td className="py-2 pr-4">{pct(v.study?.pretest_mean)} <span className="text-dust">n={v.study?.pretest_n ?? 0}</span></td>
+                  <td className="py-2 pr-4">{pct(v.study?.posttest_mean)} <span className="text-dust">n={v.study?.posttest_n ?? 0}</span></td>
                   <td className="py-2 pr-4 font-semibold">
                     {withCi(v.study?.normalized_gain_mean ?? null, v.study?.normalized_gain_ci95 ?? null)}{" "}
-                    <span className="text-gray-400 font-normal">n={v.study?.normalized_gain_n ?? 0}</span>
+                    <span className="font-normal text-dust">n={v.study?.normalized_gain_n ?? 0}</span>
                   </td>
                   <td className="py-2 pr-4">{v.study?.tlx_mean?.toFixed(1) ?? "–"}</td>
                   <td className="py-2 pr-4">{v.study?.sus_mean?.toFixed(1) ?? "–"}</td>
@@ -70,7 +73,7 @@ function OutcomeTable({ variants }: { variants: Record<string, ArmResult> }) {
         </tbody>
       </table>
       {!study && (
-        <p className="mt-2 text-xs text-gray-400">
+        <p className="mt-2 text-caption text-dust">
           This experiment doesn&apos;t run the study flow, so there are no learning-gain measures.
         </p>
       )}
@@ -94,102 +97,110 @@ function GainChart({ variants }: { variants: Record<string, ArmResult> }) {
     <figure>
       <svg
         viewBox={`0 0 400 ${height}`}
-        className="w-full max-w-xl"
+        className="w-full max-w-lg"
         role="img"
         aria-label={`Learning gain per arm: ${rows.map((r) => `${r.arm} ${withCi(r.mean, r.ci)}`).join("; ")}`}
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={x(t)} x2={x(t)} y1={top} y2={height - 20} stroke={t === 0 ? "#64748b" : "#334155"}
+            <line x1={x(t)} x2={x(t)} y1={top} y2={height - 20} stroke={t === 0 ? "#7C9788" : "#345045"}
               strokeDasharray={t === 0 ? undefined : "3 3"} />
-            <text x={x(t)} y={height - 6} textAnchor="middle" fontSize="10" fill="#94a3b8">{t}</text>
+            <text x={x(t)} y={height - 6} textAnchor="middle" fontSize="11" fill="#B3C2B7">{t}</text>
           </g>
         ))}
         {rows.map((r, i) => {
           const y = top + i * rowH + rowH / 2;
           return (
             <g key={r.arm}>
-              <text x={left - 10} y={y + 4} textAnchor="end" fontSize="12" fill="#e2e8f0" fontFamily="monospace">
+              <text x={left - 10} y={y + 4} textAnchor="end" fontSize="13" fill="#F3F1E7" fontFamily="var(--font-mono), monospace">
                 {r.arm}
               </text>
               {r.ci && (
-                <line x1={x(r.ci[0])} x2={x(r.ci[1])} y1={y} y2={y} stroke="#a5b4fc" strokeWidth="2" />
+                <line x1={x(r.ci[0])} x2={x(r.ci[1])} y1={y} y2={y} stroke="#F3D67C" strokeWidth="2" />
               )}
               {r.ci && [r.ci[0], r.ci[1]].map((c, k) => (
-                <line key={k} x1={x(c)} x2={x(c)} y1={y - 5} y2={y + 5} stroke="#a5b4fc" strokeWidth="2" />
+                <line key={k} x1={x(c)} x2={x(c)} y1={y - 5} y2={y + 5} stroke="#F3D67C" strokeWidth="2" />
               ))}
-              <circle cx={x(r.mean)} cy={y} r="5" fill="#6366f1" stroke="#e2e8f0" strokeWidth="1.5" />
+              <circle cx={x(r.mean)} cy={y} r="5" fill="#F3D67C" stroke="#14221D" strokeWidth="1.5" />
             </g>
           );
         })}
       </svg>
-      <figcaption className="text-xs text-gray-400">
+      <figcaption className="text-caption text-dust">
         Mean normalized gain per arm (dot) with its 95% confidence interval (line). Above 0: learners improved.
       </figcaption>
     </figure>
   );
 }
 
+function Check({ tone, title, children, detail }: { tone: "ok" | "warn" | "bad"; title: string; children: ReactNode; detail?: ReactNode }) {
+  const box = tone === "bad" ? "border border-error bg-error-bg" : tone === "warn" ? "border border-wrong bg-wrong-bg" : "bg-board";
+  const Icon = tone === "ok" ? CheckIcon : WarningIcon;
+  const iconColor = tone === "bad" ? "text-error" : tone === "warn" ? "text-wrong" : "text-correct";
+  return (
+    <div role="status" className={`flex gap-3 rounded-inset px-4 py-3 text-small ${box}`}>
+      <Icon className={`mt-0.5 ${iconColor}`} />
+      <div>
+        <p className="text-chalk">
+          <strong className="font-semibold">{title}:</strong> {children}
+        </p>
+        {detail && <p className="mt-1 font-mono text-caption text-dust">{detail}</p>}
+      </div>
+    </div>
+  );
+}
+
 function BalancePanel({ balance }: { balance: Balance }) {
   const arms = Object.keys(balance.participants);
   const total = arms.reduce((n, a) => n + balance.participants[a], 0);
+  const verdict = balance.pretest_verdict;
   return (
-    <div className="space-y-4">
-      <div
-        role="status"
-        className={`rounded-lg px-3 py-2 text-sm ${
-          balance.srm_suspected ? "bg-red-950/60 text-red-200 border border-red-800" : "bg-slate-900/60 text-gray-300"
-        }`}
-      >
-        <strong>Sample ratio:</strong>{" "}
-        {balance.srm_p_value == null
-          ? "no participants yet."
-          : balance.srm_suspected
-            ? `mismatch (p = ${balance.srm_p_value}). Arm sizes don't match the configured weights: check assignment before trusting results.`
-            : `OK (p = ${balance.srm_p_value}).`}{" "}
-        {arms.map((a) => (
-          <span key={a} className="ml-2 font-mono text-xs">
+    <div className="space-y-3">
+      <Check
+        tone={balance.srm_suspected ? "bad" : "ok"}
+        title="Sample ratio"
+        detail={arms.map((a) => (
+          <span key={a} className="mr-3 inline-block">
             {a}: {balance.participants[a]} ({pct(total ? balance.participants[a] / total : null)} vs{" "}
             {pct(balance.expected_share[a])})
           </span>
         ))}
-      </div>
-
-      <div
-        role="status"
-        className={`rounded-lg px-3 py-2 text-sm ${
-          balance.pretest_verdict === "not_equivalent"
-            ? "bg-red-950/60 text-red-200 border border-red-800"
-            : balance.pretest_verdict === "adjust_for_pretest"
-              ? "bg-amber-950/60 text-amber-200 border border-amber-800"
-              : "bg-slate-900/60 text-gray-300"
-        }`}
       >
-        <strong>Pre-test equivalence:</strong> {VERDICT_TEXT[balance.pretest_verdict]}
-        {balance.pretest_max_smd && (
-          <span className="ml-2 font-mono text-xs">
-            largest |g| = {Math.abs(balance.pretest_max_smd.g).toFixed(2)} ({balance.pretest_max_smd.arms.join(" vs ")})
-          </span>
-        )}
-      </div>
+        {balance.srm_p_value == null
+          ? "no participants yet."
+          : balance.srm_suspected
+            ? `mismatch (p = ${balance.srm_p_value}). Arm sizes don't match the configured weights: check assignment before trusting results.`
+            : `OK (p = ${balance.srm_p_value}).`}
+      </Check>
+
+      <Check
+        tone={verdict === "not_equivalent" ? "bad" : verdict === "adjust_for_pretest" ? "warn" : "ok"}
+        title="Pre-test equivalence"
+        detail={
+          balance.pretest_max_smd &&
+          `largest |g| = ${Math.abs(balance.pretest_max_smd.g).toFixed(2)} (${balance.pretest_max_smd.arms.join(" vs ")})`
+        }
+      >
+        {VERDICT_TEXT[verdict]}
+      </Check>
 
       {Object.keys(balance.strata).length > 0 && (
-        <table className="text-sm text-left">
-          <caption className="text-left text-gray-400 text-xs mb-1">Participants per arm within each stratum</caption>
-          <thead className="text-gray-400">
+        <table className="text-left text-small">
+          <caption className="mb-1 whitespace-nowrap text-left text-caption text-dust">Participants per arm within each stratum</caption>
+          <thead className="text-dust">
             <tr>
-              <th className="pr-4 py-1">Stratum</th>
+              <th scope="col" className="py-1 pr-4 font-medium">Stratum</th>
               {arms.map((a) => (
-                <th key={a} className="pr-4 py-1 font-mono">{a}</th>
+                <th key={a} scope="col" className="py-1 pr-4 font-mono font-medium">{a}</th>
               ))}
             </tr>
           </thead>
-          <tbody className="text-gray-200">
+          <tbody className="text-chalk">
             {Object.entries(balance.strata).map(([stratum, counts]) => (
               <tr key={stratum}>
-                <th scope="row" className="pr-4 py-1 font-mono font-normal text-gray-300">{stratum}</th>
+                <th scope="row" className="py-1 pr-4 font-mono font-normal">{stratum}</th>
                 {arms.map((a) => (
-                  <td key={a} className="pr-4 py-1">{counts[a] ?? 0}</td>
+                  <td key={a} className="py-1 pr-4">{counts[a] ?? 0}</td>
                 ))}
               </tr>
             ))}
@@ -216,35 +227,57 @@ export default function ExperimentPanel({ experimentId, anchor = false }: { expe
     };
   }, [experimentId]);
 
-  if (error) return <p className="text-red-400">Could not load results: {error}</p>;
-  if (!results) return <p className="text-gray-400">Loading...</p>;
-  if (Object.keys(results.variants).length === 0 && !results.balance) {
-    return <p className="text-gray-400">No participants yet.</p>;
-  }
+  const hasArms = results ? Object.keys(results.variants).length > 0 : false;
+  const study = results ? Object.values(results.variants).some((v) => v.study) : false;
+
+  let body: ReactNode;
+  if (error) body = <p className="text-error">Could not load results: {error}</p>;
+  else if (!results) body = <p className="text-dust">Loading...</p>;
+  else if (!hasArms && !results.balance) body = <p className="text-dust">No participants yet.</p>;
+  else
+    body = (
+      <div className="space-y-6">
+        <div className="space-y-3">
+          <h3 className="text-ui font-semibold text-chalk">Outcomes</h3>
+          {hasArms ? <OutcomeTable variants={results.variants} /> : <p className="text-dust">No participants yet.</p>}
+        </div>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <GainChart variants={results.variants} />
+          {results.balance && (
+            <div className="space-y-3">
+              <h3 className="text-ui font-semibold text-chalk">Balance checks</h3>
+              <BalancePanel balance={results.balance} />
+            </div>
+          )}
+        </div>
+        {anchor && (
+          <div className="space-y-3">
+            <h3 className="text-ui font-semibold text-chalk">Objective anchor: easy vs hard problems</h3>
+            <AnchorPanel experimentId={experimentId} />
+          </div>
+        )}
+      </div>
+    );
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-      <div className="space-y-4">
-        <h3 className="text-sm font-semibold text-gray-400 uppercase">Outcomes</h3>
-        {Object.keys(results.variants).length > 0 ? (
-          <OutcomeTable variants={results.variants} />
-        ) : (
-          <p className="text-gray-400">No participants yet.</p>
-        )}
-        <GainChart variants={results.variants} />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-prose text-small text-dust">
+          <strong className="font-semibold text-chalk">What this shows:</strong>{" "}
+          {study
+            ? "whether learners in each study arm improved between the pre-test and the post-test, and how demanding they found the tutor."
+            : "how many learners each arm reached and how they did, with checks that the arms are balanced."}
+        </p>
+        <button
+          type="button"
+          className={hasArms ? "btn btn-secondary" : "btn btn-off"}
+          disabled={!hasArms}
+          onClick={() => results && downloadCsv(`outcomes_${experimentId.slice(0, 8)}.csv`, outcomesRows(results.variants))}
+        >
+          <DownloadIcon /> Export outcomes
+        </button>
       </div>
-      {results.balance && (
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-gray-400 uppercase">Balance checks</h3>
-          <BalancePanel balance={results.balance} />
-        </div>
-      )}
-      {anchor && (
-        <div className="space-y-4 xl:col-span-2">
-          <h3 className="text-sm font-semibold text-gray-400 uppercase">Objective anchor: easy vs hard problems</h3>
-          <AnchorPanel experimentId={experimentId} />
-        </div>
-      )}
+      {body}
     </div>
   );
 }

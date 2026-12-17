@@ -45,63 +45,71 @@ export default function WebcamPanel({
   onForget: () => void;
 }) {
   const effective: WebcamMode = studyAllowed ? mode : "device";
+  const card = (on: boolean, disabled = false) =>
+    `flex min-w-0 items-start gap-3 rounded-inset border p-4 ${on ? "border-butter" : "border-edge"} ${
+      disabled ? "cursor-not-allowed" : "cursor-pointer"
+    }`;
   return (
-    <div className="bg-slate-800 rounded-xl p-5 border border-slate-700 space-y-3">
+    <section aria-labelledby="webcam-title" className="side-section space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold text-gray-400 uppercase">Webcam</h3>
-        <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+        <h2 id="webcam-title" className="heading">
+          Webcam
+        </h2>
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-ui text-chalk">
           <input
             type="checkbox"
             checked={enabled}
             onChange={(e) => onEnabledChange(e.target.checked)}
-            className="accent-blue-500"
+            className="h-5 w-5"
           />
           Enable
         </label>
       </div>
 
-      <fieldset className="space-y-1 text-sm text-gray-300">
-        <legend className="sr-only">Where webcam data goes</legend>
-        <label className="flex items-start gap-2 cursor-pointer">
-          <input
-            type="radio"
-            name="webcam-mode"
-            className="mt-1 accent-blue-500"
-            checked={effective === "device"}
-            onChange={() => onModeChange("device")}
-          />
-          <span>
-            Keep on this device
-            <span className="block text-xs text-gray-400">
-              Your load estimate is worked out in this browser. Nothing from the camera is sent.
-            </span>
-          </span>
-        </label>
-        <label
-          className={`flex items-start gap-2 ${studyAllowed ? "cursor-pointer" : "opacity-60"}`}
-          title={studyAllowed ? undefined : "Turn on webcam consent under Privacy & data first"}
-        >
-          <input
-            type="radio"
-            name="webcam-mode"
-            className="mt-1 accent-blue-500"
-            disabled={!studyAllowed}
-            checked={effective === "study"}
-            onChange={() => onModeChange("study")}
-          />
-          <span>
-            Share with the study
-            <span className="block text-xs text-gray-400">
-              Numbers (blink rate, gaze, head movement) are sent for research. Never images or video.
-            </span>
-          </span>
-        </label>
-      </fieldset>
-
       <WebcamFeatures enabled={enabled} onFeatures={onFeatures} local={effective === "device"} />
 
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-small text-chalk">Where webcam data goes</legend>
+        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-1">
+          <label className={card(effective === "device")}>
+            <input
+              type="radio"
+              name="webcam-mode"
+              className="mt-1 h-[18px] w-[18px] shrink-0"
+              checked={effective === "device"}
+              onChange={() => onModeChange("device")}
+            />
+            <span className="text-small">
+              <span className="block text-ui font-semibold text-chalk">Keep on this device</span>
+              <span className="block text-dust">
+                Your load estimate is worked out in this browser. Nothing from the camera is sent.
+              </span>
+            </span>
+          </label>
+          <label className={card(effective === "study", !studyAllowed)}>
+            <input
+              type="radio"
+              name="webcam-mode"
+              className="mt-1 h-[18px] w-[18px] shrink-0"
+              disabled={!studyAllowed}
+              checked={effective === "study"}
+              onChange={() => onModeChange("study")}
+            />
+            <span className="text-small">
+              <span className="block text-ui font-semibold text-chalk">Share with the study</span>
+              <span className="block text-dust">
+                Numbers (blink rate, gaze, head movement) are sent for research. Never images or video.
+              </span>
+              {!studyAllowed && (
+                <span className="mt-1 block text-chalk">Turn on webcam consent under Privacy &amp; data first.</span>
+              )}
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
       {enabled && effective === "device" && (
-        <div className="text-xs text-gray-400 space-y-2 border-t border-slate-700 pt-3" data-testid="on-device-status">
+        <div className="space-y-3 border-t border-line pt-4 text-small text-dust" data-testid="on-device-status">
           <p>
             {device.baseline < BASELINE_SAMPLES
               ? `Learning your usual look: ${device.baseline}/${BASELINE_SAMPLES} active moments.`
@@ -110,25 +118,25 @@ export default function WebcamPanel({
               ? `Personalized from ${device.ratings} effort ratings.`
               : `Personalized after ${MIN_PAIRS} effort ratings (${device.ratings} so far).`}
           </p>
-          <label className="flex items-start gap-2 text-gray-300 cursor-pointer">
+          <label className="flex cursor-pointer items-start gap-3 text-chalk">
             <input
               type="checkbox"
-              className="mt-0.5 accent-blue-500"
+              className="mt-0.5 h-5 w-5 shrink-0"
               checked={device.share}
               onChange={(e) => onShareChange(e.target.checked)}
             />
             <span>
               Help improve the estimate for everyone
-              <span className="block text-gray-400">
+              <span className="block text-dust">
                 Sends two blurred numbers about how your ratings differ from the estimate. Nothing else.
               </span>
             </span>
           </label>
-          <button type="button" onClick={onForget} className="underline hover:text-gray-200">
+          <button type="button" onClick={onForget} className="btn-text -ml-2">
             Forget what this device learned
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }

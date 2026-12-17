@@ -538,6 +538,28 @@ Goal: everything the README claims actually works.
   > offline AI tutor.
   >
   > Tick this after a person does the NVDA and VoiceOver pass.
+- [x] ~~**Visual redesign.** Give the tutor, study pages and dashboards one calm, readable look that keeps every accessibility guarantee.~~
+
+  > **Status (2026-12-17):** the "Chalkboard" design from `docs/design/chalkboard/` (handoff in
+  > `HANDOFF.md`) is built into every screen.
+  > - Dark green board, chalk text and one butter accent, with Zilla Slab, IBM Plex Sans and IBM Plex
+  >   Mono self-hosted through `@fontsource` (no requests to Google Fonts). New editor colours.
+  > - Tutor: three columns from 1280 px (gauge and problems, work, help), a gauge strip and a folding
+  >   problem list below that. The gauge is a 31-tick arc with a 10-minute trend line. Problems are
+  >   grouped by level with solved counts. Hints, AI tutor and webcam are stacked, not tabbed.
+  >   Parsons lines can now be dragged as well as moved by keys. A failed submit says so instead
+  >   of showing "Wrong (0/0)".
+  > - Consent and privacy pages: the webcam choice is two equal options ("Keep on this device" is
+  >   the default). Study pages show progress steps, and the quiz intros now say "Twelve questions".
+  > - Dashboard: experiment first, sessions last, a "What this shows" line on each panel, plain
+  >   names for features, and new "Export outcomes", "Export load table" and "Export all events"
+  >   buttons. Class hotspots and the error page follow the same style.
+  > - Tests: unit tests for the new heatmap and correlation colours (contrast still checked),
+  >   CSV export and the gauge; an e2e test for dragging a Parsons line. The axe audits and the
+  >   320 px reflow test still run on every page.
+  > - **To do (people):** show the new consent page layout to the ethics board before using it.
+  >   The consent text does not yet mention "Keep on this device"; adding it needs a new consent
+  >   version.
 
 ---
 

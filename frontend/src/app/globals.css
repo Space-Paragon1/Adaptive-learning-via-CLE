@@ -2,17 +2,87 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Fonts are self-hosted (fontsource), so no request leaves for a font host. */
+:root {
+  --font-head: "Zilla Slab";
+  --font-sans: "IBM Plex Sans";
+  --font-mono: "IBM Plex Mono";
+  color-scheme: dark;
+  accent-color: #f3d67c;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid #f3d67c;
+  outline-offset: 2px;
+}
+
+::placeholder {
+  color: #b3c2b7;
+  opacity: 1;
 }
 
 kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9em;
-  padding: 0 0.25em;
-  border: 1px solid #475569;
-  border-radius: 0.25em;
+  font-family: var(--font-mono), Menlo, monospace;
+  font-size: 0.85em;
+  padding: 0 0.3em;
+  border: 1px solid #7c9788;
+  border-radius: 4px;
+}
+
+@layer components {
+  /* Buttons: 44 px high. Yellow marks the one thing to do next. */
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control px-4 text-ui font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply btn bg-butter text-butter-ink hover:bg-[#F8E3A3];
+  }
+  .btn-secondary {
+    @apply btn border border-edge text-chalk hover:bg-ledge;
+  }
+  .btn-quiet {
+    @apply btn bg-ledge text-chalk hover:bg-[#365246];
+  }
+  .btn-text {
+    @apply btn px-2 text-butter hover:text-chalk;
+  }
+  .btn-delete {
+    @apply btn border border-error text-error hover:bg-error-bg;
+  }
+  .btn-off {
+    @apply btn border border-dashed border-edge text-dust;
+  }
+  .chip {
+    @apply inline-flex min-h-[40px] items-center rounded-control border border-edge px-3 text-small font-semibold text-chalk transition-colors duration-150 hover:bg-ledge;
+  }
+  .chip-on {
+    @apply border-butter bg-butter text-butter-ink hover:bg-[#F8E3A3];
+  }
+  .field {
+    @apply block w-full min-h-[44px] rounded-control border border-edge bg-code-bg px-3 text-body text-chalk;
+  }
+  .label {
+    @apply mb-1 block text-small font-semibold text-chalk;
+  }
+  .panel {
+    @apply rounded-panel bg-surface p-6;
+  }
+  .side-section {
+    @apply border-b border-line py-5;
+  }
+  .tag {
+    @apply inline-flex items-center rounded-tag bg-ledge px-2 py-0.5 text-caption font-semibold text-chalk;
+  }
+  .heading {
+    @apply font-head text-heading font-bold text-chalk;
+  }
+  .link {
+    @apply text-butter underline-offset-2 hover:text-chalk hover:underline;
+  }
 }
 
 /* Respect the system "reduce motion" setting: no animation, transition or smooth scrolling. */

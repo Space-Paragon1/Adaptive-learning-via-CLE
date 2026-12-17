@@ -1,5 +1,7 @@
 "use client";
 
+import { CameraIcon, CameraOffIcon, WarningIcon } from "./ui";
+
 import { useEffect, useRef, useState } from "react";
 import { FaceMeshProcessor } from "../lib/faceMeshProcessor";
 import { errorMessage } from "../lib/api";
@@ -65,30 +67,42 @@ export default function WebcamFeatures({
     };
   }, [enabled, onFeatures]);
 
+  const word =
+    status === "on"
+      ? "Active"
+      : status === "starting"
+        ? "Starting..."
+        : status === "blocked"
+          ? "Permission denied"
+          : status === "unavailable"
+            ? "Face tracking unavailable"
+            : "Off";
+  const problem = status === "blocked" || status === "unavailable";
   return (
-    <div className="text-sm space-y-2">
-      <div className="flex items-center gap-2">
-        <span
-          className={`inline-block w-2.5 h-2.5 rounded-full ${
-            status === "on" ? "bg-green-400 animate-pulse" :
-            status === "starting" ? "bg-yellow-400 animate-pulse" :
-            status === "blocked" || status === "unavailable" ? "bg-red-400" :
-            "bg-gray-500"
-          }`}
-        />
-        <span className="font-medium">
-          Webcam: {status === "on" ? "Active" : status === "starting" ? "Starting..." : status === "blocked" ? "Permission denied" : status === "unavailable" ? "Face tracking unavailable" : "Off"}
-        </span>
+    <div className="space-y-2">
+      <div className={`flex items-center gap-2 text-ui font-semibold ${problem ? "text-error" : status === "on" ? "text-chalk" : "text-dust"}`}>
+        {status === "on" ? <CameraIcon className="text-correct" /> : problem ? <WarningIcon /> : <CameraOffIcon />}
+        <span>Webcam: {word}</span>
       </div>
-      <p className="text-xs text-gray-400">
-        {local
-          ? "Face tracking runs in your browser, and nothing from the camera leaves it."
-          : "Face tracking runs in your browser. Only numbers (blink rate, gaze, head movement) are sent; no images or video are stored or transmitted."}
-      </p>
+      {status === "blocked" && (
+        <p className="text-small text-chalk">
+          Your browser blocked the camera. Allow it in the address bar, then tick Enable again. The tutor works without it.
+        </p>
+      )}
+      {status === "unavailable" && (
+        <p className="text-small text-chalk">Face tracking could not start on this device. The tutor works without it.</p>
+      )}
+      {status === "on" && (
+        <p className="text-small text-dust">
+          {local
+            ? "Face tracking runs in your browser, and nothing from the camera leaves it."
+            : "Face tracking runs in your browser. Only numbers (blink rate, gaze, head movement) are sent; no images or video are stored or transmitted."}
+        </p>
+      )}
       {/* A self-view while the camera is on, so it is never on unnoticed. Rendered (not display:none) so frames decode. */}
       <video
         ref={videoRef}
-        className={status === "on" ? "w-40 rounded-md -scale-x-100 opacity-80" : "absolute w-px h-px opacity-0 pointer-events-none"}
+        className={status === "on" ? "w-40 rounded-inset -scale-x-100" : "pointer-events-none absolute h-px w-px opacity-0"}
         playsInline
         muted
         aria-label="Webcam preview"

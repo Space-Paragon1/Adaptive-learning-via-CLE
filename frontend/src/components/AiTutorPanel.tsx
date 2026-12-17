@@ -11,6 +11,7 @@ import {
   type TutorKind,
   type TutorReply,
 } from "../lib/aiTutor";
+import { Banner } from "./ui";
 
 /**
  * The LLM tutor (shown only in sessions whose experiment arm turns it on).
@@ -51,45 +52,40 @@ export default function AiTutorPanel({
     rateReply(id, helpful).catch(() => {});
   }
 
-  const btn =
-    "text-xs px-3 py-1.5 rounded-lg transition disabled:opacity-50 bg-sky-700/30 text-sky-300 hover:bg-sky-700/50";
+  const noErrors = errors.length === 0;
 
   return (
-    <section aria-labelledby="ai-tutor-title" className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 id="ai-tutor-title" className="text-sm font-semibold text-gray-300">
+    <section aria-labelledby="ai-tutor-title" className="side-section space-y-3">
+      <div>
+        <h2 id="ai-tutor-title" className="heading">
           AI tutor
-        </h3>
-        <span className="text-[11px] text-gray-400">Guides you; never gives the answer</span>
+        </h2>
+        <p className="mt-1 text-small text-dust">Guides you; never gives the answer</p>
       </div>
 
       <div aria-live="polite" className="space-y-2">
         {replies.map((r) => (
-          <div
-            key={r.response_id}
-            data-testid="ai-tutor-reply"
-            className="p-3 bg-slate-700/50 rounded-lg border border-slate-600 text-sm text-gray-200"
-          >
-            <span className="text-xs text-sky-300 font-medium mr-2">{LEVEL_LABEL[r.level_name]}:</span>
+          <div key={r.response_id} data-testid="ai-tutor-reply" className="rounded-inset bg-surface px-4 py-3 text-ui text-chalk">
+            <span className="mr-1 font-semibold">{LEVEL_LABEL[r.level_name]}:</span>
             {segments(r.message).map((s, i) =>
               s.code ? (
-                <code key={i} className="px-1 rounded bg-slate-900 text-amber-200">
+                <code key={i} className="rounded-tag bg-code-bg px-1 font-mono text-[0.92em] text-code-text">
                   {s.text}
                 </code>
               ) : (
                 <span key={i}>{s.text}</span>
               ),
             )}
-            <div className="mt-2 flex items-center gap-2 text-xs text-gray-400">
+            <div className="mt-2 flex items-center gap-1 text-small text-dust">
               {r.rated ? (
                 <span>Thanks for the feedback.</span>
               ) : (
                 <>
-                  <span>Did this help?</span>
-                  <button type="button" className="underline hover:text-gray-200" onClick={() => rate(r.response_id, true)}>
+                  <span className="mr-1">Did this help?</span>
+                  <button type="button" className="btn-text min-h-[36px]" onClick={() => rate(r.response_id, true)}>
                     Yes
                   </button>
-                  <button type="button" className="underline hover:text-gray-200" onClick={() => rate(r.response_id, false)}>
+                  <button type="button" className="btn-text min-h-[36px]" onClick={() => rate(r.response_id, false)}>
                     No
                   </button>
                 </>
@@ -99,32 +95,33 @@ export default function AiTutorPanel({
         ))}
       </div>
 
-      {failure && (
-        <p role="alert" className="text-xs text-red-300">
-          {failure}
-        </p>
-      )}
+      {failure && <Banner role="alert" tone="error" title={failure} />}
 
-      <label className="block">
-        <span className="sr-only">Your question for the AI tutor (optional)</span>
+      <label className="label">
+        Ask a question (optional)
         <input
           type="text"
           value={question}
           maxLength={QUESTION_MAX}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask a question (optional)"
-          className="w-full px-3 py-1.5 text-sm rounded-lg bg-slate-900 border border-slate-600 text-gray-200 placeholder:text-gray-500"
+          className="field mt-2 font-normal"
         />
       </label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={btn} disabled={busy} onClick={() => ask("hint")}>
+        <button type="button" className="btn-quiet" disabled={busy} onClick={() => ask("hint")}>
           {busy ? "Thinking…" : "Ask for a hint"}
         </button>
-        <button type="button" className={btn} disabled={busy || errors.length === 0} onClick={() => ask("explain")}>
+        <button
+          type="button"
+          className={noErrors ? "btn-off" : "btn-quiet"}
+          disabled={busy || noErrors}
+          onClick={() => ask("explain")}
+        >
           Explain my error
         </button>
         {replies.length > 0 && (
-          <button type="button" className={btn} disabled={busy} onClick={() => ask("hint", true)}>
+          <button type="button" className="btn-quiet" disabled={busy} onClick={() => ask("hint", true)}>
             More help
           </button>
         )}

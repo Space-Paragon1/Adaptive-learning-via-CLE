@@ -34,38 +34,32 @@ export default function HintPanel({
   const hasMore = revealedLevel < sorted.length;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-gray-300">Hints</h3>
-        {hasMore && (
-          <button
-            type="button"
-            onClick={revealNext}
-            className="text-xs px-3 py-1 bg-amber-600/20 text-amber-400 rounded-full hover:bg-amber-600/30 transition"
-          >
-            Reveal hint ({revealedLevel}/{sorted.length})
-          </button>
-        )}
-      </div>
+    <section aria-labelledby="hints-title" className="side-section space-y-3">
+      <h2 id="hints-title" className="heading">
+        Hints
+      </h2>
 
       {/* One live region for both states, so a newly revealed hint is read out. */}
       <div aria-live="polite">
         {visibleHints.length === 0 ? (
-          <p className="text-xs text-gray-400">No hints revealed yet. Use Reveal hint to get help.</p>
+          <p className="text-small text-dust">No hints revealed yet. Use Reveal hint to get help.</p>
         ) : (
           <div className="space-y-2">
             {visibleHints.map((h) => (
-              <div
-                key={h.id}
-                className="p-3 bg-slate-700/50 rounded-lg border border-slate-600 text-sm text-gray-200"
-              >
-                <span className="text-xs text-amber-400 font-medium mr-2">Level {h.level}:</span>
+              <div key={h.id} className="rounded-inset bg-surface px-4 py-3 text-ui text-chalk">
+                <span className="mr-1 font-semibold">Level {h.level}:</span>
                 {h.text}
               </div>
             ))}
           </div>
         )}
       </div>
-    </div>
+
+      {hasMore && (
+        <button type="button" onClick={revealNext} className="btn-quiet">
+          Reveal hint ({revealedLevel}/{sorted.length})
+        </button>
+      )}
+    </section>
   );
 }

@@ -1,75 +1,73 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { Problem } from "../lib/types";
-
-// Keyed by skill id (backend/content/skills.yaml).
-const CATEGORY_COLORS: Record<string, string> = {
-  functions_arithmetic: "bg-green-600/20 text-green-400",
-  conditionals: "bg-green-600/20 text-green-400",
-  loops: "bg-teal-600/20 text-teal-400",
-  strings: "bg-blue-600/20 text-blue-400",
-  arrays: "bg-purple-600/20 text-purple-400",
-  array_methods: "bg-purple-600/20 text-purple-400",
-  objects_maps: "bg-indigo-600/20 text-indigo-400",
-  recursion: "bg-orange-600/20 text-orange-400",
-  sorting_searching: "bg-amber-600/20 text-amber-400",
-  data_structures: "bg-red-600/20 text-red-400",
-  dynamic_programming: "bg-rose-600/20 text-rose-400",
-  matrices: "bg-cyan-600/20 text-cyan-400",
-};
 
 const skillName = (id: string) => id.replaceAll("_", " ");
 
-function DifficultyStars({ level }: { level: number }) {
+/** Text with `backtick` spans shown as inline code. */
+export function withInlineCode(text: string): ReactNode[] {
+  return text.split(/(`[^`]+`)/g).map((part, i) =>
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+      <code key={i} className="rounded-tag bg-code-bg px-1 font-mono text-[0.92em] text-code-text">
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
+
+function Difficulty({ level }: { level: number }) {
   return (
-    <span className="text-amber-400" role="img" aria-label={`Difficulty ${level} of 5`}>
-      {"★".repeat(level)}
-      <span className="text-gray-400">{"★".repeat(5 - level)}</span>
+    <span className="flex items-center gap-2 text-small text-dust">
+      <span aria-hidden="true" className="flex gap-1">
+        {Array.from({ length: 5 }, (_, i) => (
+          <span
+            key={i}
+            className={`h-2.5 w-2.5 rounded-full border ${i < level ? "border-butter bg-butter" : "border-dust"}`}
+          />
+        ))}
+      </span>
+      Difficulty {level} of 5
     </span>
   );
 }
 
-export default function ProblemDescription({ problem }: { problem: Problem | null }) {
+export default function ProblemDescription({ problem, aside }: { problem: Problem | null; aside?: ReactNode }) {
   if (!problem) {
-    return (
-      <div className="p-6 text-center text-gray-400">
-        Loading problem...
-      </div>
-    );
+    return <div className="py-6 text-dust">Loading problem…</div>;
   }
-
-  const categoryClass = CATEGORY_COLORS[problem.category] || "bg-gray-600/20 text-gray-400";
+  const extra = problem.concepts.filter((c) => c !== problem.category);
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3 flex-wrap">
-        <h2 className="text-lg font-bold text-white">{problem.title}</h2>
-        <DifficultyStars level={problem.difficulty} />
-        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${categoryClass}`}>
-          {skillName(problem.category)}
-        </span>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <h2 className="font-head text-display font-bold text-chalk">{problem.title}</h2>
+        {aside}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Difficulty level={problem.difficulty} />
+        <span className="tag">{skillName(problem.category)}</span>
+        {extra.map((c) => (
+          <span key={c} className="tag font-normal">
+            {skillName(c)}
+          </span>
+        ))}
       </div>
 
-      <p className="text-sm text-gray-300 leading-relaxed">{problem.description}</p>
+      <p className="max-w-[68ch] text-body text-chalk">{withInlineCode(problem.description)}</p>
 
       {problem.test_cases.length > 0 && (
-        <div className="space-y-1">
-          <h4 className="text-xs font-semibold text-gray-400 uppercase">Examples</h4>
-          {problem.test_cases.slice(0, 2).map((tc, i) => (
-            <div key={i} className="text-xs font-mono bg-slate-800 rounded px-3 py-1.5 text-gray-300">
-              Input: {JSON.stringify(tc.input)} → Expected: {JSON.stringify(tc.expected)}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {problem.concepts.some((c) => c !== problem.category) && (
-        <div className="flex gap-1.5 flex-wrap">
-          {problem.concepts.filter((c) => c !== problem.category).map((c) => (
-            <span key={c} className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-gray-400">
-              {skillName(c)}
-            </span>
-          ))}
+        <div>
+          <h3 className="mb-2 text-small font-semibold text-chalk">Examples</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {problem.test_cases.slice(0, 2).map((tc, i) => (
+              <div key={i} className="overflow-x-auto rounded-control bg-code-bg px-3 py-2 font-mono text-small text-code-text">
+                Input: {JSON.stringify(tc.input)} → Expected: {JSON.stringify(tc.expected)}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

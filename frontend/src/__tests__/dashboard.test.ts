@@ -1,16 +1,5 @@
-import { heatColor, pct, withCi } from "../lib/dashboard";
+import { HEAT_INK, heatColor, loadTableRows, loadWord, outcomesRows, pct, toCsv, withCi } from "../lib/dashboard";
 import { contrast } from "../lib/editorTheme";
-
-function hslToHex(css: string): string {
-  const [h, s, l] = css.match(/[\d.]+/g)!.map(Number);
-  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12;
-    const v = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-    return Math.round(v * 255).toString(16).padStart(2, "0");
-  };
-  return `#${f(0)}${f(8)}${f(4)}`;
-}
 
 describe("dashboard formatting", () => {
   it("formats fractions as percentages", () => {
@@ -26,17 +15,55 @@ describe("dashboard formatting", () => {
     expect(withCi(null, null)).toBe("–");
   });
 
-  it("maps load from green to red and clamps out-of-range values", () => {
-    expect(heatColor(0)).toBe("hsl(130 65% 27%)");
-    expect(heatColor(1)).toBe("hsl(0 65% 27%)");
-    expect(heatColor(0.5)).toBe("hsl(65 65% 27%)");
+  it("maps load from blue to pink and clamps out-of-range values", () => {
+    expect(heatColor(0)).toBe("#9FD0EA");
+    expect(heatColor(0.5)).toBe("#C3BBF4");
+    expect(heatColor(1)).toBe("#F2B3C6");
     expect(heatColor(-2)).toBe(heatColor(0));
     expect(heatColor(7)).toBe(heatColor(1));
+    expect(heatColor(NaN)).toBe(heatColor(0));
   });
 
-  it("keeps white cell text at WCAG AA contrast across the scale", () => {
+  it("keeps the dark cell text at WCAG AA contrast across the scale", () => {
     for (let v = 0; v <= 1; v += 0.05) {
-      expect(contrast("#ffffff", hslToHex(heatColor(v)))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(HEAT_INK, heatColor(v))).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it("uses the gauge cut-offs for load words", () => {
+    expect(loadWord(0.32)).toBe("Low");
+    expect(loadWord(0.33)).toBe("Medium");
+    expect(loadWord(0.66)).toBe("High");
+  });
+});
+
+describe("CSV export", () => {
+  it("quotes commas, quotes and newlines and neutralises formulas", () => {
+    expect(toCsv([["a", 1, null], ['say "hi", ok', "=SUM(A1)", "two\nlines"]])).toBe(
+      'a,1,\r\n"say ""hi"", ok",\'=SUM(A1),"two\nlines"\r\n',
+    );
+    expect(toCsv([[-0.5]])).toBe("-0.5\r\n");
+  });
+
+  it("writes one outcome row per arm", () => {
+    const rows = outcomesRows({
+      hints: { participants: 3, sessions: 4, exposures: 4, total_submissions: 9, correct_submissions: 5 },
+    });
+    expect(rows[0][0]).toBe("arm");
+    expect(rows[1].slice(0, 5)).toEqual(["hints", 3, 4, 9, 5]);
+    expect(rows[1]).toHaveLength(rows[0].length);
+  });
+
+  it("writes the load table in long format and skips empty cells", () => {
+    const rows = loadTableRows({
+      step_s: 10,
+      sessions: 2,
+      columns: ["a", "b"],
+      problems: [{ problem_id: "p1", title: "Sum", difficulty: 1, cells: { a: { samples: 5, learners: 2, mean_load: 0.4, high_share: 0.1 } } }],
+    });
+    expect(rows).toEqual([
+      ["problem_id", "title", "difficulty", "arm", "mean_load", "high_share", "learners", "samples"],
+      ["p1", "Sum", 1, "a", 0.4, 0.1, 2, 5],
+    ]);
   });
 });

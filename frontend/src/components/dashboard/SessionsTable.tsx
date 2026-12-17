@@ -38,41 +38,22 @@ export default function SessionsTable({
       });
   }, []);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12 text-gray-400">
-        Loading sessions...
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex items-center justify-center py-12 text-red-400">
-        Error: {error}
-      </div>
-    );
-  }
-
-  if (sessions.length === 0) {
-    return (
-      <div className="flex items-center justify-center py-12 text-gray-400">
-        No sessions found.
-      </div>
-    );
-  }
+  if (loading) return <p className="py-6 text-dust">Loading sessions...</p>;
+  if (error) return <p className="py-6 text-error">Could not load sessions: {error}</p>;
+  if (sessions.length === 0) return <p className="py-6 text-dust">No sessions yet. They appear here once learners start the tutor.</p>;
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm text-left">
-        <thead className="text-xs text-gray-400 uppercase border-b border-slate-600">
+      <table className="w-full text-left text-small">
+        <caption className="sr-only">Sessions. Choose a row to see its load over time.</caption>
+        <thead className="border-b border-edge text-dust">
           <tr>
-            <th className="px-4 py-3">Session ID</th>
-            <th className="px-4 py-3">User</th>
-            <th className="px-4 py-3">Start Time</th>
-            <th className="px-4 py-3 text-right">Events</th>
-            <th className="px-4 py-3 text-right">Problems Attempted</th>
-            <th className="px-4 py-3 text-right">Problems Solved</th>
+            <th scope="col" className="py-2 pr-3 font-medium">Session ID</th>
+            <th scope="col" className="py-2 pr-3 font-medium">User</th>
+            <th scope="col" className="py-2 pr-3 font-medium">Start Time</th>
+            <th scope="col" className="py-2 pr-3 font-medium">Events</th>
+            <th scope="col" className="py-2 pr-3 font-medium">Problems Attempted</th>
+            <th scope="col" className="py-2 font-medium">Problems Solved</th>
           </tr>
         </thead>
         <tbody>
@@ -82,22 +63,30 @@ export default function SessionsTable({
               <tr
                 key={s.session_id}
                 onClick={() => onSelectSession(s.session_id)}
-                className={`cursor-pointer border-b border-slate-700 transition ${
-                  isSelected
-                    ? "bg-blue-900/30 text-white"
-                    : "hover:bg-slate-700/50 text-gray-300"
+                className={`cursor-pointer border-b border-line transition-colors duration-150 ${
+                  isSelected ? "bg-ledge text-chalk" : "text-chalk hover:bg-ledge/50"
                 }`}
               >
-                <td className="px-4 py-3 font-mono text-xs">
-                  {s.session_id.slice(0, 8)}
+                <td className="py-3 pr-3 font-mono font-medium">
+                  {/* A real button, so keyboard users can pick a session too. */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectSession(s.session_id);
+                    }}
+                    aria-pressed={isSelected}
+                    aria-label={`Show load timeline for session ${s.session_id.slice(0, 8)}`}
+                    className="rounded-tag font-mono hover:underline"
+                  >
+                    {s.session_id.slice(0, 8)}
+                  </button>
                 </td>
-                <td className="px-4 py-3">{s.user_email}</td>
-                <td className="px-4 py-3">
-                  {new Date(s.created_at).toLocaleString()}
-                </td>
-                <td className="px-4 py-3 text-right">{s.event_count}</td>
-                <td className="px-4 py-3 text-right">{s.problems_attempted}</td>
-                <td className="px-4 py-3 text-right">{s.problems_solved}</td>
+                <td className="break-all py-3 pr-3">{s.user_email}</td>
+                <td className="whitespace-nowrap py-3 pr-3">{new Date(s.created_at).toLocaleString()}</td>
+                <td className="py-3 pr-3">{s.event_count}</td>
+                <td className="py-3 pr-3">{s.problems_attempted}</td>
+                <td className="py-3">{s.problems_solved}</td>
               </tr>
             );
           })}

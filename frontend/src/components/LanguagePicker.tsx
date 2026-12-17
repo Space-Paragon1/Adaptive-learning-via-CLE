@@ -25,16 +25,16 @@ export function saveLanguage(l: Language) {
 /** Which language the learner practises in: problems are listed and chosen in it. */
 export default function LanguagePicker({ value, onChange }: { value: Language; onChange: (l: Language) => void }) {
   return (
-    <fieldset className="mb-3 flex items-center gap-1 text-sm">
+    <fieldset className="flex flex-wrap items-center gap-x-5 text-small">
       <legend className="sr-only">Programming language</legend>
-      <span aria-hidden="true" className="mr-2 text-xs text-gray-400">Language</span>
+      <span aria-hidden="true" className="text-dust">
+        Language
+      </span>
       {LANGUAGES.map((l) => (
         <label
           key={l.value}
-          className={`cursor-pointer rounded-md border px-3 py-1 focus-within:outline focus-within:outline-blue-500 ${
-            value === l.value
-              ? "border-blue-500 bg-blue-600/20 text-blue-200"
-              : "border-slate-600 text-gray-300 hover:text-white"
+          className={`flex min-h-[44px] cursor-pointer items-center gap-2 ${
+            value === l.value ? "font-semibold text-chalk" : "text-chalk"
           }`}
         >
           <input
@@ -43,7 +43,7 @@ export default function LanguagePicker({ value, onChange }: { value: Language; o
             value={l.value}
             checked={value === l.value}
             onChange={() => onChange(l.value)}
-            className="sr-only"
+            className="h-[18px] w-[18px]"
           />
           {l.label}
         </label>

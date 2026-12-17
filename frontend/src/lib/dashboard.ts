@@ -91,11 +91,86 @@ export function withCi(mean: number | null, ci: [number, number] | null): string
  * Heatmap fill for a 0-1 value: green (low) through amber to red (high).
  * Lightness stays dark enough for white text at every value.
  */
+// Chalkboard load colours (tailwind load.low / medium / high). Dark ink on all of them.
+const LOAD_STOPS: [number, number, number][] = [
+  [0x9f, 0xd0, 0xea],
+  [0xc3, 0xbb, 0xf4],
+  [0xf2, 0xb3, 0xc6],
+];
+export const HEAT_INK = "#1A241C";
+
+const hex = (rgb: number[]) => "#" + rgb.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("").toUpperCase();
+
+/** Cell colour for a 0-1 value: blue (low) through lavender to pink (high), clamped. */
 export function heatColor(value: number): string {
-  const v = Math.min(1, Math.max(0, value));
-  const hue = Math.round(130 - 130 * v); // 130 green → 0 red
-  // 27% lightness keeps white text at 4.5:1 or more across the whole scale (WCAG AA).
-  return `hsl(${hue} 65% 27%)`;
+  const v = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
+  const seg = v < 0.5 ? 0 : 1;
+  const t = (v - seg * 0.5) * 2;
+  const [a, b] = [LOAD_STOPS[seg], LOAD_STOPS[seg + 1]];
+  return hex(a.map((c, k) => c + (b[k] - c) * t));
+}
+
+/** Same cut-offs as the gauge: below 0.33 Low, below 0.66 Medium, else High. */
+export function loadWord(v: number): "Low" | "Medium" | "High" {
+  return v < 0.33 ? "Low" : v < 0.66 ? "Medium" : "High";
+}
+
+type CsvValue = string | number | null | undefined;
+
+/** RFC 4180 CSV; cells starting with = + - @ are prefixed so spreadsheets don't run them as formulas. */
+export function toCsv(rows: CsvValue[][]): string {
+  const cell = (v: CsvValue) => {
+    if (v == null) return "";
+    let s = String(v);
+    if (typeof v === "string" && /^[=+\-@]/.test(s)) s = "'" + s;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** Outcomes per arm as CSV rows (header first). */
+export function outcomesRows(variants: Record<string, ArmResult>): CsvValue[][] {
+  const head = [
+    "arm", "participants", "sessions", "submissions", "correct_submissions",
+    "pretest_mean", "pretest_n", "posttest_mean", "posttest_n",
+    "gain_mean", "gain_ci_low", "gain_ci_high", "gain_n", "tlx_mean", "sus_mean", "retention_mean",
+  ];
+  return [
+    head,
+    ...Object.entries(variants).map(([arm, v]) => {
+      const s = v.study;
+      return [
+        arm, v.participants, v.sessions, v.total_submissions, v.correct_submissions,
+        s?.pretest_mean, s?.pretest_n, s?.posttest_mean, s?.posttest_n,
+        s?.normalized_gain_mean, s?.normalized_gain_ci95?.[0], s?.normalized_gain_ci95?.[1], s?.normalized_gain_n,
+        s?.tlx_mean, s?.sus_mean, s?.retention_mean,
+      ];
+    }),
+  ];
+}
+
+/** Load per problem and arm as long-format CSV rows (header first). */
+export function loadTableRows(data: ProblemLoad): CsvValue[][] {
+  const rows: CsvValue[][] = [["problem_id", "title", "difficulty", "arm", "mean_load", "high_share", "learners", "samples"]];
+  for (const p of data.problems) {
+    for (const c of data.columns) {
+      const cell = p.cells[c];
+      if (cell) rows.push([p.problem_id, p.title, p.difficulty, c, cell.mean_load, cell.high_share, cell.learners, cell.samples]);
+    }
+  }
+  return rows;
+}
+
+/** Save rows as a CSV file in the browser. */
+export function downloadCsv(filename: string, rows: CsvValue[][]): void {
+  const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 export interface PairedResult {

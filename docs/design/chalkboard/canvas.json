@@ -1,0 +1,448 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-17T04:21:34Z"
+ },
+ "title": "Adaptive Load Tutor redesign",
+ "launch": {
+  "view": "canvas",
+  "page": "tutor"
+ },
+ "pages": [
+  {
+   "id": "directions",
+   "name": "1 Directions"
+  },
+  {
+   "id": "guide",
+   "name": "2 Style guide"
+  },
+  {
+   "id": "tutor",
+   "name": "3 Tutor screens"
+  },
+  {
+   "id": "other",
+   "name": "4 Other screens"
+  },
+  {
+   "id": "sizes",
+   "name": "5 Sizes and states"
+  },
+  {
+   "id": "hand",
+   "name": "6 Handoff"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "A. Tide",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "directions"
+  },
+  "Chalkboard.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1250,
+   "title": "B. Chalkboard",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "directions"
+  },
+  "Workbook.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1010,
+   "title": "C. Workbook",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "directions"
+  },
+  "GuideColours.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1780,
+   "title": "Colours",
+   "page": "guide"
+  },
+  "GuideType.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1670,
+   "title": "Type, spacing, shape and icons",
+   "page": "guide"
+  },
+  "GuideComponents.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1190,
+   "title": "Components",
+   "page": "guide"
+  },
+  "GuideGauge.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 1470,
+   "title": "Load gauge and results",
+   "page": "guide"
+  },
+  "GuideData.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 1660,
+   "title": "Tables and charts",
+   "page": "guide"
+  },
+  "Tutor.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1250,
+   "title": "3 Tutor, main page",
+   "page": "tutor",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AfterWrongAnswer.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1250,
+   "title": "4 After a wrong answer",
+   "page": "tutor",
+   "expand": "fill"
+  },
+  "HintsAndAiTutor.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1250,
+   "title": "5 Hints and AI tutor",
+   "page": "tutor",
+   "expand": "fill"
+  },
+  "EffortQuestion.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 1250,
+   "title": "6 Effort question",
+   "page": "tutor",
+   "expand": "fill"
+  },
+  "EffortWordings.dc.html": {
+   "x": 0,
+   "y": 1390,
+   "w": 1440,
+   "h": 320,
+   "title": "6b The three wordings of the effort question",
+   "page": "tutor"
+  },
+  "Parsons.dc.html": {
+   "x": 1520,
+   "y": 1390,
+   "w": 1440,
+   "h": 1250,
+   "title": "7 Parsons view",
+   "page": "tutor",
+   "expand": "fill"
+  },
+  "TutorNoGaugeNoAi.dc.html": {
+   "x": 3040,
+   "y": 1390,
+   "w": 1440,
+   "h": 1080,
+   "title": "3b Tutor with the gauge and AI tutor hidden",
+   "page": "tutor",
+   "expand": "fill"
+  },
+  "SignIn.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1 Sign-in, with an error",
+   "page": "other",
+   "expand": "fill"
+  },
+  "Register.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1b Register",
+   "page": "other",
+   "expand": "fill"
+  },
+  "Consent.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1500,
+   "title": "2 Consent",
+   "page": "other",
+   "expand": "fill"
+  },
+  "Privacy.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "8 Privacy & data",
+   "page": "other",
+   "expand": "fill"
+  },
+  "Dashboard.dc.html": {
+   "x": 0,
+   "y": 1640,
+   "w": 1440,
+   "h": 2040,
+   "title": "9 Researcher dashboard",
+   "page": "other",
+   "expand": "fill"
+  },
+  "Hotspots.dc.html": {
+   "x": 1520,
+   "y": 1640,
+   "w": 1440,
+   "h": 1240,
+   "title": "10 Instructor hotspots",
+   "page": "other",
+   "expand": "fill"
+  },
+  "PreTest.dc.html": {
+   "x": 3040,
+   "y": 1640,
+   "w": 1440,
+   "h": 3010,
+   "title": "11 Study pre-test",
+   "page": "other",
+   "expand": "fill"
+  },
+  "Tablet.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 768,
+   "h": 1600,
+   "title": "3 Tutor at 768 px",
+   "page": "sizes"
+  },
+  "Phone.dc.html": {
+   "x": 848,
+   "y": 0,
+   "w": 390,
+   "h": 2280,
+   "title": "3 Tutor at phone width",
+   "page": "sizes"
+  },
+  "WebcamOn.dc.html": {
+   "x": 1318,
+   "y": 0,
+   "w": 420,
+   "h": 760,
+   "title": "Webcam on, kept on this device",
+   "page": "sizes"
+  },
+  "WebcamShared.dc.html": {
+   "x": 1818,
+   "y": 0,
+   "w": 420,
+   "h": 680,
+   "title": "Webcam on, shared with the study",
+   "page": "sizes"
+  },
+  "WebcamOff.dc.html": {
+   "x": 2318,
+   "y": 0,
+   "w": 420,
+   "h": 460,
+   "title": "Webcam off",
+   "page": "sizes"
+  },
+  "WebcamBlocked.dc.html": {
+   "x": 2818,
+   "y": 0,
+   "w": 420,
+   "h": 540,
+   "title": "Webcam blocked by the browser",
+   "page": "sizes"
+  },
+  "WebcamStarting.dc.html": {
+   "x": 3318,
+   "y": 0,
+   "w": 420,
+   "h": 460,
+   "title": "Webcam starting",
+   "page": "sizes"
+  },
+  "Loading.dc.html": {
+   "x": 3818,
+   "y": 0,
+   "w": 1440,
+   "h": 860,
+   "title": "Loading, and load not known yet",
+   "page": "sizes",
+   "expand": "fill"
+  },
+  "Empty.dc.html": {
+   "x": 0,
+   "y": 2420,
+   "w": 900,
+   "h": 780,
+   "title": "Empty states",
+   "page": "sizes"
+  },
+  "ServerError.dc.html": {
+   "x": 980,
+   "y": 2420,
+   "w": 900,
+   "h": 620,
+   "title": "Server error, whole page",
+   "page": "sizes"
+  },
+  "ServerErrorInline.dc.html": {
+   "x": 1960,
+   "y": 2420,
+   "w": 900,
+   "h": 480,
+   "title": "Server error, inside a page",
+   "page": "sizes"
+  },
+  "Countdown.dc.html": {
+   "x": 2940,
+   "y": 2420,
+   "w": 1440,
+   "h": 1330,
+   "title": "Study banner and \u201cmove on\u201d countdown",
+   "page": "sizes",
+   "expand": "fill"
+  },
+  "CountdownDone.dc.html": {
+   "x": 4460,
+   "y": 2420,
+   "w": 700,
+   "h": 190,
+   "title": "When the countdown ends",
+   "page": "sizes"
+  },
+  "Handoff.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 2460,
+   "title": "Developer handoff",
+   "page": "hand"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Chalkboard.dc.html",
+  "Workbook.dc.html",
+  "GuideColours.dc.html",
+  "GuideType.dc.html",
+  "GuideComponents.dc.html",
+  "GuideGauge.dc.html",
+  "GuideData.dc.html",
+  "Tutor.dc.html",
+  "AfterWrongAnswer.dc.html",
+  "HintsAndAiTutor.dc.html",
+  "EffortQuestion.dc.html",
+  "EffortWordings.dc.html",
+  "Parsons.dc.html",
+  "TutorNoGaugeNoAi.dc.html",
+  "SignIn.dc.html",
+  "Register.dc.html",
+  "Consent.dc.html",
+  "Privacy.dc.html",
+  "Dashboard.dc.html",
+  "Hotspots.dc.html",
+  "PreTest.dc.html",
+  "Tablet.dc.html",
+  "Phone.dc.html",
+  "WebcamOn.dc.html",
+  "WebcamShared.dc.html",
+  "WebcamOff.dc.html",
+  "WebcamBlocked.dc.html",
+  "WebcamStarting.dc.html",
+  "Loading.dc.html",
+  "Empty.dc.html",
+  "ServerError.dc.html",
+  "ServerErrorInline.dc.html",
+  "Countdown.dc.html",
+  "CountdownDone.dc.html",
+  "Handoff.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -260,
+   "text": "Three directions for the tutor screen",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "directions"
+  },
+  "t_guide": {
+   "x": 0,
+   "y": -260,
+   "text": "Chalkboard style guide",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "guide"
+  },
+  "t_tutor": {
+   "x": 0,
+   "y": -260,
+   "text": "Tutor screens",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "tutor"
+  },
+  "t_other": {
+   "x": 0,
+   "y": -260,
+   "text": "Sign-in, consent, privacy, staff pages and quiz",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "other"
+  },
+  "n_other0": {
+   "x": 1520,
+   "y": 2860,
+   "w": 520,
+   "text": "All numbers on the Dashboard and Class hotspots screens are example data, not study results.",
+   "fill": "orange",
+   "size": "l",
+   "page": "other"
+  },
+  "t_sizes": {
+   "x": 0,
+   "y": -260,
+   "text": "Tablet, phone and states",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "sizes"
+  },
+  "t_hand": {
+   "x": 0,
+   "y": -260,
+   "text": "Developer handoff",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "hand"
+  }
+ },
+ "designSystems": []
+}

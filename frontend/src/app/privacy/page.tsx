@@ -6,7 +6,7 @@ import Link from "next/link";
 import Navbar from "../../components/Navbar";
 import ConsentForm from "../../components/ConsentForm";
 import { useAuth } from "../../context/AuthContext";
-import { API_BASE, deleteJSON, errorMessage } from "../../lib/api";
+import { apiFetch, deleteJSON, errorMessage } from "../../lib/api";
 import { useConsentState } from "../../lib/consent";
 import { Banner } from "../../components/ui";
 
@@ -20,7 +20,7 @@ export default function PrivacyPage() {
   async function download() {
     setBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/me/data`, { credentials: "include" });
+      const res = await apiFetch("/me/data");
       if (!res.ok) throw new Error(await res.text());
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");

@@ -17,6 +17,7 @@ import time
 import uuid
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 from .settings import settings
@@ -115,6 +116,22 @@ def _route_template(request: Request) -> str:
     return getattr(route, "path", None) or "unmatched"
 
 
+SERVER_ERROR_DETAIL = "Something went wrong on the server. Please try again in a moment."
+# Local development only: the usual cause of a crash after pulling new code.
+SCHEMA_HINT = (
+    "The database is older than the code. In the backend folder, run `alembic upgrade head` "
+    "(or move the old adaptive_load.db aside first), then restart the server."
+)
+_SCHEMA_ERROR = re.compile(r"no such (column|table)|(column|relation) .* does not exist", re.I)
+
+
+def server_error_detail(exc: BaseException) -> str:
+    """What the browser is told about a crash. Production never sees internals."""
+    if not settings.is_production and _SCHEMA_ERROR.search(str(exc)):
+        return f"{SERVER_ERROR_DETAIL} {SCHEMA_HINT}"
+    return SERVER_ERROR_DETAIL
+
+
 def install(app: FastAPI) -> None:
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -128,9 +145,20 @@ def install(app: FastAPI) -> None:
             status = response.status_code
             response.headers["X-Request-ID"] = rid
             return response
-        except Exception:
+        except Exception as exc:
             logger.exception("unhandled error", extra={"path": request.url.path})
-            raise
+            if settings.SENTRY_DSN:
+                import sentry_sdk
+
+                sentry_sdk.capture_exception(exc)
+            # Answer here, inside the CORS middleware, so the browser can read the reply. A
+            # raised error would leave the response without CORS headers, and the page could
+            # only say "Failed to fetch".
+            return JSONResponse(
+                {"detail": server_error_detail(exc), "request_id": rid},
+                status_code=500,
+                headers={"X-Request-ID": rid},
+            )
         finally:
             elapsed = time.perf_counter() - start
             route = _route_template(request)

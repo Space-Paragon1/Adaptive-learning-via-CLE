@@ -1,6 +1,7 @@
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import { LANDMARK_COUNT, WebcamWindow, gazeRatio, meanEAR, rotationFromMatrix, type FaceFrame } from "./faceGeometry";
 import type { WebcamFeature } from "./types";
+import { FaceModelError } from "./webcamProblem";
 
 /** Served from public/ by scripts/fetch-face-model.mjs: no third-party requests at runtime. */
 const WASM_BASE = "/mediapipe/wasm";
@@ -29,10 +30,13 @@ function loadLandmarker(): Promise<FaceLandmarker> {
       return await FaceLandmarker.createFromOptions(fileset, options("CPU"));
     }
   })();
-  landmarkerPromise.catch(() => {
-    landmarkerPromise = null; // allow a retry
+  const p = landmarkerPromise;
+  p.catch(() => {
+    if (landmarkerPromise === p) landmarkerPromise = null; // allow a retry
   });
-  return landmarkerPromise;
+  return p.catch((err) => {
+    throw new FaceModelError(err);
+  });
 }
 
 /**
@@ -54,6 +58,8 @@ export class FaceMeshProcessor {
   ) {}
 
   async initialize(): Promise<void> {
+    // No camera API outside https/localhost: say so before downloading anything.
+    if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("camera API unavailable", "SecurityError");
     // Load the model first: if it fails, the camera never turns on.
     const landmarker = await loadLandmarker();
     this.stream = await navigator.mediaDevices.getUserMedia({

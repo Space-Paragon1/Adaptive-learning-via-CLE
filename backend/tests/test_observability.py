@@ -64,3 +64,47 @@ def test_request_id_is_readable_cross_origin(anon_client):
     origin = settings.allowed_origins_list[0]
     r = anon_client.get("/health", headers={"Origin": origin})
     assert "x-request-id" in r.headers.get("access-control-expose-headers", "").lower()
+
+
+def _crashing_app(message: str):
+    from fastapi import FastAPI
+    from fastapi.middleware.cors import CORSMiddleware
+
+    from app import observability
+
+    app = FastAPI()
+    observability.install(app)
+    # Same order as app.main: CORS wraps the request middleware.
+    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_credentials=True,
+                       allow_methods=["*"], allow_headers=["*"])
+
+    @app.get("/boom")
+    def boom():
+        raise RuntimeError(message)
+
+    return app
+
+
+def test_a_crash_is_a_readable_500_with_cors_headers():
+    """Without CORS headers the browser hides the reply and the page can only say "Failed to fetch"."""
+    from fastapi.testclient import TestClient
+
+    c = TestClient(_crashing_app("secret internals"), raise_server_exceptions=False)
+    r = c.get("/boom", headers={"Origin": "http://localhost:3000"})
+    assert r.status_code == 500
+    assert r.headers["access-control-allow-origin"] == "http://localhost:3000"
+    body = r.json()
+    assert body["detail"].startswith("Something went wrong on the server")
+    assert "secret internals" not in body["detail"]
+    assert body["request_id"] == r.headers["x-request-id"]
+
+
+def test_an_old_database_gets_a_fix_hint_outside_production(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    app = _crashing_app("(sqlite3.OperationalError) no such column: users.role")
+    r = TestClient(app, raise_server_exceptions=False).get("/boom")
+    assert "alembic upgrade head" in r.json()["detail"]
+    monkeypatch.setattr(settings, "ENV", "production")
+    r = TestClient(app, raise_server_exceptions=False).get("/boom")
+    assert "alembic" not in r.json()["detail"]

@@ -1,4 +1,4 @@
-import { postJSON, getJSON, API_BASE } from '../lib/api';
+import { postJSON, getJSON, API_BASE, networkErrorMessage } from '../lib/api';
 
 // Mock global fetch
 const mockFetch = jest.fn();
@@ -121,5 +121,36 @@ describe('ApiError request id', () => {
     const err = await getJSON('/x').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.requestId).toBe('req-123');
+  });
+});
+
+describe('network failures', () => {
+  it('turns "Failed to fetch" into a readable error with status 0', async () => {
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    const err = await getJSON('/auth/me').catch((e) => e);
+    expect(err.status).toBe(0);
+    expect(err.message).not.toMatch(/Failed to fetch/);
+    expect(err.message).toMatch(/couldn't reach the server/);
+  });
+});
+
+describe('networkErrorMessage', () => {
+  it('names the local server and asks to check it is running', () => {
+    expect(networkErrorMessage('http://localhost:8000', 'http://localhost:3000/'))
+      .toBe("We couldn't reach the server at http://localhost:8000. Check that the backend is running, then try again.");
+  });
+
+  it('points out a page opened at the Network address', () => {
+    const m = networkErrorMessage('http://localhost:8000', 'http://192.168.4.150:3000/');
+    expect(m).toContain('open this page at http://localhost:3000 rather than http://192.168.4.150:3000');
+  });
+
+  it('does the same for 127.0.0.1', () => {
+    expect(networkErrorMessage('http://localhost:8000', 'http://127.0.0.1:3000/')).toContain('http://localhost:3000');
+  });
+
+  it('stays generic for a hosted API and never mentions localhost', () => {
+    const m = networkErrorMessage('/api', 'https://tutor.example.edu/');
+    expect(m).toBe("We couldn't reach the server. Check your connection and try again.");
   });
 });

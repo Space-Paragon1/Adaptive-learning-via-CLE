@@ -5,6 +5,7 @@ import { CameraIcon, CameraOffIcon, WarningIcon } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { FaceMeshProcessor } from "../lib/faceMeshProcessor";
 import { errorMessage } from "../lib/api";
+import { currentWebcamContext, webcamProblem, type WebcamProblem } from "../lib/webcamProblem";
 import type { WebcamFeature } from "../lib/types";
 
 export default function WebcamFeatures({
@@ -17,7 +18,8 @@ export default function WebcamFeatures({
   /** On-device mode: nothing from the camera leaves the browser. */
   local?: boolean;
 }) {
-  const [rawStatus, setStatus] = useState<"off" | "starting" | "on" | "blocked" | "unavailable">("off");
+  const [rawStatus, setStatus] = useState<"off" | "starting" | "on" | "problem">("off");
+  const [problem, setProblem] = useState<WebcamProblem | null>(null);
   const status = enabled ? rawStatus : "off";
   const videoRef = useRef<HTMLVideoElement>(null);
   const processorRef = useRef<FaceMeshProcessor | null>(null);
@@ -48,9 +50,8 @@ export default function WebcamFeatures({
         setStatus("on");
       } catch (err) {
         if (!cancelled) {
-          // Camera permission errors are DOMExceptions; anything else means the model didn't load.
-          const denied = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "NotFoundError");
-          setStatus(denied ? "blocked" : "unavailable");
+          setProblem(webcamProblem(err, currentWebcamContext()));
+          setStatus("problem");
           console.warn("Webcam features unavailable:", errorMessage(err));
         }
       }
@@ -67,30 +68,18 @@ export default function WebcamFeatures({
     };
   }, [enabled, onFeatures]);
 
-  const word =
-    status === "on"
-      ? "Active"
-      : status === "starting"
-        ? "Starting..."
-        : status === "blocked"
-          ? "Permission denied"
-          : status === "unavailable"
-            ? "Face tracking unavailable"
-            : "Off";
-  const problem = status === "blocked" || status === "unavailable";
+  const failed = status === "problem" && problem !== null;
+  const word = status === "on" ? "Active" : status === "starting" ? "Starting..." : failed ? problem.word : "Off";
   return (
     <div className="space-y-2">
-      <div className={`flex items-center gap-2 text-ui font-semibold ${problem ? "text-error" : status === "on" ? "text-chalk" : "text-dust"}`}>
-        {status === "on" ? <CameraIcon className="text-correct" /> : problem ? <WarningIcon /> : <CameraOffIcon />}
+      <div className={`flex items-center gap-2 text-ui font-semibold ${failed ? "text-error" : status === "on" ? "text-chalk" : "text-dust"}`}>
+        {status === "on" ? <CameraIcon className="text-correct" /> : failed ? <WarningIcon /> : <CameraOffIcon />}
         <span>Webcam: {word}</span>
       </div>
-      {status === "blocked" && (
-        <p className="text-small text-chalk">
-          Your browser blocked the camera. Allow it in the address bar, then tick Enable again. The tutor works without it.
+      {failed && (
+        <p role="alert" className="text-small text-chalk">
+          {problem.text}
         </p>
-      )}
-      {status === "unavailable" && (
-        <p className="text-small text-chalk">Face tracking could not start on this device. The tutor works without it.</p>
       )}
       {status === "on" && (
         <p className="text-small text-dust">

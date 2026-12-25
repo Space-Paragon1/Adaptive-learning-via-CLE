@@ -35,13 +35,49 @@ async function readError(res: Response): Promise<ApiError> {
   return err;
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * What to tell the learner when the browser couldn't get an answer from the API at all.
+ * The browser only says "Failed to fetch", which hides the three usual causes: the server is
+ * down, the page is open at an address the server doesn't accept (on a laptop, often the
+ * "Network" address that `next dev` prints), or the server crashed before answering.
+ */
+export function networkErrorMessage(apiBase: string, pageUrl: string | null): string {
+  let base = "We couldn't reach the server. Check your connection and try again.";
+  let api: URL | null = null;
+  try {
+    api = new URL(apiBase, pageUrl ?? undefined);
+  } catch {
+    return base;
+  }
+  const page = pageUrl ? new URL(pageUrl) : null;
+  if (LOCAL_HOSTS.has(api.hostname)) {
+    base = `We couldn't reach the server at ${api.origin}. Check that the backend is running, then try again.`;
+    if (page && page.hostname !== "localhost") {
+      return `${base} Also open this page at http://localhost:${page.port || "80"} rather than ${page.origin}: the server only accepts that address.`;
+    }
+  }
+  return base;
+}
+
+/** fetch() that turns a network failure into a readable ApiError (status 0). */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE}${path}`, { credentials: "include", ...init });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    const page = typeof window !== "undefined" ? window.location.href : null;
+    throw new ApiError(0, networkErrorMessage(API_BASE, page));
+  }
+}
+
 // Auth travels in an httpOnly cookie set by the API, so every request must
 // include credentials. Page scripts never see the token.
 export async function postJSON(path: string, body: unknown) {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await apiFetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    credentials: "include",
     body: JSON.stringify(body),
   });
   if (!res.ok) throw await readError(res);
@@ -49,13 +85,13 @@ export async function postJSON(path: string, body: unknown) {
 }
 
 export async function getJSON(path: string) {
-  const res = await fetch(`${API_BASE}${path}`, { credentials: "include" });
+  const res = await apiFetch(path);
   if (!res.ok) throw await readError(res);
   return res.json();
 }
 
 export async function deleteJSON(path: string) {
-  const res = await fetch(`${API_BASE}${path}`, { method: "DELETE", credentials: "include" });
+  const res = await apiFetch(path, { method: "DELETE" });
   if (!res.ok) throw await readError(res);
   return res.json();
 }

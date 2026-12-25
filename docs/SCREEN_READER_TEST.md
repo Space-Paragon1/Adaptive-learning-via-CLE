@@ -25,6 +25,22 @@ You don't need to know VoiceOver beforehand. Part 1 teaches the six keys you nee
    ```
    It prints `created <id> a11y-check active`. Its learning phase is one minute, so you
    can reach the tests and questionnaires quickly.
+   **Without Docker** (backend and frontend in two Terminal windows, as in the README): stop the
+   backend with Ctrl + C and start it with the offline AI tutor turned on:
+   ```
+   cd ~/Developer/Adaptive-learning-via-CLE/backend
+   source .venv/bin/activate
+   LLM_TUTOR_ENABLED=true LLM_TUTOR_BACKEND=fake uvicorn app.main:app --reload --port 8000
+   ```
+   Then, in a third window, create the test study (step 3 without Docker):
+   ```
+   cd ~/Developer/Adaptive-learning-via-CLE/backend
+   source .venv/bin/activate
+   python -m app.cli experiment-create --name a11y-check --config ../docs/study/configs/a11y_check.json
+   ```
+   Register a **new** account for the test (for example `sr-test@example.com`): only new
+   learners are put into the test study. Leave out `docker compose exec -T backend` from the
+   commands under "Afterwards".
 4. **Safari, not Chrome.** VoiceOver works best with Safari. In Safari, go to Settings,
    then Advanced, and turn on "Press Tab to highlight each item on a webpage".
 5. **Keep a results file open** (the table at the end, copied into Notes or a document).
@@ -73,7 +89,7 @@ Minus toggles "screen curtain", a black screen; press it again to turn the scree
 |---|---|---|
 | B1 | VO + U, Headings list. | The consent title and each section heading in order. |
 | B2 | Read the sections with VO + Right. | Plain text, in a sensible order; nothing skipped or read twice. |
-| B3 | Tab to the checkboxes. | "I am 18 or older., unchecked, checkbox", "I agree to take part in this study.", "Collect interaction telemetry.", the webcam choice, the open-data choice. |
+| B3 | Tab to the choices. | "I am 18 or older., unchecked, checkbox", "I agree to take part in this study.", "Collect interaction telemetry.", then "Where webcam data goes, group" with two radio buttons, "Keep on this device" (selected) and "Share with the study", then the open-data choice. Before you agree, the optional choices are dimmed. |
 | B4 | Check the first three (VO + Space or Space). | "checked" after each. |
 | B5 | Press "I agree". | You land on the tutor. Ideally focus moves somewhere sensible; note where you are. |
 
@@ -116,7 +132,7 @@ It appears after you solve a problem, or every 3 minutes while you're working.
 | # | Do | Expect to hear |
 |---|---|---|
 | F1 | VO + U, Headings: "AI tutor". | Heading "AI tutor", then "Guides you; never gives the answer". |
-| F2 | Tab to the question field. | "Your question for the AI tutor (optional), edit text". |
+| F2 | Tab to the question field. | "Ask a question (optional), edit text". |
 | F3 | Press "Ask for a hint". | "Thinking…" on the button, then the reply is read automatically. |
 | F4 | "Did this help?", then Yes. | "Thanks for the feedback." |
 | F5 | "More help". | A second, more detailed reply, read automatically. |

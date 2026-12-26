@@ -76,12 +76,12 @@ Minus toggles "screen curtain", a black screen; press it again to turn the scree
 
 | # | Do | Expect to hear |
 |---|---|---|
-| A1 | Open http://localhost:3000, turn VoiceOver on. | The page title and "Adaptive Load Tutor, dialog". |
+| A1 | Open http://localhost:3000, turn VoiceOver on. | The page title and "Adaptive Load Tutor, dialog", then "Email, edit text" (the cursor starts in the Email field). |
 | A2 | Tab through the dialog. | "Login, toggle button, selected" (or "pressed"), then "Register, toggle button", then "Email, edit text", "Password, secure edit text", "Sign In, button". |
 | A3 | Press Register (VO + Space). | "Register … selected". A "Display name" field appears. |
 | A4 | Tab to "Display name", type a name; same for Email and Password. Each field says its name when you reach it. | Field names are read even after you've typed in them. Safari may offer to fill or save; that's expected. |
 | A5 | First, try to sign in with a wrong password (switch to Login). | The error is read out on its own, without you moving to it. |
-| A6 | Register for real: Create Account. | You hear the consent page start (its heading). |
+| A6 | Register for real: Create Account. | The consent page's heading, "Consent to take part in the Adaptive Load Tutor study, heading level 1". |
 
 ### B. Consent
 
@@ -91,7 +91,7 @@ Minus toggles "screen curtain", a black screen; press it again to turn the scree
 | B2 | Read the sections with VO + Right. | Plain text, in a sensible order; nothing skipped or read twice. |
 | B3 | Tab to the choices. | "I am 18 or older., unchecked, checkbox", "I agree to take part in this study.", "Collect interaction telemetry.", then "Where webcam data goes, group" with two radio buttons, "Keep on this device" (selected) and "Share with the study", then the open-data choice. Before you agree, the optional choices are dimmed. |
 | B4 | Check the first three (VO + Space or Space). | "checked" after each. |
-| B5 | Press "I agree". | You land on the tutor. Ideally focus moves somewhere sensible; note where you are. |
+| B5 | Press "I agree". | You land on the tutor, in its main area: VoiceOver starts reading the problem title. |
 
 ### C. The pre-test (study step)
 
@@ -99,7 +99,7 @@ Minus toggles "screen curtain", a black screen; press it again to turn the scree
 |---|---|---|
 | C1 | After consent, the study's pre-test appears. VO + U, Headings. | The test's title. |
 | C2 | Move through a question. | The question, its code (read line by line or as a block; note which), then the answer options as radio buttons with their text. |
-| C3 | Answer all and press "Submit answers". | "Answer every question to continue." while incomplete. After submitting, the tutor opens. |
+| C3 | Answer all and press "Submit answers". | "Answer every question to continue." while incomplete. After submitting, the tutor opens with the cursor in its main area. |
 
 ### D. Solving a problem
 
@@ -110,9 +110,9 @@ Minus toggles "screen curtain", a black screen; press it again to turn the scree
 | D3 | Read the problem description (VO + Right). | The title, "Difficulty n of 5", the statement, examples. |
 | D4 | Tab into the editor. | "Code editor", and that it's editable. Type a line; arrow keys move by character and line, and VoiceOver reads the line you move to. |
 | D5 | Press Escape, then Tab. | You leave the editor (Tab inside the editor indents; Escape then Tab moves on). |
-| D6 | Run tests. | "Local run: n/m visible tests passed" is read automatically. |
-| D7 | Submit a wrong answer on purpose. | "Wrong (n/m passed)" is read automatically. If a suggestion card appears, its title and text are read. |
-| D8 | Find the load gauge (if shown). | "Cognitive load 42 out of 100: medium, image" (numbers vary). |
+| D6 | Run tests. | "Local run: n/m visible tests passed" is read automatically, and you stay on the Run tests button. |
+| D7 | Submit a wrong answer on purpose. | "Wrong (n/m passed)" is read automatically, and you stay on the Submit button. If a suggestion card appears, its title and text are read. |
+| D8 | Find the load gauge (if shown): VO + U, Headings, "Cognitive Load", then VO + Right. | "Cognitive load 42 out of 100: medium" (numbers vary), or "Cognitive load: collecting data" in the first minute. |
 | D9 | Hints: press "Reveal hint (0/3)". | The hint text is read automatically: "Level 1: …". |
 | D10 | Fix the code and Submit. | "Correct! (n/n tests passed)". Then "Next Problem, button". |
 
@@ -122,10 +122,10 @@ It appears after you solve a problem, or every 3 minutes while you're working.
 
 | # | Do | Expect to hear |
 |---|---|---|
-| E1 | When it appears. | "Effort check, region" and the question, without moving to it. If nothing is read, find it with VO + Right; note that it was silent. |
+| E1 | When it appears (or press "Rate my effort"). | "Effort check:" and the question, "Rate it from 1 to 9 at the end of the page", without moving to it. If nothing is read, note that it was silent. |
 | E2 | Tab into it. | "Mental effort, 1 to 9, group", then buttons like "1: Very, very low mental effort". |
 | E3 | Wait without answering. | It doesn't close while you're in it (it would close after a minute if you never touched it). |
-| E4 | Pick a number. | It closes, and focus doesn't get lost (note where you are). |
+| E4 | Pick a number. | "Effort rating saved." It closes and you are on the "Rate my effort" button. |
 
 ### F. AI tutor
 
@@ -134,7 +134,7 @@ It appears after you solve a problem, or every 3 minutes while you're working.
 | F1 | VO + U, Headings: "AI tutor". | Heading "AI tutor", then "Guides you; never gives the answer". |
 | F2 | Tab to the question field. | "Ask a question (optional), edit text". |
 | F3 | Press "Ask for a hint". | "Thinking…" on the button, then the reply is read automatically. |
-| F4 | "Did this help?", then Yes. | "Thanks for the feedback." |
+| F4 | "Did this help?", then Yes. | "Thanks for the feedback.", and the cursor is on that text. |
 | F5 | "More help". | A second, more detailed reply, read automatically. |
 
 ### G. Other problem types (if they come up, or via "Practice as")
@@ -154,7 +154,7 @@ It appears after you solve a problem, or every 3 minutes while you're working.
 | H2 | Workload questionnaire ("How demanding was the learning phase?"). | Each question's label, then a slider or choice you can set with the arrow keys, hearing the value. "Continue". |
 | H3 | Post-test. | As in C. |
 | H4 | Usability questionnaire ("How was the tutor to use?"). | Each statement, then options 1–5 with their meaning. "Submit". |
-| H5 | The end. | "You've finished the study. Thank you!" heading. |
+| H5 | The end. | "You've finished the study. Thank you!" heading. Each new screen in H (and C) starts with its heading read out. |
 
 ### I. Privacy page
 

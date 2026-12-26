@@ -268,3 +268,40 @@ test("the sign-in form has real labels, input purposes and an announced error", 
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
 });
+
+test("screen-reader focus: each screen starts at its heading, and focus is never dropped", async ({ page }) => {
+  // Sign-in: focus starts in the form, and a failed sign-in leaves it on the button.
+  await page.goto("/");
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await page.getByLabel("Email").fill(`nobody-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign In" }).press("Enter");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeFocused();
+
+  // A new screen moves focus to its heading, then the tutor's work area.
+  await registerToConsent(page, `focus-${Date.now()}@example.com`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await consent(page);
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
+
+  // Busy buttons keep focus while the code runs, and results land in live regions.
+  const run = page.getByRole("button", { name: "Run tests" });
+  await run.press("Enter");
+  await expect(page.getByText(/Local run: \d+\/\d+ visible tests passed/)).toBeVisible();
+  await expect(run).toBeFocused();
+  const submit = page.getByRole("button", { name: "Submit", exact: true });
+  await submit.press("Enter");
+  await expect(page.getByTestId("submit-result")).toContainText(/Wrong|Correct/);
+  await expect(submit).toBeFocused();
+
+  // The effort check is announced through a status that is always on the page,
+  // and answering it puts focus back on "Rate my effort".
+  const rate = page.getByRole("button", { name: "Rate my effort" });
+  await rate.click();
+  await expect(page.getByRole("status").filter({ hasText: "Effort check:" })).toHaveText(/Rate it from 1 to 9/);
+  await page.getByRole("region", { name: "Effort check" }).getByRole("button", { name: /^4:/ }).press("Enter");
+  await expect(rate).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Effort rating saved." })).toBeAttached();
+});

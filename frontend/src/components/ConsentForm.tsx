@@ -10,7 +10,7 @@ import {
   type ConsentDocument,
   type ConsentState,
 } from "../lib/consent";
-import { Banner, ChevronDownIcon } from "./ui";
+import { Banner, ChevronDownIcon, ScreenTitle } from "./ui";
 
 interface Props {
   /** Starting choices, e.g. the participant's current consent. Defaults to all unchecked (opt-in). */
@@ -94,7 +94,7 @@ export default function ConsentForm({
         />
         <span>
           {c.label}
-          {c.required ? <span className="ml-1 text-small text-dust">(required)</span> : null}
+          {c.required ? <>{" "}<span className="ml-1 text-small text-dust">(required)</span></> : null}
         </span>
       </label>
     );
@@ -122,9 +122,10 @@ export default function ConsentForm({
             />
             <span className="text-small">
               <span className={`block text-ui font-semibold ${off ? "text-dust" : "text-chalk"}`}>Keep on this device</span>
+              <span className="sr-only">. </span>
               <span className="block text-dust">
                 Your load estimate is worked out in this browser. Nothing from the camera is sent.
-              </span>
+              </span>{" "}
               <span className="block text-dust">You can still switch the camera on or off later.</span>
             </span>
           </label>
@@ -138,9 +139,10 @@ export default function ConsentForm({
             />
             <span className="text-small">
               <span className={`block text-ui font-semibold ${off ? "text-dust" : "text-chalk"}`}>Share with the study</span>
+              <span className="sr-only">. </span>
               <span className="block text-dust">
                 Numbers (blink rate, gaze, head movement) are sent for research. Never images or video.
-              </span>
+              </span>{" "}
               <span className="block text-dust">{c.label}</span>
             </span>
           </label>
@@ -224,7 +226,7 @@ export default function ConsentForm({
 
   return (
     <div className="space-y-6">
-      {showDocument && <h1 className="font-head text-display font-bold text-chalk">{doc.title}</h1>}
+      {showDocument && <ScreenTitle>{doc.title}</ScreenTitle>}
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_420px]">
         {showDocument && (
           <div className="order-2 lg:order-1">

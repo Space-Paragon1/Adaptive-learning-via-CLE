@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { errorMessage } from "../lib/api";
 import { Banner, TickArc } from "./ui";
@@ -13,9 +13,15 @@ export default function AuthModal() {
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Start in the form: a screen reader announces the dialog and the field together.
+  const emailRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    emailRef.current?.focus();
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
     setLoading(true);
     try {
@@ -37,7 +43,12 @@ export default function AuthModal() {
     }`;
 
   return (
-    <div className="flex min-h-screen flex-wrap items-center justify-center gap-x-24 gap-y-10 bg-board px-4 py-10">
+    // The sign-in screen is the page's main area, so "Skip to main content" has somewhere to go.
+    <main
+      id="main"
+      tabIndex={-1}
+      className="flex min-h-screen flex-wrap items-center justify-center gap-x-24 gap-y-10 bg-board px-4 py-10 outline-none"
+    >
       <div className="hidden flex-col items-center text-center lg:flex" aria-hidden="true">
         <TickArc score100={50} color="#F3D67C" track="#2C4439" size={540} strokeWidth={5} />
         <p className="mt-6 font-head text-[28px] font-semibold leading-[37px] text-chalk">
@@ -88,6 +99,7 @@ export default function AuthModal() {
           <label className="label">
             Email
             <input
+              ref={emailRef}
               type="email"
               placeholder="Email"
               autoComplete="email"
@@ -114,11 +126,11 @@ export default function AuthModal() {
 
           {error && <Banner role="alert" tone="error" title={error} />}
 
-          <button type="submit" disabled={loading} className="btn-primary w-full">
+          <button type="submit" aria-disabled={loading} className="btn-primary w-full">
             {loading ? (tab === "login" ? "Signing in…" : "Creating account…") : tab === "login" ? "Sign In" : "Create Account"}
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

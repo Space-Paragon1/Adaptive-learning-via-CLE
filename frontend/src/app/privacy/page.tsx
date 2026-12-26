@@ -8,7 +8,7 @@ import ConsentForm from "../../components/ConsentForm";
 import { useAuth } from "../../context/AuthContext";
 import { apiFetch, deleteJSON, errorMessage } from "../../lib/api";
 import { useConsentState } from "../../lib/consent";
-import { Banner } from "../../components/ui";
+import { Banner, ScreenTitle } from "../../components/ui";
 
 export default function PrivacyPage() {
   const { isAuthenticated, loading, logout } = useAuth();
@@ -106,7 +106,7 @@ export default function PrivacyPage() {
       <Navbar />
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1240px] space-y-8 px-4 py-10 outline-none md:px-8">
         <div>
-          <h1 className="font-head text-display font-bold text-chalk">Privacy &amp; data</h1>
+          <ScreenTitle>Privacy &amp; data</ScreenTitle>
           <p className="mt-2 text-body text-dust">
             Change what the study may collect, get a copy of your data, or delete it.
           </p>

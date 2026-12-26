@@ -537,6 +537,26 @@ Goal: everything the README claims actually works.
   > (NVDA notes included) saying what each step should announce, run locally with the
   > offline AI tutor.
   >
+  > **Automated screen-reader walk-through (2026-12-26):** a script went through every step of that
+  > guide (A to I) in a browser and recorded what a screen reader gets: each control's role, name
+  > and state, the Tab order, the headings, every live announcement and where focus is after
+  > each action. It found and fixed:
+  > - focus dropped to the page body after Sign In, Run tests, Submit and Ask for a hint (busy
+  >   buttons were disabled; they now stay focusable with `aria-disabled`), after picking an
+  >   effort rating (focus now returns to "Rate my effort") and after rating an AI reply (focus
+  >   now moves to "Thanks for the feedback");
+  > - new screens (consent, each quiz and questionnaire, the end page, Privacy & data, the tutor)
+  >   left focus on the page body; focus now moves to the screen's heading or work area, but only
+  >   after the learner did something, so a page load still starts at the skip link;
+  > - the sign-in screen: focus starts in the Email field, and "Skip to main content" now has a
+  >   target there;
+  > - the local test run and the effort check were added to the page with their text already
+  >   in them, which screen readers often don't read; both now go through regions that are
+  >   always on the page;
+  > - names that ran words together ("older.(required)", "Keep on this deviceYour load…").
+  > A new e2e test keeps these in place. A script can't hear VoiceOver, so a short listen by a
+  > person is still needed.
+  >
   > Tick this after a person does the NVDA and VoiceOver pass.
 - [x] ~~**Visual redesign.** Give the tutor, study pages and dashboards one calm, readable look that keeps every accessibility guarantee.~~
 

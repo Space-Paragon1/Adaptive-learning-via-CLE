@@ -14,7 +14,7 @@ import {
   type SusForm,
   type TlxItem,
 } from "../lib/study";
-import { Banner } from "./ui";
+import { Banner, ScreenTitle } from "./ui";
 
 const TEST_INTRO: Record<string, { title: string; body: string }> = {
   pretest: {
@@ -69,7 +69,7 @@ function AssessmentForm({ onDone }: { onDone: (s: StudyState) => void }) {
       }}
     >
       <div>
-        <h1 className="font-head text-display font-bold text-chalk">{intro.title}</h1>
+        <ScreenTitle>{intro.title}</ScreenTitle>
         <p className="mt-2 max-w-[68ch] text-body text-chalk">{intro.body}</p>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -151,7 +151,7 @@ function SusSurvey({ onDone }: { onDone: (s: StudyState) => void }) {
       }}
     >
       <div>
-        <h1 className="font-head text-display font-bold text-chalk">How was the tutor to use?</h1>
+        <ScreenTitle>How was the tutor to use?</ScreenTitle>
         <p className="mt-2 max-w-[68ch] text-body text-chalk">
           Ten statements about the tutor. For each, choose from 1 ({form.scale.min_label.toLowerCase()}) to 5 (
           {form.scale.max_label.toLowerCase()}). Go with your first reaction.
@@ -234,7 +234,7 @@ function TlxSurvey({ onDone }: { onDone: (s: StudyState) => void }) {
       }}
     >
       <div>
-        <h1 className="font-head text-display font-bold text-chalk">How demanding was the learning phase?</h1>
+        <ScreenTitle>How demanding was the learning phase?</ScreenTitle>
         <p className="mt-2 max-w-[68ch] text-body text-chalk">
           Think about the problems you just worked on. Move each slider to where it fits; every slider needs an answer.
         </p>
@@ -341,7 +341,7 @@ export default function StudyFlow({ state, onChange }: { state: StudyState; onCh
     case "retention_wait":
       return (
         <Card>
-          <h1 className="font-head text-display font-bold text-chalk">Thank you! One step left, later</h1>
+          <ScreenTitle>Thank you! One step left, later</ScreenTitle>
           <p className="text-body text-chalk">
             There&apos;s a short follow-up quiz
             {state.retention_opens_at_ms
@@ -354,7 +354,7 @@ export default function StudyFlow({ state, onChange }: { state: StudyState; onCh
     case "done":
       return (
         <Card>
-          <h1 className="font-head text-display font-bold text-chalk">You&apos;ve finished the study. Thank you!</h1>
+          <ScreenTitle>You&apos;ve finished the study. Thank you!</ScreenTitle>
           <p className="text-body text-chalk">
             Your answers have been saved. You can download or delete your data at any time under Privacy &amp; data.
           </p>

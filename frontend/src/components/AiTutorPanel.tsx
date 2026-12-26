@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   askTutor,
   failureText,
@@ -34,6 +34,7 @@ export default function AiTutorPanel({
   const [failure, setFailure] = useState<string | null>(null);
 
   async function ask(kind: TutorKind, more = false) {
+    if (busy) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -47,7 +48,11 @@ export default function AiTutorPanel({
     }
   }
 
+  // The reply whose Yes/No buttons were just pressed; its thanks takes focus once.
+  const focusThanks = useRef<number | null>(null);
+
   function rate(id: number, helpful: boolean) {
+    focusThanks.current = id;
     setReplies((rs) => rs.map((r) => (r.response_id === id ? { ...r, rated: true } : r)));
     rateReply(id, helpful).catch(() => {});
   }
@@ -78,7 +83,19 @@ export default function AiTutorPanel({
             )}
             <div className="mt-2 flex items-center gap-1 text-small text-dust">
               {r.rated ? (
-                <span>Thanks for the feedback.</span>
+                // Takes focus when the Yes/No buttons go away, so focus isn't dropped.
+                <span
+                  ref={(el) => {
+                    if (el && focusThanks.current === r.response_id) {
+                      focusThanks.current = null;
+                      el.focus();
+                    }
+                  }}
+                  tabIndex={-1}
+                  className="outline-none"
+                >
+                  Thanks for the feedback.
+                </span>
               ) : (
                 <>
                   <span className="mr-1">Did this help?</span>
@@ -109,19 +126,20 @@ export default function AiTutorPanel({
         />
       </label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-quiet" disabled={busy} onClick={() => ask("hint")}>
+        <button type="button" className="btn-quiet" aria-disabled={busy} onClick={() => ask("hint")}>
           {busy ? "Thinking…" : "Ask for a hint"}
         </button>
         <button
           type="button"
           className={noErrors ? "btn-off" : "btn-quiet"}
-          disabled={busy || noErrors}
+          disabled={noErrors}
+          aria-disabled={busy}
           onClick={() => ask("explain")}
         >
           Explain my error
         </button>
         {replies.length > 0 && (
-          <button type="button" className="btn-quiet" disabled={busy} onClick={() => ask("hint", true)}>
+          <button type="button" className="btn-quiet" aria-disabled={busy} onClick={() => ask("hint", true)}>
             More help
           </button>
         )}

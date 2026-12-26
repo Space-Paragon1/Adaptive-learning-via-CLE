@@ -12,13 +12,13 @@ import WebcamPanel, { loadWebcamMode, saveWebcamMode, type DeviceInfo, type Webc
 import { OnDeviceEngine, emptyStore, forgetStore, loadStore, saveStore, type Features } from "../lib/onDevice";
 import CodeEditor from "./CodeEditor";
 import LoadGauge, { addTrendPoint, type LoadPoint } from "./LoadGauge";
-import { Banner, BulbIcon, ClockIcon, PageMessage } from "./ui";
+import { Banner, BulbIcon, ClockIcon, PageMessage, useFocusOnMount } from "./ui";
 import HintPanel from "./HintPanel";
 import AiTutorPanel from "./AiTutorPanel";
 import ProblemDescription from "./ProblemDescription";
 import ProblemSidebar from "./ProblemSidebar";
 import Navbar from "./Navbar";
-import EffortProbe from "./EffortProbe";
+import EffortProbe, { QUESTION as PROBE_QUESTION } from "./EffortProbe";
 import WorkedExample from "./WorkedExample";
 import ParsonsBoard from "./ParsonsBoard";
 import { ITEM_TYPE_LABELS, assembleParsons, isStudyOnly } from "../lib/itemTypes";
@@ -54,6 +54,10 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   const [sessionId] = useState<string>(() => window.crypto.randomUUID());
   const [consentWebcam, setConsentWebcam] = useState(false);
   const webcamBuf = useRef<WebcamFeature[]>([]);
+  // Arriving at the tutor (after consent or the pre-test) puts the screen-reader cursor in the work area.
+  const mainRef = useFocusOnMount<HTMLElement>();
+  const rateRef = useRef<HTMLButtonElement>(null);
+  const [probeNote, setProbeNote] = useState("");
   // Where the camera's features go: kept in this browser (lib/onDevice.ts) or sent to the study.
   const [webcamMode, setWebcamMode] = useState<WebcamMode>(() => loadWebcamMode(consent.webcam));
   const shareWebcam = consentWebcam && consent.webcam && webcamMode === "study";
@@ -318,10 +322,13 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
     return () => clearInterval(t);
   }, [sessionReady, openProbe]);
 
-  async function answerProbe(rating: number | null) {
+  async function answerProbe(rating: number | null, hadFocus = false) {
     const p = probe;
     setProbe(null);
     if (!p) return;
+    setProbeNote(rating === null ? "Effort check closed." : "Effort rating saved.");
+    // The prompt is gone: put focus back near where the learner can rate again.
+    if (hadFocus) rateRef.current?.focus();
     const now = Date.now();
     try {
       await postJSON("/labels/paas", {
@@ -541,7 +548,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   }
 
   async function handleRunTests() {
-    if (!currentProblem) return;
+    if (!currentProblem || runningLocal || submitting) return;
     setRunningLocal(true);
     tlog("run_code", {
       code_len: code.length,
@@ -565,7 +572,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
   }
 
   async function handleSubmit() {
-    if (!currentProblem || !sessionId) return;
+    if (!currentProblem || !sessionId || submitting) return;
     setSubmitting(true);
     setSubmitFailed(false);
     setLocalRun(null);
@@ -670,7 +677,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
           />
         </aside>
 
-        <main id="main" tabIndex={-1} className="min-w-0 bg-surface px-4 py-8 outline-none md:px-8">
+        <main ref={mainRef} id="main" tabIndex={-1} className="min-w-0 bg-surface px-4 py-8 outline-none md:px-8">
           <div className="mx-auto max-w-[840px] space-y-6">
             <div
               ref={descriptionRef}
@@ -771,7 +778,8 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                 <button
                   type="button"
                   onClick={handleRunTests}
-                  disabled={runningLocal || submitting}
+                  // aria-disabled, not disabled: a disabled button drops keyboard and screen-reader focus.
+                  aria-disabled={runningLocal || submitting}
                   title="Runs the visible tests in your browser. Doesn't count as a submission."
                   className="btn-secondary flex-1 sm:flex-none"
                 >
@@ -780,7 +788,7 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={submitting}
+                  aria-disabled={submitting}
                   className={`${nextReady ? "btn-secondary" : "btn-primary"} flex-1 sm:flex-none`}
                 >
                   {submitting ? "Running..." : "Submit"}
@@ -800,8 +808,9 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
               </div>
             )}
 
-            {localRun && (
-              <div aria-live="polite">
+            {/* Always rendered, so screen readers announce the run when its text appears. */}
+            <div aria-live="polite">
+              {localRun && (
                 <Banner
                   tone="info"
                   className="px-0"
@@ -824,8 +833,8 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
                     ),
                   )}
                 </Banner>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Always rendered, so screen readers announce the result when it appears. */}
             <div role="status" data-testid="submit-result" className={lastResult || submitFailed ? "" : "sr-only"}>
@@ -895,8 +904,10 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
               </span>
               <button
                 type="button"
+                ref={rateRef}
                 onClick={() => openProbe("manual")}
-                disabled={!sessionReady || probe !== null}
+                disabled={!sessionReady}
+                aria-disabled={probe !== null}
                 className={probe !== null ? "btn-off" : "btn-secondary"}
               >
                 Rate my effort
@@ -945,6 +956,10 @@ export default function Tutor({ consent, banner }: { consent: TutorConsent; bann
             />
           </div>
         </aside>
+      </div>
+      {/* Always on the page, so a screen reader reads it when the prompt appears or closes. */}
+      <div role="status" className="sr-only">
+        {probe ? `Effort check: ${PROBE_QUESTION[probe.trigger]} Rate it from 1 to 9 at the end of the page.` : probeNote}
       </div>
       {probe && <EffortProbe key={probe.promptedAt} trigger={probe.trigger} onAnswer={answerProbe} />}
     </div>

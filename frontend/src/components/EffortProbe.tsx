@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PAAS_LABELS, PROMPT_TIMEOUT_MS, type ProbeTrigger } from "../lib/experienceSampling";
 
-const QUESTION: Record<ProbeTrigger, string> = {
+export const QUESTION: Record<ProbeTrigger, string> = {
   timer: "In the last few minutes, how much mental effort did you invest?",
   after_problem: "On the problem you just solved, how much mental effort did you invest?",
   manual: "Right now, how much mental effort are you investing?",
@@ -11,7 +11,9 @@ const QUESTION: Record<ProbeTrigger, string> = {
 
 /**
  * A non-blocking prompt for a Paas 1-9 rating. It doesn't take focus (the
- * learner may be typing), is announced to screen readers, and closes itself
+ * learner may be typing). The tutor announces it through a status message that is
+ * always on the page (a live region added with its text already in it is often not
+ * read). It closes itself
  * as a skip after PROMPT_TIMEOUT_MS, unless the learner starts using it: focus or
  * the pointer inside it turns the timeout off (WCAG 2.2.1), so it never vanishes
  * while someone is answering.
@@ -21,13 +23,15 @@ export default function EffortProbe({
   onAnswer,
 }: {
   trigger: ProbeTrigger;
-  onAnswer: (rating: number | null) => void;
+  /** hadFocus: focus was inside the prompt, so the tutor puts it somewhere sensible. */
+  onAnswer: (rating: number | null, hadFocus: boolean) => void;
 }) {
   const answered = useRef(false);
+  const box = useRef<HTMLElement>(null);
   const answer = (rating: number | null) => {
     if (answered.current) return;
     answered.current = true;
-    onAnswer(rating);
+    onAnswer(rating, box.current?.contains(document.activeElement) ?? false);
   };
 
   const [engaged, setEngaged] = useState(false);
@@ -40,9 +44,9 @@ export default function EffortProbe({
 
   return (
     <section
+      ref={box}
       role="region"
       aria-label="Effort check"
-      aria-live="polite"
       data-engaged={engaged || undefined}
       onFocus={() => setEngaged(true)}
       onPointerEnter={() => setEngaged(true)}

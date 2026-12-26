@@ -3,7 +3,7 @@
 // Shared Chalkboard pieces: the tick arc, icons and banners.
 // See docs/design/chalkboard/HANDOFF.md and GuideGauge / GuideComponents in that folder.
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export const TICKS = 31;
 
@@ -203,4 +203,40 @@ export function Banner({
 /** A full-page message (loading, errors) in the page's own style. */
 export function PageMessage({ children }: { children: ReactNode }) {
   return <div className="flex min-h-screen items-center justify-center px-4 text-center text-dust">{children}</div>;
+}
+
+// Whether the learner has clicked or pressed a key since the page loaded.
+let interacted = false;
+if (typeof window !== "undefined") {
+  const mark = () => {
+    interacted = true;
+  };
+  window.addEventListener("pointerdown", mark, { capture: true, once: true });
+  window.addEventListener("keydown", mark, { capture: true, once: true });
+}
+
+/**
+ * Focus this element when it first appears after something the learner did: a new screen
+ * (consent, a quiz, the tutor) moves the screen-reader cursor to its heading instead of
+ * leaving it on the page body. On a fresh page load focus stays put, so the first Tab is
+ * still "Skip to main content". It also never takes focus from a control the learner is on.
+ * The element needs tabIndex={-1}.
+ */
+export function useFocusOnMount<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const active = document.activeElement;
+    if (interacted && (!active || active === document.body)) ref.current?.focus({ preventScroll: true });
+  }, []);
+  return ref;
+}
+
+/** A screen's main heading; it takes focus when the screen appears (see useFocusOnMount). */
+export function ScreenTitle({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const ref = useFocusOnMount<HTMLHeadingElement>();
+  return (
+    <h1 ref={ref} tabIndex={-1} className={`font-head text-display font-bold text-chalk outline-none ${className}`}>
+      {children}
+    </h1>
+  );
 }

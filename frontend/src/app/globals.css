@@ -36,7 +36,7 @@ kbd {
 @layer components {
   /* Buttons: 44 px high. Yellow marks the one thing to do next. */
   .btn {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control px-4 text-ui font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control px-4 text-ui font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60;
   }
   .btn-primary {
     @apply btn bg-butter text-butter-ink hover:bg-[#F8E3A3];

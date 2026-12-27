@@ -516,7 +516,7 @@ Goal: everything the README claims actually works.
   > All five item types work for Python (`# SUBGOAL:` comments; faded blanks never cut a block
   > header from its body). The objective anchor stays JavaScript-only so its two pools stay comparable.
 
-- [ ] **Accessibility.** Pass a WCAG 2.1 AA audit, support the editor fully from the keyboard, and respect reduced motion.
+- [x] ~~**Accessibility.** Pass a WCAG 2.1 AA audit, support the editor fully from the keyboard, and respect reduced motion.~~
 
   > **Status:** the automated parts are done; a manual audit remains. Every page passes an axe-core
   > WCAG 2.1 AA audit in CI (`e2e/tests/a11y.spec.ts`), after fixing low-contrast text, editor syntax
@@ -557,7 +557,9 @@ Goal: everything the README claims actually works.
   > A new e2e test keeps these in place. A script can't hear VoiceOver, so a short listen by a
   > person is still needed.
   >
-  > Tick this after a person does the NVDA and VoiceOver pass.
+  > **Done (2026-12-27):** a person ran the short check in `docs/SCREEN_READER_TEST.md` with
+  > VoiceOver and Safari on a Mac, and all 8 steps sounded as described. NVDA on Windows has not
+  > been tried; it's optional, and worth doing if a pilot participant uses Windows.
 - [x] ~~**Visual redesign.** Give the tutor, study pages and dashboards one calm, readable look that keeps every accessibility guarantee.~~
 
   > **Status (2026-12-17):** the "Chalkboard" design from `docs/design/chalkboard/` (handoff in

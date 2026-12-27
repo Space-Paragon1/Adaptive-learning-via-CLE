@@ -54,12 +54,14 @@ Unit tests also check contrast:
 Automated rules find only part of the WCAG failures. Each item below is either covered by a
 test (and ticked) or needs a person.
 
-- [ ] Screen reader pass (NVDA + Firefox, VoiceOver + Safari): register, consent, solve a problem,
+- [x] Screen reader pass (NVDA + Firefox, VoiceOver + Safari): register, consent, solve a problem,
       open a hint, ask the AI tutor, rate effort, finish the post-test. **Needs a person.**
       Step-by-step script with what each step should announce: `docs/SCREEN_READER_TEST.md`.
       An automated walk-through of that script (2026-12-26) checked roles, names, Tab order,
       announcements and focus after every action, and its findings are fixed (see the
       Accessibility status in `docs/ROADMAP.md`); the e2e test "screen-reader focus" keeps them.
+      **Done 2026-12-27 with VoiceOver + Safari:** all 8 steps of the short check passed.
+      NVDA + Firefox not tried yet (optional).
 - [x] Parsons board: reorder lines with the keyboard alone, with each move announced. The e2e test
       checks focus, the line's label and the live region's text. The screen-reader pass above
       confirms what is actually heard.

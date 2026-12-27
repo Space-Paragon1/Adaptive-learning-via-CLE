@@ -7,6 +7,31 @@ one person with a Mac, about 45–60 minutes. It needs no hosting and no payment
 
 You don't need to know VoiceOver beforehand. Part 1 teaches the six keys you need.
 
+## Short check (about 10 minutes)
+
+An automated walk-through already checked every step below for names, Tab order, announcements
+and focus (2026-12-26). This short check is the part only a person can do: listen. If all eight
+steps sound as described, the screen-reader item is done. The long script after it is for a
+fuller audit.
+
+**Set up.** Start the backend with the offline AI tutor and the frontend (see "Before you start",
+"Without Docker"), make sure a study is on (`experiment-active <id> on`), and open
+http://localhost:3000 in Safari, signed out. Turn VoiceOver on with Cmd + F5.
+VO means Ctrl + Option held together.
+
+| # | Do | You should hear |
+|---|---|---|
+| 1 | Press Cmd + R to reload. | "Adaptive Load Tutor", then "Email, edit text". |
+| 2 | Shift + Tab to "Register", VO + Space. Tab through, fill in a new account, VO + Space on Create Account. | Each field's name; then "Consent to take part…, heading". |
+| 3 | Tab: Space on the two required checkboxes, then Tab to "I agree" and VO + Space. | "checked" after each; then "Before you start: a short quiz, heading". |
+| 4 | Answer the 12 questions (Tab to a question, arrows to pick), then Submit answers. | Each answer as you move; then the problem's title. |
+| 5 | Tab to "Code editor", type x, Esc, Tab, VO + Space on Run tests. Then Tab, VO + Space on Submit. | "Local run: 0 of 3 visible tests passed", then "Wrong…"; you stay on each button. |
+| 6 | Tab to "Reveal hint", VO + Space. Then Tab to "Ask for a hint", VO + Space; Tab to "Yes", VO + Space. | "Level 1: …"; the AI reply read on its own; "Thanks for the feedback". |
+| 7 | Find "Rate my effort", VO + Space. Tab to "5", VO + Space. | "Effort check: … Rate it from 1 to 9 at the end of the page"; then "Effort rating saved", back on Rate my effort. |
+| 8 | VO + U, Form Controls, "Finish learning phase", Return, then VO + Space; Return on the confirmation. Tab to the first slider, Right arrow. | The confirmation read out; "How demanding was the learning phase?, heading"; the slider's number changing. |
+
+Write down only what differed, with what you heard. Then switch the test study off.
+
 ## Before you start
 
 1. **Docker Desktop.** Install it from docker.com (free for personal and education use) and

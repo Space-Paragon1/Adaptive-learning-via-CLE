@@ -68,7 +68,7 @@ course-based recruitment can change that. Let the board decide; don't claim a ca
 
 - [ ] Protocol: `docs/study/irb_protocol.md` (with brackets filled in)
 - [ ] Consent form: the text from the app. Print it from the consent screen, or copy it
-      from `backend/app/consent.py`. Version `2026-12-v3` at the time of writing
+      from `backend/app/consent.py`. Version `2026-12-v4` at the time of writing
 - [ ] Recruitment texts: `recruitment.md` (only the ones you'll use)
 - [ ] Debriefing sheet: `debriefing.md`
 - [ ] Instruments: `instruments.md` in this folder has every question participants see:
